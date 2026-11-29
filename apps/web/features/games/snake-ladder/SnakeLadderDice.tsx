@@ -448,7 +448,7 @@ export const SnakeLadderDice: React.FC<SnakeLadderDiceProps> = ({
           </div>
         ) : isAnimatingBoard ? (
           <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/70 text-xs font-black text-amber-300 animate-pulse">
-            <span>✨ Bidak Sedang Melangkah...</span>
+            <span>✨ Papan & Bidak Sedang Bergerak...</span>
           </div>
         ) : (
           <div className="px-3.5 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-[11px] font-medium text-slate-400">

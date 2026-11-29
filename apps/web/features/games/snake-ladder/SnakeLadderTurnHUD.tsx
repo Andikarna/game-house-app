@@ -105,8 +105,8 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
             }`}
           >
             {(gameState.hardModeStage ?? 0) === 0 && 'Menunggu >5x'}
-            {(gameState.hardModeStage ?? 0) === 1 && 'Fase 1: Ular Pindah (>5x)'}
-            {(gameState.hardModeStage ?? 0) === 2 && 'Fase 2: Ular +1 Tangga (>10x)'}
+            {(gameState.hardModeStage ?? 0) === 1 && 'Fase 1: Ular Berpindah (>5x)'}
+            {(gameState.hardModeStage ?? 0) === 2 && 'Fase 2: Ular Pindah + 1 Ular Baru (>10x)'}
             {(gameState.hardModeStage ?? 0) === 3 && 'Fase 3: Ular Bayangan Bergerak! (>15x)'}
           </span>
         </div>

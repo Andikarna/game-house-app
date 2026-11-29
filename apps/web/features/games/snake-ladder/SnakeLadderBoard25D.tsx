@@ -130,10 +130,13 @@ function getSnakeSpinePoint(
   snake: SnakeLink,
   t: number,
   timeSec: number,
-  isAngry: boolean
+  isAngry: boolean,
+  headOverride?: Point2D,
+  tailOverride?: Point2D,
+  extraArcZ: number = 0
 ): { x: number; y: number; z: number } {
-  const head = getTileCenter(snake.from);
-  const tail = getTileCenter(snake.to);
+  const head = headOverride || getTileCenter(snake.from);
+  const tail = tailOverride || getTileCenter(snake.to);
   const dx = tail.x - head.x;
   const dy = tail.y - head.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -151,7 +154,7 @@ function getSnakeSpinePoint(
   const tailWag = t > 0.8 ? Math.sin(timeSec * 4.5 + cfg.phase) * 8 * ((t - 0.8) / 0.2) * (1 - (t - 0.8) / 0.22) : 0;
 
   const lateral = staticS + dynamicWiggle + tailWag;
-  const archZ = (6 + 9 * Math.abs(Math.sin(t * Math.PI * 2.2))) * (1 - 0.45 * t);
+  const archZ = (6 + 9 * Math.abs(Math.sin(t * Math.PI * 2.2))) * (1 - 0.45 * t) + extraArcZ * envelope;
   const headLift = isAngry && t < 0.22 ? (1 - t / 0.22) * 18 : 0;
 
   return {
@@ -159,6 +162,19 @@ function getSnakeSpinePoint(
     y: head.y + dy * t + ny * lateral,
     z: archZ + headLift,
   };
+}
+
+interface SnakeVisualAnim {
+  startFrom: Point2D;
+  startTo: Point2D;
+  targetFrom: Point2D;
+  targetTo: Point2D;
+  curFrom: Point2D;
+  curTo: Point2D;
+  morphStartMs: number;
+  morphDurationMs: number;
+  emergeStartMs: number | null;
+  emergeDurationMs: number;
 }
 
 export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
@@ -187,6 +203,8 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
   const boardShakeRef = useRef<number>(0);
   const activeLadderIdRef = useRef<string | null>(null);
   const angrySnakeIdRef = useRef<string | null>(null);
+  const snakeVisualMapRef = useRef<Record<string, SnakeVisualAnim>>({});
+  const wasBoardBusyRef = useRef(false);
   const [boardShakeCss, setBoardShakeCss] = useState(false);
 
   const ladderStartSet = useMemo(
@@ -207,6 +225,30 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
       stepTrailRef.current = [];
       activeLadderIdRef.current = null;
       angrySnakeIdRef.current = null;
+      wasBoardBusyRef.current = false;
+
+      // Reset visual snake positions cleanly to match starting state
+      const initialSnakes =
+        gameState.snakes && gameState.snakes.length > 0 ? gameState.snakes : SNAKE_LADDER_SNAKES;
+      const resetMap: Record<string, SnakeVisualAnim> = {};
+      initialSnakes.forEach((s) => {
+        const f = getTileCenter(s.from);
+        const t = getTileCenter(s.to);
+        resetMap[s.id] = {
+          startFrom: f,
+          startTo: t,
+          targetFrom: f,
+          targetTo: t,
+          curFrom: { ...f },
+          curTo: { ...t },
+          morphStartMs: 0,
+          morphDurationMs: 0,
+          emergeStartMs: null,
+          emergeDurationMs: 0,
+        };
+      });
+      snakeVisualMapRef.current = resetMap;
+
       Object.values(gameState.players).forEach((p) => {
         visualPositionsRef.current[p.playerId] = p.position;
       });
@@ -228,6 +270,60 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
     if (move.seq <= lastQueuedSeqRef.current) return;
 
     lastQueuedSeqRef.current = move.seq;
+    const nowPerf = performance.now();
+    const activeSnakes =
+      gameState.snakes && gameState.snakes.length > 0 ? gameState.snakes : SNAKE_LADDER_SNAKES;
+    const isMajorShuffle = Boolean(move.boardMutation?.message.includes('PUTARAN'));
+    const morphDur = isMajorShuffle ? 1250 : 850;
+    const emergeDur = 1400;
+    let snakeAnimDelayMs = 0;
+
+    // Update smooth visual morphing & tile-emergence animations for snakes
+    const prevMap = snakeVisualMapRef.current;
+    const nextMap: Record<string, SnakeVisualAnim> = {};
+    activeSnakes.forEach((s) => {
+      const targetFrom = getTileCenter(s.from);
+      const targetTo = getTileCenter(s.to);
+      const prev = prevMap[s.id];
+
+      if (!prev) {
+        // Newly spawned snake (>10x): emerge smoothly from underneath the tiles!
+        nextMap[s.id] = {
+          startFrom: targetFrom,
+          startTo: targetTo,
+          targetFrom,
+          targetTo,
+          curFrom: { ...targetFrom },
+          curTo: { ...targetTo },
+          morphStartMs: 0,
+          morphDurationMs: 0,
+          emergeStartMs: nowPerf,
+          emergeDurationMs: emergeDur,
+        };
+        snakeAnimDelayMs = Math.max(snakeAnimDelayMs, emergeDur);
+        spawnBurst(targetFrom.x, targetFrom.y, ['#f43f5e', '#facc15', '#ffffff'], 18, 'star', 1.3);
+        spawnBurst(targetTo.x, targetTo.y, ['#f43f5e', '#fbbf24'], 12, 'circle', 0.8);
+      } else if (prev.targetFrom.x !== targetFrom.x || prev.targetFrom.y !== targetFrom.y || prev.targetTo.x !== targetTo.x || prev.targetTo.y !== targetTo.y) {
+        // Snake moved: glide smoothly from its current position to its new target!
+        nextMap[s.id] = {
+          startFrom: { ...prev.curFrom },
+          startTo: { ...prev.curTo },
+          targetFrom,
+          targetTo,
+          curFrom: { ...prev.curFrom },
+          curTo: { ...prev.curTo },
+          morphStartMs: nowPerf,
+          morphDurationMs: morphDur,
+          emergeStartMs: null,
+          emergeDurationMs: 0,
+        };
+        snakeAnimDelayMs = Math.max(snakeAnimDelayMs, morphDur);
+      } else {
+        nextMap[s.id] = prev;
+      }
+    });
+    snakeVisualMapRef.current = nextMap;
+
     if (move.boardMutation) {
       const mut = move.boardMutation;
       if (!mut.roamingMoved || mut.message.includes('PUTARAN')) {
@@ -235,10 +331,9 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
         setBoardShakeCss(true);
         setTimeout(() => setBoardShakeCss(false), 380);
         spawnBurst(500, 500, ['#f43f5e', '#facc15', '#34d399'], 28, 'star', 1.5);
-        spawnBanner(500, 480, mut.message, '#ffffff', mut.stage === 3 ? '#be123c' : mut.stage === 2 ? '#047857' : '#b45309');
+        spawnBanner(500, 480, mut.message, '#ffffff', mut.stage === 3 ? '#be123c' : mut.stage === 2 ? '#9333ea' : '#b45309');
       } else {
-        // Subtle roaming snake relocation burst at its new head tile
-        const rSnake = gameState.snakes?.find((s) => s.id === gameState.roamingSnakeId);
+        const rSnake = activeSnakes.find((s) => s.id === gameState.roamingSnakeId);
         if (rSnake) {
           const rHead = getTileCenter(rSnake.from);
           spawnBurst(rHead.x, rHead.y, ['#fb7185', '#fde047'], 12, 'star', 0.9);
@@ -251,10 +346,12 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
     if (!activeAnimRef.current && moveQueueRef.current.length === 0) {
       visualPositionsRef.current[move.playerId] = move.fromTile;
     }
+    wasBoardBusyRef.current = true;
     onAnimationBusyChangeRef.current?.(true);
     moveQueueRef.current.push({
       move,
-      readyAt: performance.now() + PAWN_START_DELAY_MS,
+      // Wait for ALL snake transitions + dice reveal/1s pause before pawn starts walking
+      readyAt: nowPerf + Math.max(PAWN_START_DELAY_MS, snakeAnimDelayMs + 320),
     });
   }, [gameState.lastMove]);
 
@@ -695,33 +792,16 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
       const activeLadders =
         state.ladders && state.ladders.length > 0 ? state.ladders : SNAKE_LADDER_LADDERS;
       activeLadders.forEach((ladder) => {
-        const isBonus = ladder.id === 'ladder-hard-bonus';
         draw25DLadder(
           ctx,
           ladder,
           timeSec,
-          activeLadderIdRef.current === ladder.id || isBonus
+          activeLadderIdRef.current === ladder.id
         );
-        if (isBonus) {
-          const pt = getTileCenter(ladder.from);
-          ctx.save();
-          ctx.fillStyle = '#059669';
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 1.6;
-          roundRect(ctx, pt.x - 28, pt.y + 18, 56, 16, 8);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#fef08a';
-          ctx.font = '900 9.5px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('✨ DARURAT', pt.x, pt.y + 26.5);
-          ctx.restore();
-        }
       });
 
       // ------------------------------------------------------------------
-      // 3. DRAW 2.5D LIVING ANIMATED SNAKES (SLITHERING + SHADED + TONGUE)
+      // 3. UPDATE & DRAW 2.5D LIVING SNAKES (SMOOTH MORPH + TILE EMERGENCE)
       // ------------------------------------------------------------------
       const curTurnVPos =
         state.currentTurnPlayerId && state.players[state.currentTurnPlayerId]
@@ -732,33 +812,84 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
 
       const activeSnakes =
         state.snakes && state.snakes.length > 0 ? state.snakes : SNAKE_LADDER_SNAKES;
+      let anySnakeAnimating = false;
+
       activeSnakes.forEach((snake, idx) => {
+        const vis = snakeVisualMapRef.current[snake.id];
+        let headPt: Point2D | undefined;
+        let tailPt: Point2D | undefined;
+        let morphArcZ = 0;
+        let emergeProgress: number | undefined;
+
+        if (vis) {
+          if (vis.morphDurationMs > 0 && nowMs < vis.morphStartMs + vis.morphDurationMs) {
+            anySnakeAnimating = true;
+            const rawT = Math.max(0, Math.min(1, (nowMs - vis.morphStartMs) / vis.morphDurationMs));
+            const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+            vis.curFrom = {
+              x: vis.startFrom.x + (vis.targetFrom.x - vis.startFrom.x) * ease,
+              y: vis.startFrom.y + (vis.targetFrom.y - vis.startFrom.y) * ease,
+            };
+            vis.curTo = {
+              x: vis.startTo.x + (vis.targetTo.x - vis.startTo.x) * ease,
+              y: vis.startTo.y + (vis.targetTo.y - vis.startTo.y) * ease,
+            };
+            morphArcZ = Math.sin(rawT * Math.PI) * 18;
+          } else {
+            vis.curFrom = { ...vis.targetFrom };
+            vis.curTo = { ...vis.targetTo };
+          }
+
+          if (vis.emergeStartMs !== null && vis.emergeDurationMs > 0) {
+            const rawE = Math.max(0, Math.min(1, (nowMs - vis.emergeStartMs) / vis.emergeDurationMs));
+            if (rawE < 1) {
+              anySnakeAnimating = true;
+              emergeProgress = rawE;
+            } else {
+              vis.emergeStartMs = null;
+            }
+          }
+
+          headPt = vis.curFrom;
+          tailPt = vis.curTo;
+        }
+
         const isRoaming = state.roamingSnakeId === snake.id || snake.id === 'snake-roaming';
         draw25DSnake(
           ctx,
           snake,
           idx,
           timeSec,
-          angrySnakeIdRef.current === snake.id || isRoaming,
-          activePlayerPos
+          angrySnakeIdRef.current === snake.id || isRoaming || morphArcZ > 0,
+          activePlayerPos,
+          { headPt, tailPt, morphArcZ, emergeProgress }
         );
-        if (isRoaming) {
-          const headPt = getTileCenter(snake.from);
+
+        if (isRoaming && (emergeProgress === undefined || emergeProgress > 0.75)) {
+          const badgePos = headPt || getTileCenter(snake.from);
           ctx.save();
           ctx.fillStyle = '#9f1239';
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 1.6;
-          roundRect(ctx, headPt.x - 30, Math.min(975, headPt.y + 20), 60, 16, 8);
+          roundRect(ctx, badgePos.x - 30, Math.min(975, badgePos.y + 20), 60, 16, 8);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#fef08a';
           ctx.font = '900 9.5px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('⚡ BAYANGAN', headPt.x, Math.min(975, headPt.y + 20) + 8.5);
+          ctx.fillText('⚡ BAYANGAN', badgePos.x, Math.min(975, badgePos.y + 20) + 8.5);
           ctx.restore();
         }
       });
+
+      // Keep board busy state locked until BOTH snake morphs AND pawn walk queue complete
+      const isBoardBusyNow =
+        anySnakeAnimating || activeAnimRef.current !== null || moveQueueRef.current.length > 0;
+      if (wasBoardBusyRef.current !== isBoardBusyNow) {
+        wasBoardBusyRef.current = isBoardBusyNow;
+        onAnimationBusyChangeRef.current?.(isBoardBusyNow);
+      }
 
       // ------------------------------------------------------------------
       // 3B. DRAW STEP-COUNT TRAIL ON BOARD TILES (FOLLOWS DICE NUMBER)
@@ -1273,29 +1404,75 @@ function draw25DSnake(
   idx: number,
   timeSec: number,
   isAngry: boolean,
-  activePawnPos: Point2D
+  activePawnPos: Point2D,
+  visualOpts?: {
+    headPt?: Point2D;
+    tailPt?: Point2D;
+    morphArcZ?: number;
+    emergeProgress?: number;
+  }
 ) {
-  const STEPS = 44;
-  const pts: Array<{ x: number; y: number; z: number; r: number }> = [];
+  const TOTAL_STEPS = 44;
+  const emergeRaw = visualOpts?.emergeProgress;
+  const isEmerging = emergeRaw !== undefined && emergeRaw < 1;
+  const emergeEase = isEmerging ? 1 - Math.pow(1 - emergeRaw, 3) : 1;
+  const visibleSteps = isEmerging ? Math.max(2, Math.round(TOTAL_STEPS * Math.min(1, emergeEase * 1.1))) : TOTAL_STEPS;
 
-  for (let i = 0; i <= STEPS; i++) {
-    const t = i / STEPS;
-    const p = getSnakeSpinePoint(snake, t, timeSec, isAngry);
-    // Natural snake taper: plump mid-body, sleek neck & sharp tail
+  // Fissure/Portal glow underneath tiles when emerging from behind the squares!
+  if (isEmerging) {
+    const hCenter = visualOpts?.headPt || getTileCenter(snake.from);
+    const tCenter = visualOpts?.tailPt || getTileCenter(snake.to);
+    const ringAlpha = Math.sin(emergeRaw * Math.PI) * 0.9;
+    [hCenter, tCenter].forEach((pt, idxPt) => {
+      const rScale = 12 + emergeEase * (idxPt === 0 ? 32 : 22);
+      ctx.save();
+      ctx.globalAlpha = ringAlpha;
+      const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, rScale);
+      g.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
+      g.addColorStop(0.55, 'rgba(225, 29, 72, 0.65)');
+      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(pt.x, pt.y, rScale, rScale * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }
+
+  const pts: Array<{ x: number; y: number; z: number; r: number }> = [];
+  const depthOffsetZ = isEmerging ? -16 * (1 - emergeEase) : 0;
+
+  for (let i = 0; i <= visibleSteps; i++) {
+    const t = i / TOTAL_STEPS;
+    const p = getSnakeSpinePoint(
+      snake,
+      t,
+      timeSec,
+      isAngry,
+      visualOpts?.headPt,
+      visualOpts?.tailPt,
+      visualOpts?.morphArcZ || 0
+    );
     const radius =
-      t < 0.12
+      (t < 0.12
         ? 11 + (t / 0.12) * 5
         : t < 0.58
         ? 16
-        : Math.max(3.2, 16 * (1 - (t - 0.58) / 0.44));
-    pts.push({ ...p, r: radius });
+        : Math.max(3.2, 16 * (1 - (t - 0.58) / 0.44))) *
+      (isEmerging ? 0.45 + 0.55 * emergeEase : 1);
+    pts.push({ x: p.x, y: p.y, z: p.z + depthOffsetZ, r: radius });
+  }
+
+  ctx.save();
+  if (isEmerging) {
+    ctx.globalAlpha = Math.max(0.15, Math.min(1, emergeEase * 1.35));
   }
 
   // 1. Cast 2.5D ground shadow along the undulating body
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (let i = 0; i < STEPS; i++) {
+  for (let i = 0; i < visibleSteps; i++) {
     const a = pts[i];
     const b = pts[i + 1];
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.28)';
@@ -1322,7 +1499,7 @@ function draw25DSnake(
   // 2. Outer dark silhouette rim
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < STEPS; i++) {
+  for (let i = 0; i < visibleSteps; i++) {
     const a = pts[i];
     const b = pts[i + 1];
     ctx.strokeStyle = '#0f172a';
@@ -1337,7 +1514,7 @@ function draw25DSnake(
   // 3. Main 3D shaded cylindrical body
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 0; i < STEPS; i++) {
+  for (let i = 0; i < visibleSteps; i++) {
     const a = pts[i];
     const b = pts[i + 1];
     ctx.strokeStyle = snake.bodyColor;
@@ -1351,7 +1528,7 @@ function draw25DSnake(
 
   // 4. Patterned 2.5D scales (stripes, diamonds, or spots)
   ctx.save();
-  for (let i = 3; i < STEPS - 3; i += 3) {
+  for (let i = 3; i < visibleSteps - 2; i += 3) {
     const p = pts[i];
     const next = pts[i + 1];
     const ang = Math.atan2(next.y - next.z - (p.y - p.z), next.x - p.x);
@@ -1389,7 +1566,7 @@ function draw25DSnake(
   // 5. Glossy 2.5D specular highlight ridge along top of cylinder
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 1; i < STEPS - 2; i++) {
+  for (let i = 1; i < visibleSteps - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
@@ -1403,8 +1580,7 @@ function draw25DSnake(
 
   // 6. Expressive 2.5D Snake Head
   const head = pts[0];
-  const neck = pts[2];
-  // Point head slightly forward opposite to neck direction
+  const neck = pts[Math.min(2, pts.length - 1)];
   const hx = head.x;
   const hy = head.y - head.z;
   const nx = neck.x;
@@ -1416,6 +1592,10 @@ function draw25DSnake(
   ctx.save();
   ctx.translate(hx, hy);
   ctx.rotate(headAngle);
+  if (isEmerging) {
+    const hScale = 0.4 + 0.6 * emergeEase;
+    ctx.scale(hScale, hScale);
+  }
 
   // Flicking forked tongue!
   const tongueCycle = Math.sin(timeSec * 2.6 + idx * 1.9);
@@ -1496,6 +1676,7 @@ function draw25DSnake(
     }
   }
 
+  ctx.restore();
   ctx.restore();
 }
 

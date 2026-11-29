@@ -264,7 +264,7 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.minPlayerRolls, 5);
     assert.strictEqual(state.hardModeStage, 0);
 
-    // 6th round (>5x each): Stage 1 triggered -> snakes change positions!
+    // 6th round (>5x each): Stage 1 triggered -> snakes change positions ONCE!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 6);
@@ -275,38 +275,60 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.notStrictEqual(stage1Signature, initialSignature);
     assertBoardInvariants(state);
 
-    // Advance through 10x -> still Stage 1
-    for (let i = 6; i < 10; i++) rollPair();
+    // Advance through 10x -> Stage 1 snakes MUST stay in place until >10x
+    for (let i = 6; i < 10; i++) {
+      rollPair();
+      const mid = game.getState();
+      assert.strictEqual(
+        (mid.snakes || []).map((s) => `${s.from}-${s.to}`).join(','),
+        stage1Signature,
+        'Snakes should only move once during Stage 1'
+      );
+    }
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 10);
     assert.strictEqual(state.hardModeStage, 1);
 
-    // 11th round (>10x each): Stage 2 triggered -> snakes reshuffle + 1 extra ladder!
+    // 11th round (>10x each): Stage 2 triggered -> snakes reshuffle ONCE + 1 new snake added!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 11);
     assert.strictEqual(state.hardModeStage, 2);
-    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length + 1);
+    assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
+    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
+    assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
     const stage2Signature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
     assert.notStrictEqual(stage2Signature, stage1Signature);
     assertBoardInvariants(state);
 
-    // Advance through 15x -> still Stage 2
-    for (let i = 11; i < 15; i++) rollPair();
+    // Advance through 15x -> Stage 2 snakes stay put until >15x
+    for (let i = 11; i < 15; i++) {
+      rollPair();
+      const mid = game.getState();
+      assert.strictEqual(
+        (mid.snakes || []).map((s) => `${s.from}-${s.to}`).join(','),
+        stage2Signature,
+        'Snakes should stay put during Stage 2 until >15x'
+      );
+    }
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 15);
     assert.strictEqual(state.hardModeStage, 2);
 
-    // 16th round (>15x each): Stage 3 triggered -> snakes reshuffle + 1 roaming snake!
+    // 16th round (>15x each): Stage 3 triggered -> ALL snakes reshuffle ONCE + roaming snake moves every roll!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 16);
     assert.strictEqual(state.hardModeStage, 3);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
     assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
+    const stage3BaseSignature = (state.snakes || [])
+      .filter((s) => s.id !== 'snake-roaming')
+      .map((s) => `${s.from}-${s.to}`)
+      .join(',');
     assertBoardInvariants(state);
 
-    // Roaming snake moves on subsequent rolls!
+    // On subsequent rolls in Stage 3, ONLY the >10x bonus snake moves on every roll; base 8 snakes remain fixed
     const roamingBefore = state.snakes?.find((s) => s.id === 'snake-roaming');
     const seenPositions = new Set<string>([`${roamingBefore?.from}-${roamingBefore?.to}`]);
     for (let r = 0; r < 4; r++) {
@@ -316,9 +338,17 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
       game.executeRollForTest(cur, 1);
       const nextState = game.getState();
       assertBoardInvariants(nextState);
+      assert.strictEqual(
+        (nextState.snakes || [])
+          .filter((s) => s.id !== 'snake-roaming')
+          .map((s) => `${s.from}-${s.to}`)
+          .join(','),
+        stage3BaseSignature,
+        'Base snakes should remain fixed after initial Stage 3 shuffle'
+      );
       const roamNow = nextState.snakes?.find((s) => s.id === 'snake-roaming');
       seenPositions.add(`${roamNow?.from}-${roamNow?.to}`);
     }
-    assert.ok(seenPositions.size >= 2, 'Roaming snake should relocate across rolls in stage 3');
+    assert.ok(seenPositions.size >= 2, 'Bonus snake from >10x should relocate across rolls in stage 3');
   });
 });

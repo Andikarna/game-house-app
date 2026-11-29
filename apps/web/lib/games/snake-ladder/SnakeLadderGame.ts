@@ -391,23 +391,36 @@ export class SnakeLadderGame implements GameModule {
       this.relocateRoamingSnake(avoidTiles);
       mutation = {
         stage: 3,
-        message: '🐍 Ular Bayangan berpindah posisi!',
+        message: '🐍 Ular Bayangan berpindah tempat!',
         roamingMoved: true,
       };
     }
 
     if (minRolls > 15 && this.hardModeStage < 3) {
-      if (!this.ladders.some((l) => l.id === 'ladder-hard-bonus')) {
-        const lUsed = this.buildUsedTiles(avoidTiles, true);
-        const lPair = this.findRandomLadderPair(lUsed);
-        this.ladders.push({
-          id: 'ladder-hard-bonus',
-          from: lPair.from,
-          to: lPair.to,
-          name: 'Tangga Darurat',
+      if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
+        const sUsed = this.buildUsedTiles(avoidTiles, true);
+        const rPair = this.findRandomSnakePair(sUsed);
+        this.snakes.push({
+          id: 'snake-roaming',
+          from: rPair.from,
+          to: rPair.to,
+          name: 'Ular Bayangan',
+          bodyColor: '#e11d48',
+          accentColor: '#fbbf24',
+          bellyColor: '#ffe4e6',
+          pattern: 'diamonds',
         });
+        this.roamingSnakeId = 'snake-roaming';
       }
 
+      this.shuffleAllSnakes(avoidTiles);
+      this.hardModeStage = 3;
+      mutation = {
+        stage: 3,
+        message: '🔥 PUTARAN >15x! Semua ular berpindah & Ular Bayangan terus bergerak tiap roll!',
+        roamingMoved: true,
+      };
+    } else if (minRolls > 10 && this.hardModeStage < 2) {
       this.shuffleAllSnakes(avoidTiles);
 
       if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
@@ -426,35 +439,17 @@ export class SnakeLadderGame implements GameModule {
         this.roamingSnakeId = 'snake-roaming';
       }
 
-      this.hardModeStage = 3;
-      mutation = {
-        stage: 3,
-        message: '🔥 PUTARAN >15x! Semua ular diacak ulang & +1 Ular Bayangan bergerak setiap roll!',
-        roamingMoved: true,
-      };
-    } else if (minRolls > 10 && this.hardModeStage < 2) {
-      this.shuffleAllSnakes(avoidTiles);
-
-      const used = this.buildUsedTiles(avoidTiles, true);
-      const lPair = this.findRandomLadderPair(used);
-      this.ladders.push({
-        id: 'ladder-hard-bonus',
-        from: lPair.from,
-        to: lPair.to,
-        name: 'Tangga Darurat',
-      });
-
       this.hardModeStage = 2;
       mutation = {
         stage: 2,
-        message: '🪜 PUTARAN >10x! Semua ular berpindah acak & +1 Tangga Darurat muncul!',
+        message: '🐍 PUTARAN >10x! Semua ular berpindah & +1 Ular Bayangan muncul dari balik petak!',
       };
     } else if (minRolls > 5 && this.hardModeStage < 1) {
       this.shuffleAllSnakes(avoidTiles);
       this.hardModeStage = 1;
       mutation = {
         stage: 1,
-        message: '🐍 PUTARAN >5x! Posisi semua ular berubah acak!',
+        message: '🐍 PUTARAN >5x! Posisi semua ular berpindah acak!',
       };
     }
 
@@ -610,8 +605,14 @@ export class SnakeLadderGame implements GameModule {
       timestamp: now,
     };
 
-    // Estimate animation duration (dice reveal + 1s pause 1450ms + walk steps * 290ms + trigger 950ms + settle)
-    const animDurationMs = 1550 + walkPath.length * 290 + (trigger ? 980 : 220) + (bouncedAt100 ? 250 : 0);
+    // Estimate animation duration (snake relocation + dice reveal/1s pause + walk steps + trigger + settle)
+    const snakeMutationMs = boardMutation
+      ? boardMutation.roamingMoved && !boardMutation.message.includes('PUTARAN')
+        ? 950
+        : 1550
+      : 0;
+    const animDurationMs =
+      snakeMutationMs + 1550 + walkPath.length * 290 + (trigger ? 980 : 220) + (bouncedAt100 ? 250 : 0);
 
     if (toTile === 100) {
       this.lastMoveNotice = `🏆 ${player.nickname} melempar ${dice} dan mencapai petak 100! JUARA!`;
