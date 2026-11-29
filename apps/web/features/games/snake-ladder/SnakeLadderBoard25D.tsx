@@ -301,8 +301,8 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
           emergeDurationMs: emergeDur,
         };
         snakeAnimDelayMs = Math.max(snakeAnimDelayMs, emergeDur);
-        spawnBurst(targetFrom.x, targetFrom.y, ['#f43f5e', '#facc15', '#ffffff'], 18, 'star', 1.3);
-        spawnBurst(targetTo.x, targetTo.y, ['#f43f5e', '#fbbf24'], 12, 'circle', 0.8);
+        spawnBurst(targetFrom.x, targetFrom.y, ['#111827', '#94a3b8', '#facc15'], 18, 'star', 1.3);
+        spawnBurst(targetTo.x, targetTo.y, ['#111827', '#64748b'], 12, 'circle', 0.8);
       } else if (prev.targetFrom.x !== targetFrom.x || prev.targetFrom.y !== targetFrom.y || prev.targetTo.x !== targetTo.x || prev.targetTo.y !== targetTo.y) {
         // Snake moved: glide smoothly from its current position to its new target!
         nextMap[s.id] = {
@@ -330,14 +330,14 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
         boardShakeRef.current = 0.85;
         setBoardShakeCss(true);
         setTimeout(() => setBoardShakeCss(false), 380);
-        spawnBurst(500, 500, ['#f43f5e', '#facc15', '#34d399'], 28, 'star', 1.5);
-        spawnBanner(500, 480, mut.message, '#ffffff', mut.stage === 3 ? '#be123c' : mut.stage === 2 ? '#9333ea' : '#b45309');
+        spawnBurst(500, 500, ['#111827', '#facc15', '#34d399'], 28, 'star', 1.5);
+        spawnBanner(500, 480, mut.message, '#ffffff', mut.stage === 3 ? '#111827' : mut.stage === 2 ? '#1e293b' : '#b45309');
       } else {
         const rSnake = activeSnakes.find((s) => s.id === gameState.roamingSnakeId);
         if (rSnake) {
           const rHead = getTileCenter(rSnake.from);
-          spawnBurst(rHead.x, rHead.y, ['#fb7185', '#fde047'], 12, 'star', 0.9);
-          spawnBanner(rHead.x, Math.max(70, rHead.y - 36), '🐍 Ular Bayangan Pindah!', '#fff1f2', '#9f1239');
+          spawnBurst(rHead.x, rHead.y, ['#111827', '#cbd5e1'], 12, 'star', 0.9);
+          spawnBanner(rHead.x, Math.max(70, rHead.y - 36), '🖤 Ular Hitam Merayap!', '#f8fafc', '#09090b');
         }
       }
     }
@@ -885,17 +885,17 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
         if (isRoaming && (emergeProgress === undefined || emergeProgress > 0.75)) {
           const badgePos = headPt || getTileCenter(snake.from);
           ctx.save();
-          ctx.fillStyle = '#9f1239';
-          ctx.strokeStyle = '#fde047';
+          ctx.fillStyle = '#09090b';
+          ctx.strokeStyle = '#cbd5e1';
           ctx.lineWidth = 1.6;
-          roundRect(ctx, badgePos.x - 30, Math.min(975, badgePos.y + 20), 60, 16, 8);
+          roundRect(ctx, badgePos.x - 32, Math.min(975, badgePos.y + 20), 64, 16, 8);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#fef08a';
+          ctx.fillStyle = '#f8fafc';
           ctx.font = '900 9.5px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('⚡ BAYANGAN', badgePos.x, Math.min(975, badgePos.y + 20) + 8.5);
+          ctx.fillText('🖤 BAYANGAN', badgePos.x, Math.min(975, badgePos.y + 20) + 8.5);
           ctx.restore();
         }
       });
@@ -1449,9 +1449,9 @@ function draw25DSnake(
       ctx.save();
       ctx.globalAlpha = ringAlpha;
       const g = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, rScale);
-      g.addColorStop(0, 'rgba(15, 23, 42, 0.95)');
-      g.addColorStop(0.55, 'rgba(225, 29, 72, 0.65)');
-      g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      g.addColorStop(0, 'rgba(9, 9, 11, 0.96)');
+      g.addColorStop(0.55, 'rgba(51, 65, 85, 0.75)');
+      g.addColorStop(1, 'rgba(148, 163, 184, 0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.ellipse(pt.x, pt.y, rScale, rScale * 0.68, 0, 0, Math.PI * 2);

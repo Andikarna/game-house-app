@@ -51,6 +51,7 @@ export class SnakeLadderGame implements GameModule {
   private snakes: SnakeLink[] = [];
   private ladders: LadderLink[] = [];
   private hardModeStage: 0 | 1 | 2 | 3 = 0;
+  private lastShuffleMilestone: number = 0;
   private roamingSnakeId: string | null = null;
 
   private botTimer: number = 0;
@@ -81,10 +82,11 @@ export class SnakeLadderGame implements GameModule {
     this.snakes = SNAKE_LADDER_SNAKES.map((s) => ({ ...s }));
     this.ladders = SNAKE_LADDER_LADDERS.map((l) => ({ ...l }));
     this.hardModeStage = 0;
+    this.lastShuffleMilestone = 0;
     this.roamingSnakeId = null;
     this.lastMoveNotice =
       settings.gameMode === 'snake-hard'
-        ? '🔥 Mode Sulit dimulai! Waspada evolusi ular di putaran >5x, >10x, & >15x!'
+        ? '🔥 Mode Sulit dimulai! Setiap kelipatan 5 putaran, 3 ular berpindah posisi!'
         : 'Permainan Ular Tangga dimulai! Lempar dadu untuk melangkah.';
 
     const colors: SnakeLadderColor[] =
@@ -268,6 +270,7 @@ export class SnakeLadderGame implements GameModule {
       snakes: this.snakes,
       ladders: this.ladders,
       hardModeStage: this.hardModeStage,
+      lastShuffleMilestone: this.lastShuffleMilestone,
       minPlayerRolls: this.getMinPlayerRolls(),
       roamingSnakeId: this.roamingSnakeId,
       winnerId: this.winnerId,
@@ -366,82 +369,77 @@ export class SnakeLadderGame implements GameModule {
     );
   }
 
+  private spawnBlackShadowSnake(avoidTiles: Set<number>): void {
+    if (this.snakes.some((s) => s.id === 'snake-roaming')) return;
+    const sUsed = this.buildUsedTiles(avoidTiles);
+    const rPair = this.findRandomSnakePair(sUsed);
+    this.snakes.push({
+      id: 'snake-roaming',
+      from: rPair.from,
+      to: rPair.to,
+      name: 'Ular Hitam Bayangan',
+      bodyColor: '#111827',
+      accentColor: '#4b5563',
+      bellyColor: '#d1d5db',
+      pattern: 'diamonds',
+    });
+    this.roamingSnakeId = 'snake-roaming';
+  }
+
   private applyHardModeProgression(): SnakeLadderMoveEvent['boardMutation'] | undefined {
     if (this.settings.gameMode !== 'snake-hard') return undefined;
 
     const minRolls = this.getMinPlayerRolls();
     const avoidTiles = this.getOccupiedPlayerTiles();
-    const moveCount = 2 + Math.floor(Math.random() * 2); // 2 or 3 snakes
-    let mutation: SnakeLadderMoveEvent['boardMutation'] | undefined;
+    const milestone = Math.floor(minRolls / 5) * 5;
+    let didMilestoneShuffle = false;
+    let spawnedShadow = false;
+    let roamingMoved = false;
 
-    if (this.hardModeStage >= 3 && this.roamingSnakeId) {
-      this.relocateRoamingSnake(avoidTiles);
-      mutation = {
-        stage: 3,
-        message: '🐍 Ular Bayangan merayap ke posisi baru!',
-        roamingMoved: true,
-      };
+    if (milestone >= 5 && milestone > this.lastShuffleMilestone) {
+      this.lastShuffleMilestone = milestone;
+      this.shuffleSubsetSnakes(3, avoidTiles, 'snake-roaming');
+      didMilestoneShuffle = true;
+
+      if (milestone >= 10 && !this.snakes.some((s) => s.id === 'snake-roaming')) {
+        this.spawnBlackShadowSnake(avoidTiles);
+        spawnedShadow = true;
+      }
     }
 
-    if (minRolls > 15 && this.hardModeStage < 3) {
+    if (minRolls > 15) {
       if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
-        const sUsed = this.buildUsedTiles(avoidTiles);
-        const rPair = this.findRandomSnakePair(sUsed);
-        this.snakes.push({
-          id: 'snake-roaming',
-          from: rPair.from,
-          to: rPair.to,
-          name: 'Ular Bayangan',
-          bodyColor: '#e11d48',
-          accentColor: '#fbbf24',
-          bellyColor: '#ffe4e6',
-          pattern: 'diamonds',
-        });
-        this.roamingSnakeId = 'snake-roaming';
+        this.spawnBlackShadowSnake(avoidTiles);
+        spawnedShadow = true;
+      } else if (this.roamingSnakeId) {
+        this.relocateRoamingSnake(avoidTiles);
+        roamingMoved = true;
       }
-
-      this.shuffleSubsetSnakes(moveCount, avoidTiles, 'snake-roaming');
-      this.relocateRoamingSnake(avoidTiles);
       this.hardModeStage = 3;
-      mutation = {
-        stage: 3,
-        message: '🔥 PUTARAN >15x! 2–3 ular berpindah & Ular Bayangan kini terus bergerak tiap roll!',
-        roamingMoved: true,
-      };
-    } else if (minRolls > 10 && this.hardModeStage < 2) {
-      this.shuffleSubsetSnakes(moveCount, avoidTiles);
-
-      if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
-        const sUsed = this.buildUsedTiles(avoidTiles);
-        const rPair = this.findRandomSnakePair(sUsed);
-        this.snakes.push({
-          id: 'snake-roaming',
-          from: rPair.from,
-          to: rPair.to,
-          name: 'Ular Bayangan',
-          bodyColor: '#e11d48',
-          accentColor: '#fbbf24',
-          bellyColor: '#ffe4e6',
-          pattern: 'diamonds',
-        });
-        this.roamingSnakeId = 'snake-roaming';
-      }
-
-      this.hardModeStage = 2;
-      mutation = {
-        stage: 2,
-        message: '🐍 PUTARAN >10x! 2–3 ular berpindah & +1 Ular Bayangan muncul dari balik petak!',
-      };
-    } else if (minRolls > 5 && this.hardModeStage < 1) {
-      this.shuffleSubsetSnakes(moveCount, avoidTiles);
-      this.hardModeStage = 1;
-      mutation = {
-        stage: 1,
-        message: '🐍 PUTARAN >5x! 2–3 ular merayap berpindah posisi!',
-      };
+    } else if (minRolls >= 10) {
+      if (this.hardModeStage < 2) this.hardModeStage = 2;
+    } else if (minRolls >= 5) {
+      if (this.hardModeStage < 1) this.hardModeStage = 1;
     }
 
-    return mutation;
+    if (!didMilestoneShuffle && !spawnedShadow && !roamingMoved) {
+      return undefined;
+    }
+
+    let message = '🐍 Ular Hitam Bayangan merayap ke posisi baru!';
+    if (didMilestoneShuffle && roamingMoved) {
+      message = `🔥 PUTARAN ${milestone}x! 3 ular acak & Ular Hitam Bayangan berpindah!`;
+    } else if (didMilestoneShuffle && spawnedShadow) {
+      message = `🖤 PUTARAN ${milestone}x! 3 ular pindah & +1 Ular Hitam muncul dari balik petak!`;
+    } else if (didMilestoneShuffle) {
+      message = `🐍 PUTARAN ${milestone}x! 3 ular acak merayap berpindah posisi!`;
+    }
+
+    return {
+      stage: (this.hardModeStage || 1) as 1 | 2 | 3,
+      message,
+      roamingMoved: roamingMoved && !didMilestoneShuffle,
+    };
   }
 
   public getResults(): GameResultData {

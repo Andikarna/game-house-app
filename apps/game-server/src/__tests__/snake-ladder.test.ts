@@ -267,89 +267,97 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     const initialSnakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
     const initialSignature = initialSnakes.map((s) => `${s.from}-${s.to}`).join(',');
 
-    // 5 rounds (5x each): still stage 0
-    for (let i = 0; i < 5; i++) rollPair();
+    // Rounds 1..4: Stage 0, no snakes moved
+    for (let i = 0; i < 4; i++) rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 4);
+    assert.strictEqual(state.hardModeStage, 0);
+    assert.strictEqual((state.snakes || []).map((s) => `${s.from}-${s.to}`).join(','), initialSignature);
+
+    // 5th round (kelipatan 5 ke-1): EXACTLY 3 random snakes relocate!
+    rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 5);
-    assert.strictEqual(state.hardModeStage, 0);
-
-    // 6th round (>5x each): Stage 1 triggered -> ONLY 2-3 snakes change positions ONCE!
-    rollPair();
-    state = game.getState();
-    assert.strictEqual(state.minPlayerRolls, 6);
+    assert.strictEqual(state.lastShuffleMilestone, 5);
     assert.strictEqual(state.hardModeStage, 1);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length);
-    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
-    const stage1Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
-    const stage1Moved = countChangedSnakes(initialSnakes, stage1Snakes);
-    assert.ok(stage1Moved >= 2 && stage1Moved <= 3, `Expected 2-3 snakes moved in stage 1, got ${stage1Moved}`);
-    const stage1Signature = stage1Snakes.map((s) => `${s.from}-${s.to}`).join(',');
-    assert.notStrictEqual(stage1Signature, initialSignature);
+    const m5Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    assert.strictEqual(countChangedSnakes(initialSnakes, m5Snakes), 3, 'Expected exactly 3 snakes moved at round 5');
+    const m5Signature = m5Snakes.map((s) => `${s.from}-${s.to}`).join(',');
     assertBoardInvariants(state);
 
-    // Advance through 10x -> Stage 1 snakes MUST stay in place until >10x
-    for (let i = 6; i < 10; i++) {
+    // Rounds 6..9: stay completely fixed until next multiple of 5 (round 10)
+    for (let i = 5; i < 9; i++) {
       rollPair();
       const mid = game.getState();
       assert.strictEqual(
         (mid.snakes || []).map((s) => `${s.from}-${s.to}`).join(','),
-        stage1Signature,
-        'Snakes should only move once during Stage 1'
+        m5Signature,
+        'Snakes must stay fixed between multiples of 5 (rounds 6-9)'
       );
     }
+
+    // 10th round (kelipatan 5 ke-2): EXACTLY 3 snakes move + Black Shadow Snake spawns!
+    rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 10);
-    assert.strictEqual(state.hardModeStage, 1);
-
-    // 11th round (>10x each): Stage 2 triggered -> 2-3 snakes move ONCE + 1 new snake added!
-    rollPair();
-    state = game.getState();
-    assert.strictEqual(state.minPlayerRolls, 11);
+    assert.strictEqual(state.lastShuffleMilestone, 10);
     assert.strictEqual(state.hardModeStage, 2);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
-    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
     assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
-    const stage2Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
-    const stage2Moved = countChangedSnakes(stage1Snakes, stage2Snakes);
-    assert.ok(stage2Moved >= 2 && stage2Moved <= 3, `Expected 2-3 existing snakes moved in stage 2, got ${stage2Moved}`);
-    const stage2Signature = stage2Snakes.map((s) => `${s.from}-${s.to}`).join(',');
-    assert.notStrictEqual(stage2Signature, stage1Signature);
+    const blackSnake = state.snakes?.find((s) => s.id === 'snake-roaming');
+    assert.strictEqual(blackSnake?.bodyColor, '#111827', 'Shadow snake should be black');
+    const m10Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    assert.strictEqual(countChangedSnakes(m5Snakes, m10Snakes), 3, 'Expected exactly 3 snakes moved at round 10');
+    const m10Signature = m10Snakes.map((s) => `${s.from}-${s.to}`).join(',');
     assertBoardInvariants(state);
 
-    // Advance through 15x -> Stage 2 snakes stay put until >15x
-    for (let i = 11; i < 15; i++) {
+    // Rounds 11..14: stay completely fixed until round 15
+    for (let i = 10; i < 14; i++) {
       rollPair();
       const mid = game.getState();
       assert.strictEqual(
         (mid.snakes || []).map((s) => `${s.from}-${s.to}`).join(','),
-        stage2Signature,
-        'Snakes should stay put during Stage 2 until >15x'
+        m10Signature,
+        'Snakes must stay fixed during rounds 11-14'
       );
     }
-    state = game.getState();
-    assert.strictEqual(state.minPlayerRolls, 15);
-    assert.strictEqual(state.hardModeStage, 2);
 
-    // 16th round (>15x each): Stage 3 triggered -> 2-3 base snakes move ONCE + roaming snake moves every roll!
+    // 15th round (kelipatan 5 ke-3): EXACTLY 3 base snakes move!
     rollPair();
     state = game.getState();
-    assert.strictEqual(state.minPlayerRolls, 16);
-    assert.strictEqual(state.hardModeStage, 3);
-    assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
-    assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
-    const stage3Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
-    const stage3BaseMoved = countChangedSnakes(
-      stage2Snakes.filter((s) => s.id !== 'snake-roaming'),
-      stage3Snakes.filter((s) => s.id !== 'snake-roaming')
+    assert.strictEqual(state.minPlayerRolls, 15);
+    assert.strictEqual(state.lastShuffleMilestone, 15);
+    const m15Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    assert.strictEqual(
+      countChangedSnakes(
+        m10Snakes.filter((s) => s.id !== 'snake-roaming'),
+        m15Snakes.filter((s) => s.id !== 'snake-roaming')
+      ),
+      3,
+      'Expected exactly 3 base snakes moved at round 15'
     );
-    assert.ok(stage3BaseMoved >= 2 && stage3BaseMoved <= 3, `Expected 2-3 base snakes moved in stage 3, got ${stage3BaseMoved}`);
-    const stage3BaseSignature = stage3Snakes
+    const stage3BaseSignature = m15Snakes
       .filter((s) => s.id !== 'snake-roaming')
       .map((s) => `${s.from}-${s.to}`)
       .join(',');
     assertBoardInvariants(state);
 
-    // On subsequent rolls in Stage 3, ONLY the >10x bonus snake moves on every roll; base 8 snakes remain fixed
+    // 16th round (>15x): Stage 3 active -> Black Shadow Snake moves on EVERY roll while base snakes wait until round 20!
+    rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 16);
+    assert.strictEqual(state.hardModeStage, 3);
+    assert.strictEqual(
+      (state.snakes || [])
+        .filter((s) => s.id !== 'snake-roaming')
+        .map((s) => `${s.from}-${s.to}`)
+        .join(','),
+      stage3BaseSignature
+    );
+    assertBoardInvariants(state);
+
+    // On subsequent rolls (>15x, before round 20), Black Shadow Snake moves every roll while base snakes remain fixed
     const roamingBefore = state.snakes?.find((s) => s.id === 'snake-roaming');
     const seenPositions = new Set<string>([`${roamingBefore?.from}-${roamingBefore?.to}`]);
     for (let r = 0; r < 4; r++) {
@@ -365,11 +373,23 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
           .map((s) => `${s.from}-${s.to}`)
           .join(','),
         stage3BaseSignature,
-        'Base snakes should remain fixed after initial Stage 3 shuffle'
+        'Base snakes should remain fixed until the next multiple of 5 (round 20)'
       );
       const roamNow = nextState.snakes?.find((s) => s.id === 'snake-roaming');
       seenPositions.add(`${roamNow?.from}-${roamNow?.to}`);
     }
-    assert.ok(seenPositions.size >= 2, 'Bonus snake from >10x should relocate across rolls in stage 3');
+    assert.ok(seenPositions.size >= 2, 'Black shadow snake should relocate across rolls after round >15');
+
+    // Finish round 20 (kelipatan 5 ke-4): 3 base snakes relocate again!
+    while ((game.getState().minPlayerRolls ?? 0) < 20) rollPair();
+    const m20Snakes = (game.getState().snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    assert.strictEqual(
+      countChangedSnakes(
+        m15Snakes.filter((s) => s.id !== 'snake-roaming'),
+        m20Snakes.filter((s) => s.id !== 'snake-roaming')
+      ),
+      3,
+      'Expected exactly 3 base snakes moved again at round 20'
+    );
   });
 });

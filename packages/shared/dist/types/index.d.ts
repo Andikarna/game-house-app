@@ -247,6 +247,7 @@ export interface SnakeLadderGameState {
     snakes?: SnakeLink[];
     ladders?: LadderLink[];
     hardModeStage?: 0 | 1 | 2 | 3;
+    lastShuffleMilestone?: number;
     minPlayerRolls?: number;
     roamingSnakeId?: string | null;
     winnerId: string | null;

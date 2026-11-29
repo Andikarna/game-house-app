@@ -212,6 +212,7 @@ function restoreSnakeState(snake: SnakeLadderGame, currentGameState: any): void 
     (snake as any).ladders = currentGameState.ladders.map((l: any) => ({ ...l }));
   }
   (snake as any).hardModeStage = currentGameState.hardModeStage ?? 0;
+  (snake as any).lastShuffleMilestone = currentGameState.lastShuffleMilestone ?? 0;
   (snake as any).roamingSnakeId = currentGameState.roamingSnakeId ?? null;
 }
 

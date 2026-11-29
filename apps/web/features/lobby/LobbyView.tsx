@@ -267,7 +267,7 @@ export const LobbyView: React.FC = () => {
     {
       id: 'snake-hard',
       title: 'Mode Sulit (Ular Evolusi 🔥)',
-      desc: 'Putaran >5x 2–3 ular pindah sekali, >10x 2–3 ular pindah + 1 ular muncul dari balik petak, >15x ular baru terus bergerak!',
+      desc: 'Setiap kelipatan 5 putaran, 3 ular acak berpindah; di 10x muncul Ular Hitam & di >15x terus bergerak tiap roll!',
       icon: '🌋',
     },
   ];
