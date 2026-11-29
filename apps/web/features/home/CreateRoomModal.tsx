@@ -404,6 +404,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               [
                 { id: 'snake-classic', title: 'Klasik (Pantul 100)' },
                 { id: 'snake-quick', title: 'Cepat (Santai)' },
+                { id: 'snake-hard', title: 'Sulit (Ular Evolusi 🔥)' },
               ].map((m) => (
                 <button
                   key={m.id}

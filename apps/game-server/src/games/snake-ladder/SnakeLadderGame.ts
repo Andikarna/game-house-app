@@ -11,6 +11,8 @@ import {
   SnakeLadderInput,
   SnakeLadderMoveEvent,
   SnakeLadderTrigger,
+  SnakeLink,
+  LadderLink,
   SNAKE_LADDER_LADDERS,
   SNAKE_LADDER_SNAKES,
 } from '@gamehouse/shared';
@@ -24,7 +26,7 @@ export class SnakeLadderGame implements GameModule {
   public readonly name: string = 'Ular Tangga 2.5D';
   public readonly minPlayers: number = 2;
   public readonly maxPlayers: number = 6;
-  public readonly availableModes: GameMode[] = ['snake-classic', 'snake-quick'];
+  public readonly availableModes: GameMode[] = ['snake-classic', 'snake-quick', 'snake-hard'];
 
   private roomId: string = '';
   private io!: SocketIOServer;
@@ -47,15 +49,14 @@ export class SnakeLadderGame implements GameModule {
   private finished: boolean = false;
   private stateVersion: number = 0;
 
+  // Dynamic snakes & ladders (mutated progressively in snake-hard mode)
+  private snakes: SnakeLink[] = [];
+  private ladders: LadderLink[] = [];
+  private hardModeStage: 0 | 1 | 2 | 3 = 0;
+  private roamingSnakeId: string | null = null;
+
   // Bot Automation Control (for Socket.IO tick loop)
   private botTimer: number = 0;
-
-  private static readonly LADDER_MAP = new Map(
-    SNAKE_LADDER_LADDERS.map((l) => [l.from, l])
-  );
-  private static readonly SNAKE_MAP = new Map(
-    SNAKE_LADDER_SNAKES.map((s) => [s.from, s])
-  );
 
   public initialize(
     roomId: string,
@@ -80,7 +81,14 @@ export class SnakeLadderGame implements GameModule {
     this.turnStartedAt = Date.now();
     this.rolledAt = null;
     this.moveAnimUntil = null;
-    this.lastMoveNotice = 'Permainan Ular Tangga dimulai! Lempar dadu untuk melangkah.';
+    this.snakes = SNAKE_LADDER_SNAKES.map((s) => ({ ...s }));
+    this.ladders = SNAKE_LADDER_LADDERS.map((l) => ({ ...l }));
+    this.hardModeStage = 0;
+    this.roamingSnakeId = null;
+    this.lastMoveNotice =
+      settings.gameMode === 'snake-hard'
+        ? '🔥 Mode Sulit dimulai! Waspada evolusi ular di putaran >5x, >10x, & >15x!'
+        : 'Permainan Ular Tangga dimulai! Lempar dadu untuk melangkah.';
 
     const colors: SnakeLadderColor[] =
       players.length === 2
@@ -263,9 +271,202 @@ export class SnakeLadderGame implements GameModule {
       playerOrder: this.playerOrder,
       lastMove: this.lastMove,
       lastMoveNotice: this.lastMoveNotice,
+      snakes: this.snakes,
+      ladders: this.ladders,
+      hardModeStage: this.hardModeStage,
+      minPlayerRolls: this.getMinPlayerRolls(),
+      roamingSnakeId: this.roamingSnakeId,
       winnerId: this.winnerId,
       rankings: this.rankings,
     };
+  }
+
+  private getMinPlayerRolls(): number {
+    if (this.playerOrder.length === 0) return 0;
+    let minRolls = Infinity;
+    for (const id of this.playerOrder) {
+      const p = this.players.get(id);
+      if (p) minRolls = Math.min(minRolls, p.rollsCount);
+    }
+    return minRolls === Infinity ? 0 : minRolls;
+  }
+
+  private getOccupiedPlayerTiles(excludeTiles: number[] = []): Set<number> {
+    const blocked = new Set<number>([1, 100, ...excludeTiles]);
+    this.players.forEach((p) => {
+      if (p.position > 0) blocked.add(p.position);
+    });
+    return blocked;
+  }
+
+  private findRandomSnakePair(usedTiles: Set<number>): { from: number; to: number } {
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const from = 14 + Math.floor(Math.random() * 86); // 14..99
+      const maxTo = from - 10;
+      if (maxTo < 2) continue;
+      const to = 2 + Math.floor(Math.random() * (maxTo - 1)); // 2..maxTo
+      const fromRow = Math.floor((from - 1) / 10);
+      const toRow = Math.floor((to - 1) / 10);
+      if (fromRow <= toRow) continue;
+      if (usedTiles.has(from) || usedTiles.has(to)) continue;
+      return { from, to };
+    }
+    // Deterministic fallback scan
+    for (let from = 99; from >= 15; from--) {
+      if (usedTiles.has(from)) continue;
+      for (let to = from - 12; to >= 2; to--) {
+        if (usedTiles.has(to)) continue;
+        if (Math.floor((from - 1) / 10) > Math.floor((to - 1) / 10)) {
+          return { from, to };
+        }
+      }
+    }
+    return { from: 95, to: 42 };
+  }
+
+  private findRandomLadderPair(usedTiles: Set<number>): { from: number; to: number } {
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const from = 4 + Math.floor(Math.random() * 79); // 4..82
+      const minTo = from + 12;
+      if (minTo > 97) continue;
+      const to = minTo + Math.floor(Math.random() * (98 - minTo)); // minTo..97
+      const fromRow = Math.floor((from - 1) / 10);
+      const toRow = Math.floor((to - 1) / 10);
+      if (toRow <= fromRow) continue;
+      if (usedTiles.has(from) || usedTiles.has(to)) continue;
+      return { from, to };
+    }
+    for (let from = 5; from <= 80; from++) {
+      if (usedTiles.has(from)) continue;
+      for (let to = from + 14; to <= 97; to++) {
+        if (usedTiles.has(to)) continue;
+        if (Math.floor((to - 1) / 10) > Math.floor((from - 1) / 10)) {
+          return { from, to };
+        }
+      }
+    }
+    return { from: 12, to: 49 };
+  }
+
+  private buildUsedTiles(avoidPlayerTiles: Set<number>, includeSnakes: boolean = true, excludeSnakeId?: string): Set<number> {
+    const used = new Set<number>();
+    avoidPlayerTiles.forEach((t) => used.add(t));
+    this.ladders.forEach((l) => {
+      used.add(l.from);
+      used.add(l.to);
+    });
+    if (includeSnakes) {
+      this.snakes.forEach((s) => {
+        if (s.id !== excludeSnakeId) {
+          used.add(s.from);
+          used.add(s.to);
+        }
+      });
+    }
+    return used;
+  }
+
+  private shuffleAllSnakes(avoidPlayerTiles: Set<number>): void {
+    const used = this.buildUsedTiles(avoidPlayerTiles, false);
+
+    this.snakes = this.snakes.map((s) => {
+      const pair = this.findRandomSnakePair(used);
+      used.add(pair.from);
+      used.add(pair.to);
+      return { ...s, from: pair.from, to: pair.to };
+    });
+  }
+
+  private relocateRoamingSnake(avoidPlayerTiles: Set<number>): void {
+    if (!this.roamingSnakeId) return;
+    const used = this.buildUsedTiles(avoidPlayerTiles, true, this.roamingSnakeId);
+
+    const pair = this.findRandomSnakePair(used);
+    this.snakes = this.snakes.map((s) =>
+      s.id === this.roamingSnakeId ? { ...s, from: pair.from, to: pair.to } : s
+    );
+  }
+
+  private applyHardModeProgression(): SnakeLadderMoveEvent['boardMutation'] | undefined {
+    if (this.settings.gameMode !== 'snake-hard') return undefined;
+
+    const minRolls = this.getMinPlayerRolls();
+    const avoidTiles = this.getOccupiedPlayerTiles();
+    let mutation: SnakeLadderMoveEvent['boardMutation'] | undefined;
+
+    // If already in Stage 3, the roaming snake shifts on EVERY roll!
+    if (this.hardModeStage >= 3 && this.roamingSnakeId) {
+      this.relocateRoamingSnake(avoidTiles);
+      mutation = {
+        stage: 3,
+        message: '🐍 Ular Bayangan berpindah posisi!',
+        roamingMoved: true,
+      };
+    }
+
+    if (minRolls > 15 && this.hardModeStage < 3) {
+      if (!this.ladders.some((l) => l.id === 'ladder-hard-bonus')) {
+        const lUsed = this.buildUsedTiles(avoidTiles, true);
+        const lPair = this.findRandomLadderPair(lUsed);
+        this.ladders.push({
+          id: 'ladder-hard-bonus',
+          from: lPair.from,
+          to: lPair.to,
+          name: 'Tangga Darurat',
+        });
+      }
+
+      this.shuffleAllSnakes(avoidTiles);
+
+      if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
+        const sUsed = this.buildUsedTiles(avoidTiles, true);
+        const rPair = this.findRandomSnakePair(sUsed);
+        this.snakes.push({
+          id: 'snake-roaming',
+          from: rPair.from,
+          to: rPair.to,
+          name: 'Ular Bayangan',
+          bodyColor: '#e11d48',
+          accentColor: '#fbbf24',
+          bellyColor: '#ffe4e6',
+          pattern: 'diamonds',
+        });
+        this.roamingSnakeId = 'snake-roaming';
+      }
+
+      this.hardModeStage = 3;
+      mutation = {
+        stage: 3,
+        message: '🔥 PUTARAN >15x! Semua ular diacak ulang & +1 Ular Bayangan bergerak setiap roll!',
+        roamingMoved: true,
+      };
+    } else if (minRolls > 10 && this.hardModeStage < 2) {
+      this.shuffleAllSnakes(avoidTiles);
+
+      const used = this.buildUsedTiles(avoidTiles, true);
+      const lPair = this.findRandomLadderPair(used);
+      this.ladders.push({
+        id: 'ladder-hard-bonus',
+        from: lPair.from,
+        to: lPair.to,
+        name: 'Tangga Darurat',
+      });
+
+      this.hardModeStage = 2;
+      mutation = {
+        stage: 2,
+        message: '🪜 PUTARAN >10x! Semua ular berpindah acak & +1 Tangga Darurat muncul!',
+      };
+    } else if (minRolls > 5 && this.hardModeStage < 1) {
+      this.shuffleAllSnakes(avoidTiles);
+      this.hardModeStage = 1;
+      mutation = {
+        stage: 1,
+        message: '🐍 PUTARAN >5x! Posisi semua ular berubah acak!',
+      };
+    }
+
+    return mutation;
   }
 
   public getResults(): GameResultData {
@@ -339,6 +540,9 @@ export class SnakeLadderGame implements GameModule {
     this.stateVersion++;
     this.moveSeq++;
 
+    // Apply Hard Mode dynamic snake & ladder mutations
+    const boardMutation = this.applyHardModeProgression();
+
     // 3 consecutive 6s rule (forfeit turn to avoid infinite loops)
     if (dice === 6) {
       this.consecutiveSixes++;
@@ -356,6 +560,7 @@ export class SnakeLadderGame implements GameModule {
           toTile: player.position,
           bonusRoll: false,
           forfeitedThreeSixes: true,
+          boardMutation,
           timestamp: now,
         };
         this.lastMoveNotice = `🎲 ${player.nickname} dapat angka 6 tiga kali berturut-turut! Giliran hangus.`;
@@ -394,8 +599,8 @@ export class SnakeLadderGame implements GameModule {
     let toTile = landingTile;
     let trigger: SnakeLadderTrigger | undefined;
 
-    const ladder = SnakeLadderGame.LADDER_MAP.get(landingTile);
-    const snake = SnakeLadderGame.SNAKE_MAP.get(landingTile);
+    const ladder = this.ladders.find((l) => l.from === landingTile);
+    const snake = this.snakes.find((s) => s.from === landingTile);
 
     if (ladder) {
       toTile = ladder.to;
@@ -432,6 +637,7 @@ export class SnakeLadderGame implements GameModule {
       trigger,
       toTile,
       bonusRoll,
+      boardMutation,
       timestamp: now,
     };
 

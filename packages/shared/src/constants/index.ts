@@ -73,6 +73,7 @@ export const DEFAULT_GAME_DURATION: Record<string, number> = {
   'quick': 300, // 5 minutes
   'snake-classic': 600, // 10 minutes
   'snake-quick': 300, // 5 minutes
+  'snake-hard': 600, // 10 minutes (Hard Mode)
   'uno-classic': 480, // 8 minutes
   'uno-stack': 420, // 7 minutes
   'uno-chaos': 420, // 7 minutes

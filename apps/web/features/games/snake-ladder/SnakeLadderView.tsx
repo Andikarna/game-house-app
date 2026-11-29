@@ -73,6 +73,10 @@ export const SnakeLadderView: React.FC = () => {
     const moverName = snakeState.players[move.playerId]?.nickname || 'Pemain';
     const walkDelay = 1450 + move.walkPath.length * 290 + 140;
 
+    if (move.boardMutation && (!move.boardMutation.roamingMoved || move.boardMutation.message.includes('PUTARAN'))) {
+      addToast(move.boardMutation.message, move.boardMutation.stage === 3 ? 'warning' : 'info');
+    }
+
     if (move.trigger?.type === 'ladder') {
       const trig = move.trigger;
       setTimeout(() => {
@@ -149,7 +153,11 @@ export const SnakeLadderView: React.FC = () => {
             </h3>
             <span className="text-[10px] text-slate-400 font-mono">
               Room: <strong className="text-amber-400 font-black">{room?.code}</strong> •{' '}
-              {snakeState.gameMode === 'snake-quick' ? 'Quick' : 'Classic'}
+              {snakeState.gameMode === 'snake-quick'
+                ? 'Quick'
+                : snakeState.gameMode === 'snake-hard'
+                ? 'Sulit 🔥'
+                : 'Classic'}
             </span>
           </div>
         </div>
@@ -227,14 +235,16 @@ export const SnakeLadderView: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-center gap-2 text-[10px] sm:text-xs text-slate-400 px-3">
           <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-bold">
-            🪜 7 Tangga Naik
+            🪜 {snakeState.ladders?.length ?? 7} Tangga Naik
           </span>
           <span className="px-2 py-0.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-300 font-bold">
-            🐍 8 Ular 2.5D Aktif
+            🐍 {snakeState.snakes?.length ?? 8} Ular 2.5D Aktif
           </span>
           <span className="px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-300 font-bold">
             {snakeState.gameMode === 'snake-quick'
               ? '⚡ Mode Cepat: >= 100 Menang'
+              : snakeState.gameMode === 'snake-hard'
+              ? `🔥 Mode Sulit: Fase ${snakeState.hardModeStage ?? 0}/3 (Putaran ${snakeState.minPlayerRolls ?? 0}x)`
               : '🎯 Mode Klasik: Tepat 100 (Pantul)'}
           </span>
         </div>

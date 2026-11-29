@@ -1,6 +1,6 @@
 export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
 
-export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
+export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'in-game' | 'finished';
 
@@ -258,6 +258,11 @@ export interface SnakeLadderMoveEvent {
   toTile: number;
   bonusRoll: boolean;
   forfeitedThreeSixes?: boolean;
+  boardMutation?: {
+    stage: 1 | 2 | 3;
+    message: string;
+    roamingMoved?: boolean;
+  };
   timestamp: number;
 }
 
@@ -295,6 +300,11 @@ export interface SnakeLadderGameState {
   playerOrder: string[];
   lastMove: SnakeLadderMoveEvent | null;
   lastMoveNotice?: string;
+  snakes?: SnakeLink[];
+  ladders?: LadderLink[];
+  hardModeStage?: 0 | 1 | 2 | 3;
+  minPlayerRolls?: number;
+  roamingSnakeId?: string | null;
   winnerId: string | null;
   rankings: PlayerGameResult[];
 }

@@ -212,4 +212,113 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.currentTurnPlayerId, 'p2');
     assert.strictEqual(state.players['p2'].canRoll, true);
   });
+
+  it('should progress through Hard Mode stages (>5x, >10x, >15x) with dynamic non-overlapping snakes and ladders', () => {
+    const players = [makePlayer('p1', 1), makePlayer('p2', 2)];
+    const game = new SnakeLadderGame();
+    game.initialize(
+      'room-hard',
+      players,
+      { ...baseSettings, gameMode: 'snake-hard' },
+      mockIo
+    );
+
+    const assertBoardInvariants = (state: ReturnType<typeof game.getState>) => {
+      const endpoints = new Set<number>();
+      (state.ladders || []).forEach((l) => {
+        assert.ok(l.from >= 2 && l.from < l.to && l.to <= 99, `Invalid ladder ${l.id}: ${l.from}->${l.to}`);
+        assert.strictEqual(endpoints.has(l.from), false, `Duplicate endpoint ${l.from}`);
+        assert.strictEqual(endpoints.has(l.to), false, `Duplicate endpoint ${l.to}`);
+        endpoints.add(l.from);
+        endpoints.add(l.to);
+      });
+      (state.snakes || []).forEach((s) => {
+        assert.ok(s.to >= 2 && s.to < s.from && s.from <= 99, `Invalid snake ${s.id}: ${s.from}->${s.to}`);
+        assert.strictEqual(endpoints.has(s.from), false, `Duplicate endpoint ${s.from}`);
+        assert.strictEqual(endpoints.has(s.to), false, `Duplicate endpoint ${s.to}`);
+        endpoints.add(s.from);
+        endpoints.add(s.to);
+      });
+    };
+
+    // Helper to keep players safely around low tiles so nobody finishes before roll 16
+    const rollPair = () => {
+      (game as any).players.get('p1').position = 10;
+      (game as any).players.get('p2').position = 10;
+      const cur1 = game.getState().currentTurnPlayerId;
+      game.executeRollForTest(cur1, 1);
+      const cur2 = game.getState().currentTurnPlayerId;
+      game.executeRollForTest(cur2, 1);
+    };
+
+    // Initial state: Stage 0
+    let state = game.getState();
+    assert.strictEqual(state.hardModeStage, 0);
+    assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length);
+    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
+    const initialSignature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+
+    // 5 rounds (5x each): still stage 0
+    for (let i = 0; i < 5; i++) rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 5);
+    assert.strictEqual(state.hardModeStage, 0);
+
+    // 6th round (>5x each): Stage 1 triggered -> snakes change positions!
+    rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 6);
+    assert.strictEqual(state.hardModeStage, 1);
+    assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length);
+    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
+    const stage1Signature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+    assert.notStrictEqual(stage1Signature, initialSignature);
+    assertBoardInvariants(state);
+
+    // Advance through 10x -> still Stage 1
+    for (let i = 6; i < 10; i++) rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 10);
+    assert.strictEqual(state.hardModeStage, 1);
+
+    // 11th round (>10x each): Stage 2 triggered -> snakes reshuffle + 1 extra ladder!
+    rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 11);
+    assert.strictEqual(state.hardModeStage, 2);
+    assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length + 1);
+    const stage2Signature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+    assert.notStrictEqual(stage2Signature, stage1Signature);
+    assertBoardInvariants(state);
+
+    // Advance through 15x -> still Stage 2
+    for (let i = 11; i < 15; i++) rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 15);
+    assert.strictEqual(state.hardModeStage, 2);
+
+    // 16th round (>15x each): Stage 3 triggered -> snakes reshuffle + 1 roaming snake!
+    rollPair();
+    state = game.getState();
+    assert.strictEqual(state.minPlayerRolls, 16);
+    assert.strictEqual(state.hardModeStage, 3);
+    assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
+    assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
+    assertBoardInvariants(state);
+
+    // Roaming snake moves on subsequent rolls!
+    const roamingBefore = state.snakes?.find((s) => s.id === 'snake-roaming');
+    const seenPositions = new Set<string>([`${roamingBefore?.from}-${roamingBefore?.to}`]);
+    for (let r = 0; r < 4; r++) {
+      (game as any).players.get('p1').position = 10;
+      (game as any).players.get('p2').position = 10;
+      const cur = game.getState().currentTurnPlayerId;
+      game.executeRollForTest(cur, 1);
+      const nextState = game.getState();
+      assertBoardInvariants(nextState);
+      const roamNow = nextState.snakes?.find((s) => s.id === 'snake-roaming');
+      seenPositions.add(`${roamNow?.from}-${roamNow?.to}`);
+    }
+    assert.ok(seenPositions.size >= 2, 'Roaming snake should relocate across rolls in stage 3');
+  });
 });

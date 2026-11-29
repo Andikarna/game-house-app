@@ -585,6 +585,9 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                   <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
                     Cepat (Santai)
                   </span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[11px] font-bold">
+                    Sulit (Ular Evolusi 🔥)
+                  </span>
                 </div>
               </div>
             </div>

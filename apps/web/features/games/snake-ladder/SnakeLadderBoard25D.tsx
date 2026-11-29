@@ -189,8 +189,14 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
   const angrySnakeIdRef = useRef<string | null>(null);
   const [boardShakeCss, setBoardShakeCss] = useState(false);
 
-  const ladderStartSet = useMemo(() => new Set(SNAKE_LADDER_LADDERS.map((l) => l.from)), []);
-  const snakeHeadSet = useMemo(() => new Set(SNAKE_LADDER_SNAKES.map((s) => s.from)), []);
+  const ladderStartSet = useMemo(
+    () => new Set((gameState.ladders && gameState.ladders.length > 0 ? gameState.ladders : SNAKE_LADDER_LADDERS).map((l) => l.from)),
+    [gameState.ladders]
+  );
+  const snakeHeadSet = useMemo(
+    () => new Set((gameState.snakes && gameState.snakes.length > 0 ? gameState.snakes : SNAKE_LADDER_SNAKES).map((s) => s.from)),
+    [gameState.snakes]
+  );
 
   // Initialize or reset visual positions (e.g. on game start or rematch when all reset to 0)
   useEffect(() => {
@@ -222,6 +228,25 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
     if (move.seq <= lastQueuedSeqRef.current) return;
 
     lastQueuedSeqRef.current = move.seq;
+    if (move.boardMutation) {
+      const mut = move.boardMutation;
+      if (!mut.roamingMoved || mut.message.includes('PUTARAN')) {
+        boardShakeRef.current = 0.85;
+        setBoardShakeCss(true);
+        setTimeout(() => setBoardShakeCss(false), 380);
+        spawnBurst(500, 500, ['#f43f5e', '#facc15', '#34d399'], 28, 'star', 1.5);
+        spawnBanner(500, 480, mut.message, '#ffffff', mut.stage === 3 ? '#be123c' : mut.stage === 2 ? '#047857' : '#b45309');
+      } else {
+        // Subtle roaming snake relocation burst at its new head tile
+        const rSnake = gameState.snakes?.find((s) => s.id === gameState.roamingSnakeId);
+        if (rSnake) {
+          const rHead = getTileCenter(rSnake.from);
+          spawnBurst(rHead.x, rHead.y, ['#fb7185', '#fde047'], 12, 'star', 0.9);
+          spawnBanner(rHead.x, Math.max(70, rHead.y - 36), '🐍 Ular Bayangan Pindah!', '#fff1f2', '#9f1239');
+        }
+      }
+    }
+
     // Keep visual position anchored at move.fromTile until its animation runs
     if (!activeAnimRef.current && moveQueueRef.current.length === 0) {
       visualPositionsRef.current[move.playerId] = move.fromTile;
@@ -547,9 +572,10 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
                 isCelebrating: false,
               };
             } else {
-              // Slide down the exact curved 2.5D snake spine!
+              // Slide down the exact curved 2.5D snake spine (supports dynamic Hard Mode snakes)!
+              const snakePool = state.snakes && state.snakes.length > 0 ? state.snakes : SNAKE_LADDER_SNAKES;
               const snakeObj =
-                SNAKE_LADDER_SNAKES.find((s) => s.id === trig.linkId) || SNAKE_LADDER_SNAKES[0];
+                snakePool.find((s) => s.id === trig.linkId) || snakePool[0];
               const ease = 1 - Math.pow(1 - p, 2.1);
               const spinePt = getSnakeSpinePoint(snakeObj, ease, timeSec, true);
 
@@ -666,13 +692,32 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
       // ------------------------------------------------------------------
       // 2. DRAW 2.5D WOODEN / BAMBOO LADDERS
       // ------------------------------------------------------------------
-      SNAKE_LADDER_LADDERS.forEach((ladder) => {
+      const activeLadders =
+        state.ladders && state.ladders.length > 0 ? state.ladders : SNAKE_LADDER_LADDERS;
+      activeLadders.forEach((ladder) => {
+        const isBonus = ladder.id === 'ladder-hard-bonus';
         draw25DLadder(
           ctx,
           ladder,
           timeSec,
-          activeLadderIdRef.current === ladder.id
+          activeLadderIdRef.current === ladder.id || isBonus
         );
+        if (isBonus) {
+          const pt = getTileCenter(ladder.from);
+          ctx.save();
+          ctx.fillStyle = '#059669';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          roundRect(ctx, pt.x - 28, pt.y + 18, 56, 16, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 9.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✨ DARURAT', pt.x, pt.y + 26.5);
+          ctx.restore();
+        }
       });
 
       // ------------------------------------------------------------------
@@ -685,15 +730,34 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
           : 0;
       const activePlayerPos = curTurnVPos > 0 ? getTileCenter(curTurnVPos) : { x: 500, y: 500 };
 
-      SNAKE_LADDER_SNAKES.forEach((snake, idx) => {
+      const activeSnakes =
+        state.snakes && state.snakes.length > 0 ? state.snakes : SNAKE_LADDER_SNAKES;
+      activeSnakes.forEach((snake, idx) => {
+        const isRoaming = state.roamingSnakeId === snake.id || snake.id === 'snake-roaming';
         draw25DSnake(
           ctx,
           snake,
           idx,
           timeSec,
-          angrySnakeIdRef.current === snake.id,
+          angrySnakeIdRef.current === snake.id || isRoaming,
           activePlayerPos
         );
+        if (isRoaming) {
+          const headPt = getTileCenter(snake.from);
+          ctx.save();
+          ctx.fillStyle = '#9f1239';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          roundRect(ctx, headPt.x - 30, Math.min(975, headPt.y + 20), 60, 16, 8);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '900 9.5px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚡ BAYANGAN', headPt.x, Math.min(975, headPt.y + 20) + 8.5);
+          ctx.restore();
+        }
       });
 
       // ------------------------------------------------------------------
