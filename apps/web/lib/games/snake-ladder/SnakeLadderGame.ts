@@ -317,53 +317,39 @@ export class SnakeLadderGame implements GameModule {
     return { from: 95, to: 42 };
   }
 
-  private findRandomLadderPair(usedTiles: Set<number>): { from: number; to: number } {
-    for (let attempt = 0; attempt < 400; attempt++) {
-      const from = 4 + Math.floor(Math.random() * 79);
-      const minTo = from + 12;
-      if (minTo > 97) continue;
-      const to = minTo + Math.floor(Math.random() * (98 - minTo));
-      const fromRow = Math.floor((from - 1) / 10);
-      const toRow = Math.floor((to - 1) / 10);
-      if (toRow <= fromRow) continue;
-      if (usedTiles.has(from) || usedTiles.has(to)) continue;
-      return { from, to };
-    }
-    for (let from = 5; from <= 80; from++) {
-      if (usedTiles.has(from)) continue;
-      for (let to = from + 14; to <= 97; to++) {
-        if (usedTiles.has(to)) continue;
-        if (Math.floor((to - 1) / 10) > Math.floor((from - 1) / 10)) {
-          return { from, to };
-        }
-      }
-    }
-    return { from: 12, to: 49 };
-  }
-
-  private buildUsedTiles(avoidPlayerTiles: Set<number>, includeSnakes: boolean = true, excludeSnakeId?: string): Set<number> {
+  private buildUsedTiles(avoidPlayerTiles: Set<number>, excludeSnakeIds?: Set<string>): Set<number> {
     const used = new Set<number>();
     avoidPlayerTiles.forEach((t) => used.add(t));
     this.ladders.forEach((l) => {
       used.add(l.from);
       used.add(l.to);
     });
-    if (includeSnakes) {
-      this.snakes.forEach((s) => {
-        if (s.id !== excludeSnakeId) {
-          used.add(s.from);
-          used.add(s.to);
-        }
-      });
-    }
+    this.snakes.forEach((s) => {
+      if (!excludeSnakeIds?.has(s.id)) {
+        used.add(s.from);
+        used.add(s.to);
+      }
+    });
     return used;
   }
 
-  private shuffleAllSnakes(avoidPlayerTiles: Set<number>): void {
-    const used = this.buildUsedTiles(avoidPlayerTiles, false);
+  private shuffleSubsetSnakes(count: number, avoidPlayerTiles: Set<number>, excludeId?: string): void {
+    const candidates = this.snakes.filter((s) => s.id !== excludeId);
+    const chosenIds = new Set<string>();
+    const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+    shuffled.slice(0, Math.min(count, shuffled.length)).forEach((s) => chosenIds.add(s.id));
+
+    const used = this.buildUsedTiles(avoidPlayerTiles, chosenIds);
 
     this.snakes = this.snakes.map((s) => {
-      const pair = this.findRandomSnakePair(used);
+      if (!chosenIds.has(s.id)) return s;
+      let pair = this.findRandomSnakePair(used);
+      if (pair.from === s.from && pair.to === s.to) {
+        const retryUsed = new Set<number>();
+        used.forEach((t) => retryUsed.add(t));
+        retryUsed.add(s.from);
+        pair = this.findRandomSnakePair(retryUsed);
+      }
       used.add(pair.from);
       used.add(pair.to);
       return { ...s, from: pair.from, to: pair.to };
@@ -372,7 +358,7 @@ export class SnakeLadderGame implements GameModule {
 
   private relocateRoamingSnake(avoidPlayerTiles: Set<number>): void {
     if (!this.roamingSnakeId) return;
-    const used = this.buildUsedTiles(avoidPlayerTiles, true, this.roamingSnakeId);
+    const used = this.buildUsedTiles(avoidPlayerTiles, new Set([this.roamingSnakeId]));
 
     const pair = this.findRandomSnakePair(used);
     this.snakes = this.snakes.map((s) =>
@@ -385,20 +371,21 @@ export class SnakeLadderGame implements GameModule {
 
     const minRolls = this.getMinPlayerRolls();
     const avoidTiles = this.getOccupiedPlayerTiles();
+    const moveCount = 2 + Math.floor(Math.random() * 2); // 2 or 3 snakes
     let mutation: SnakeLadderMoveEvent['boardMutation'] | undefined;
 
     if (this.hardModeStage >= 3 && this.roamingSnakeId) {
       this.relocateRoamingSnake(avoidTiles);
       mutation = {
         stage: 3,
-        message: '🐍 Ular Bayangan berpindah tempat!',
+        message: '🐍 Ular Bayangan merayap ke posisi baru!',
         roamingMoved: true,
       };
     }
 
     if (minRolls > 15 && this.hardModeStage < 3) {
       if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
-        const sUsed = this.buildUsedTiles(avoidTiles, true);
+        const sUsed = this.buildUsedTiles(avoidTiles);
         const rPair = this.findRandomSnakePair(sUsed);
         this.snakes.push({
           id: 'snake-roaming',
@@ -413,18 +400,19 @@ export class SnakeLadderGame implements GameModule {
         this.roamingSnakeId = 'snake-roaming';
       }
 
-      this.shuffleAllSnakes(avoidTiles);
+      this.shuffleSubsetSnakes(moveCount, avoidTiles, 'snake-roaming');
+      this.relocateRoamingSnake(avoidTiles);
       this.hardModeStage = 3;
       mutation = {
         stage: 3,
-        message: '🔥 PUTARAN >15x! Semua ular berpindah & Ular Bayangan terus bergerak tiap roll!',
+        message: '🔥 PUTARAN >15x! 2–3 ular berpindah & Ular Bayangan kini terus bergerak tiap roll!',
         roamingMoved: true,
       };
     } else if (minRolls > 10 && this.hardModeStage < 2) {
-      this.shuffleAllSnakes(avoidTiles);
+      this.shuffleSubsetSnakes(moveCount, avoidTiles);
 
       if (!this.snakes.some((s) => s.id === 'snake-roaming')) {
-        const sUsed = this.buildUsedTiles(avoidTiles, true);
+        const sUsed = this.buildUsedTiles(avoidTiles);
         const rPair = this.findRandomSnakePair(sUsed);
         this.snakes.push({
           id: 'snake-roaming',
@@ -442,14 +430,14 @@ export class SnakeLadderGame implements GameModule {
       this.hardModeStage = 2;
       mutation = {
         stage: 2,
-        message: '🐍 PUTARAN >10x! Semua ular berpindah & +1 Ular Bayangan muncul dari balik petak!',
+        message: '🐍 PUTARAN >10x! 2–3 ular berpindah & +1 Ular Bayangan muncul dari balik petak!',
       };
     } else if (minRolls > 5 && this.hardModeStage < 1) {
-      this.shuffleAllSnakes(avoidTiles);
+      this.shuffleSubsetSnakes(moveCount, avoidTiles);
       this.hardModeStage = 1;
       mutation = {
         stage: 1,
-        message: '🐍 PUTARAN >5x! Posisi semua ular berpindah acak!',
+        message: '🐍 PUTARAN >5x! 2–3 ular merayap berpindah posisi!',
       };
     }
 
@@ -605,11 +593,11 @@ export class SnakeLadderGame implements GameModule {
       timestamp: now,
     };
 
-    // Estimate animation duration (snake relocation + dice reveal/1s pause + walk steps + trigger + settle)
+    // Estimate animation duration (slow living snake crawl + dice reveal/1s pause + walk steps + trigger + settle)
     const snakeMutationMs = boardMutation
       ? boardMutation.roamingMoved && !boardMutation.message.includes('PUTARAN')
-        ? 950
-        : 1550
+        ? 1950
+        : 2650
       : 0;
     const animDurationMs =
       snakeMutationMs + 1550 + walkPath.length * 290 + (trigger ? 980 : 220) + (bouncedAt100 ? 250 : 0);

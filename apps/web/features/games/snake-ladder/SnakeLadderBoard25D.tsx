@@ -94,14 +94,14 @@ const PAWN_COLORS: Record<
 };
 
 const SNAKE_WAVE_CONFIG: Record<string, { waves: number; amp: number; speed: number; phase: number }> = {
-  'snake-1': { waves: 2.5, amp: 26, speed: 2.1, phase: 0.4 },
-  'snake-2': { waves: 3.0, amp: 32, speed: 1.85, phase: 1.2 },
-  'snake-3': { waves: 2.5, amp: 28, speed: 2.25, phase: 2.1 },
-  'snake-4': { waves: 3.0, amp: 30, speed: 1.95, phase: 3.0 },
-  'snake-5': { waves: 2.5, amp: 26, speed: 2.35, phase: 3.9 },
-  'snake-6': { waves: 3.5, amp: 34, speed: 1.75, phase: 4.7 },
-  'snake-7': { waves: 2.5, amp: 25, speed: 2.4, phase: 5.5 },
-  'snake-8': { waves: 3.5, amp: 36, speed: 1.9, phase: 6.2 },
+  'snake-1': { waves: 2.5, amp: 26, speed: 1.35, phase: 0.4 },
+  'snake-2': { waves: 3.0, amp: 32, speed: 1.2, phase: 1.2 },
+  'snake-3': { waves: 2.5, amp: 28, speed: 1.45, phase: 2.1 },
+  'snake-4': { waves: 3.0, amp: 30, speed: 1.25, phase: 3.0 },
+  'snake-5': { waves: 2.5, amp: 26, speed: 1.5, phase: 3.9 },
+  'snake-6': { waves: 3.5, amp: 34, speed: 1.15, phase: 4.7 },
+  'snake-7': { waves: 2.5, amp: 25, speed: 1.55, phase: 5.5 },
+  'snake-8': { waves: 3.5, amp: 36, speed: 1.25, phase: 6.2 },
 };
 
 export function getTileGridPos(tile: number): { rowFromTop: number; col: number } {
@@ -274,8 +274,8 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
     const activeSnakes =
       gameState.snakes && gameState.snakes.length > 0 ? gameState.snakes : SNAKE_LADDER_SNAKES;
     const isMajorShuffle = Boolean(move.boardMutation?.message.includes('PUTARAN'));
-    const morphDur = isMajorShuffle ? 1250 : 850;
-    const emergeDur = 1400;
+    const morphDur = isMajorShuffle ? 2400 : 1800;
+    const emergeDur = 2200;
     let snakeAnimDelayMs = 0;
 
     // Update smooth visual morphing & tile-emergence animations for snakes
@@ -818,23 +818,31 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
         const vis = snakeVisualMapRef.current[snake.id];
         let headPt: Point2D | undefined;
         let tailPt: Point2D | undefined;
-        let morphArcZ = 0;
+        let morphT: number | undefined;
         let emergeProgress: number | undefined;
 
         if (vis) {
           if (vis.morphDurationMs > 0 && nowMs < vis.morphStartMs + vis.morphDurationMs) {
             anySnakeAnimating = true;
-            const rawT = Math.max(0, Math.min(1, (nowMs - vis.morphStartMs) / vis.morphDurationMs));
-            const ease = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+            morphT = Math.max(0, Math.min(1, (nowMs - vis.morphStartMs) / vis.morphDurationMs));
+            const headLeadRaw = Math.max(0, Math.min(1, morphT * 1.42));
+            const headEase =
+              headLeadRaw < 0.5
+                ? 4 * headLeadRaw * headLeadRaw * headLeadRaw
+                : 1 - Math.pow(-2 * headLeadRaw + 2, 3) / 2;
             vis.curFrom = {
-              x: vis.startFrom.x + (vis.targetFrom.x - vis.startFrom.x) * ease,
-              y: vis.startFrom.y + (vis.targetFrom.y - vis.startFrom.y) * ease,
+              x: vis.startFrom.x + (vis.targetFrom.x - vis.startFrom.x) * headEase,
+              y: vis.startFrom.y + (vis.targetFrom.y - vis.startFrom.y) * headEase,
             };
+            const tailLagRaw = Math.max(0, Math.min(1, morphT * 1.42 - 0.42));
+            const tailEase =
+              tailLagRaw < 0.5
+                ? 4 * tailLagRaw * tailLagRaw * tailLagRaw
+                : 1 - Math.pow(-2 * tailLagRaw + 2, 3) / 2;
             vis.curTo = {
-              x: vis.startTo.x + (vis.targetTo.x - vis.startTo.x) * ease,
-              y: vis.startTo.y + (vis.targetTo.y - vis.startTo.y) * ease,
+              x: vis.startTo.x + (vis.targetTo.x - vis.startTo.x) * tailEase,
+              y: vis.startTo.y + (vis.targetTo.y - vis.startTo.y) * tailEase,
             };
-            morphArcZ = Math.sin(rawT * Math.PI) * 18;
           } else {
             vis.curFrom = { ...vis.targetFrom };
             vis.curTo = { ...vis.targetTo };
@@ -860,9 +868,18 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
           snake,
           idx,
           timeSec,
-          angrySnakeIdRef.current === snake.id || isRoaming || morphArcZ > 0,
+          angrySnakeIdRef.current === snake.id || isRoaming || morphT !== undefined,
           activePlayerPos,
-          { headPt, tailPt, morphArcZ, emergeProgress }
+          {
+            headPt,
+            tailPt,
+            morphT,
+            startFrom: vis?.startFrom,
+            startTo: vis?.startTo,
+            targetFrom: vis?.targetFrom,
+            targetTo: vis?.targetTo,
+            emergeProgress,
+          }
         );
 
         if (isRoaming && (emergeProgress === undefined || emergeProgress > 0.75)) {
@@ -1408,7 +1425,11 @@ function draw25DSnake(
   visualOpts?: {
     headPt?: Point2D;
     tailPt?: Point2D;
-    morphArcZ?: number;
+    morphT?: number;
+    startFrom?: Point2D;
+    startTo?: Point2D;
+    targetFrom?: Point2D;
+    targetTo?: Point2D;
     emergeProgress?: number;
   }
 ) {
@@ -1441,18 +1462,62 @@ function draw25DSnake(
 
   const pts: Array<{ x: number; y: number; z: number; r: number }> = [];
   const depthOffsetZ = isEmerging ? -16 * (1 - emergeEase) : 0;
+  const isCrawling =
+    visualOpts?.morphT !== undefined &&
+    visualOpts.startFrom &&
+    visualOpts.startTo &&
+    visualOpts.targetFrom &&
+    visualOpts.targetTo;
+
+  let crawlNx = 0;
+  let crawlNy = 0;
+  if (isCrawling) {
+    const cdx = visualOpts!.targetFrom!.x - visualOpts!.startFrom!.x;
+    const cdy = visualOpts!.targetFrom!.y - visualOpts!.startFrom!.y;
+    const clen = Math.hypot(cdx, cdy) || 1;
+    const sign = idx % 2 === 0 ? 1 : -1;
+    crawlNx = (-cdy / clen) * sign;
+    crawlNy = (cdx / clen) * sign;
+  }
 
   for (let i = 0; i <= visibleSteps; i++) {
     const t = i / TOTAL_STEPS;
-    const p = getSnakeSpinePoint(
-      snake,
-      t,
-      timeSec,
-      isAngry,
-      visualOpts?.headPt,
-      visualOpts?.tailPt,
-      visualOpts?.morphArcZ || 0
-    );
+    let p: { x: number; y: number; z: number };
+
+    if (isCrawling) {
+      // Head-first organic living snake crawl: head leads, body follows & ripples
+      const delay = t * 0.42;
+      const segRaw = Math.max(0, Math.min(1, visualOpts!.morphT! * 1.42 - delay));
+      const segT =
+        segRaw < 0.5
+          ? 4 * segRaw * segRaw * segRaw
+          : 1 - Math.pow(-2 * segRaw + 2, 3) / 2;
+
+      const pOld = getSnakeSpinePoint(snake, t, timeSec, false, visualOpts!.startFrom, visualOpts!.startTo);
+      const pNew = getSnakeSpinePoint(snake, t, timeSec, false, visualOpts!.targetFrom, visualOpts!.targetTo);
+
+      // Sweeping organic bend + muscular traveling S-waves down the body
+      const arcWeight = Math.sin(segT * Math.PI);
+      const travelWave = Math.sin(t * Math.PI * 3.8 - visualOpts!.morphT! * 14) * 26 * arcWeight;
+      const sweepBend = 38 * arcWeight;
+      const slitherLat = sweepBend + travelWave;
+
+      p = {
+        x: pOld.x + (pNew.x - pOld.x) * segT + crawlNx * slitherLat,
+        y: pOld.y + (pNew.y - pOld.y) * segT + crawlNy * slitherLat,
+        z: pOld.z + (pNew.z - pOld.z) * segT + arcWeight * 16,
+      };
+    } else {
+      p = getSnakeSpinePoint(
+        snake,
+        t,
+        timeSec,
+        isAngry,
+        visualOpts?.headPt,
+        visualOpts?.tailPt
+      );
+    }
+
     const radius =
       (t < 0.12
         ? 11 + (t / 0.12) * 5

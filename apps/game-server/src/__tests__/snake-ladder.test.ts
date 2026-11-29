@@ -251,12 +251,21 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
       game.executeRollForTest(cur2, 1);
     };
 
+    const countChangedSnakes = (
+      prev: Array<{ id: string; from: number; to: number }>,
+      next: Array<{ id: string; from: number; to: number }>
+    ) => {
+      const prevMap = new Map(prev.map((s) => [s.id, `${s.from}-${s.to}`]));
+      return next.filter((s) => prevMap.has(s.id) && prevMap.get(s.id) !== `${s.from}-${s.to}`).length;
+    };
+
     // Initial state: Stage 0
     let state = game.getState();
     assert.strictEqual(state.hardModeStage, 0);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length);
     assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
-    const initialSignature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+    const initialSnakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    const initialSignature = initialSnakes.map((s) => `${s.from}-${s.to}`).join(',');
 
     // 5 rounds (5x each): still stage 0
     for (let i = 0; i < 5; i++) rollPair();
@@ -264,14 +273,17 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.minPlayerRolls, 5);
     assert.strictEqual(state.hardModeStage, 0);
 
-    // 6th round (>5x each): Stage 1 triggered -> snakes change positions ONCE!
+    // 6th round (>5x each): Stage 1 triggered -> ONLY 2-3 snakes change positions ONCE!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 6);
     assert.strictEqual(state.hardModeStage, 1);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length);
     assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
-    const stage1Signature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+    const stage1Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    const stage1Moved = countChangedSnakes(initialSnakes, stage1Snakes);
+    assert.ok(stage1Moved >= 2 && stage1Moved <= 3, `Expected 2-3 snakes moved in stage 1, got ${stage1Moved}`);
+    const stage1Signature = stage1Snakes.map((s) => `${s.from}-${s.to}`).join(',');
     assert.notStrictEqual(stage1Signature, initialSignature);
     assertBoardInvariants(state);
 
@@ -289,7 +301,7 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.minPlayerRolls, 10);
     assert.strictEqual(state.hardModeStage, 1);
 
-    // 11th round (>10x each): Stage 2 triggered -> snakes reshuffle ONCE + 1 new snake added!
+    // 11th round (>10x each): Stage 2 triggered -> 2-3 snakes move ONCE + 1 new snake added!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 11);
@@ -297,7 +309,10 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
     assert.strictEqual(state.ladders?.length, SNAKE_LADDER_LADDERS.length);
     assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
-    const stage2Signature = (state.snakes || []).map((s) => `${s.from}-${s.to}`).join(',');
+    const stage2Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    const stage2Moved = countChangedSnakes(stage1Snakes, stage2Snakes);
+    assert.ok(stage2Moved >= 2 && stage2Moved <= 3, `Expected 2-3 existing snakes moved in stage 2, got ${stage2Moved}`);
+    const stage2Signature = stage2Snakes.map((s) => `${s.from}-${s.to}`).join(',');
     assert.notStrictEqual(stage2Signature, stage1Signature);
     assertBoardInvariants(state);
 
@@ -315,14 +330,20 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.minPlayerRolls, 15);
     assert.strictEqual(state.hardModeStage, 2);
 
-    // 16th round (>15x each): Stage 3 triggered -> ALL snakes reshuffle ONCE + roaming snake moves every roll!
+    // 16th round (>15x each): Stage 3 triggered -> 2-3 base snakes move ONCE + roaming snake moves every roll!
     rollPair();
     state = game.getState();
     assert.strictEqual(state.minPlayerRolls, 16);
     assert.strictEqual(state.hardModeStage, 3);
     assert.strictEqual(state.snakes?.length, SNAKE_LADDER_SNAKES.length + 1);
     assert.strictEqual(state.roamingSnakeId, 'snake-roaming');
-    const stage3BaseSignature = (state.snakes || [])
+    const stage3Snakes = (state.snakes || []).map((s) => ({ id: s.id, from: s.from, to: s.to }));
+    const stage3BaseMoved = countChangedSnakes(
+      stage2Snakes.filter((s) => s.id !== 'snake-roaming'),
+      stage3Snakes.filter((s) => s.id !== 'snake-roaming')
+    );
+    assert.ok(stage3BaseMoved >= 2 && stage3BaseMoved <= 3, `Expected 2-3 base snakes moved in stage 3, got ${stage3BaseMoved}`);
+    const stage3BaseSignature = stage3Snakes
       .filter((s) => s.id !== 'snake-roaming')
       .map((s) => `${s.from}-${s.to}`)
       .join(',');

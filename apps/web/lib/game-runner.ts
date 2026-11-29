@@ -204,6 +204,15 @@ function restoreSnakeState(snake: SnakeLadderGame, currentGameState: any): void 
   (snake as any).rolledAt = currentGameState.rolledAt ?? null;
   (snake as any).moveAnimUntil = currentGameState.moveAnimUntil ?? null;
   (snake as any).stateVersion = currentGameState.stateVersion || 1;
+
+  if (Array.isArray(currentGameState.snakes) && currentGameState.snakes.length > 0) {
+    (snake as any).snakes = currentGameState.snakes.map((s: any) => ({ ...s }));
+  }
+  if (Array.isArray(currentGameState.ladders) && currentGameState.ladders.length > 0) {
+    (snake as any).ladders = currentGameState.ladders.map((l: any) => ({ ...l }));
+  }
+  (snake as any).hardModeStage = currentGameState.hardModeStage ?? 0;
+  (snake as any).roamingSnakeId = currentGameState.roamingSnakeId ?? null;
 }
 
 export function processSnakeAction(
