@@ -85,29 +85,12 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
         </div>
       </div>
 
-      {/* 1B. Hard Mode Dynamic Phase Bar */}
+      {/* 1B. Hard Mode Round Counter */}
       {gameState.gameMode === 'snake-hard' && (
         <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-rose-950/55 border border-rose-500/40 text-[10px] sm:text-xs font-bold">
-          <div className="flex items-center gap-1.5 text-rose-200 truncate">
-            <span>🔥 MODE SULIT</span>
-            <span className="text-slate-500">•</span>
-            <span className="text-amber-300 font-mono">Putaran: {gameState.minPlayerRolls ?? 0}x</span>
-          </div>
-          <span
-            className={`px-2 py-0.5 rounded-md border text-[10px] font-black shrink-0 ${
-              (gameState.hardModeStage ?? 0) === 3
-                ? 'bg-rose-500/25 text-rose-200 border-rose-400/60 animate-pulse'
-                : (gameState.hardModeStage ?? 0) === 2
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
-                : (gameState.hardModeStage ?? 0) === 1
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400/50'
-                : 'bg-slate-800 text-slate-300 border-slate-700'
-            }`}
-          >
-            {(gameState.hardModeStage ?? 0) === 0 && 'Menunggu >5x'}
-            {(gameState.hardModeStage ?? 0) === 1 && 'Fase 1: Ular Berpindah (>5x)'}
-            {(gameState.hardModeStage ?? 0) === 2 && 'Fase 2: Ular Pindah + 1 Ular Baru (>10x)'}
-            {(gameState.hardModeStage ?? 0) === 3 && 'Fase 3: Ular Bayangan Bergerak! (>15x)'}
+          <span className="text-rose-200 font-black">🔥 MODE SULIT</span>
+          <span className="text-amber-300 font-mono font-black">
+            Putaran ke-{gameState.minPlayerRolls ?? 0}
           </span>
         </div>
       )}

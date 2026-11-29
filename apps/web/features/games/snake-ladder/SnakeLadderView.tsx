@@ -244,7 +244,7 @@ export const SnakeLadderView: React.FC = () => {
             {snakeState.gameMode === 'snake-quick'
               ? '⚡ Mode Cepat: >= 100 Menang'
               : snakeState.gameMode === 'snake-hard'
-              ? `🔥 Mode Sulit: Fase ${snakeState.hardModeStage ?? 0}/3 (Putaran ${snakeState.minPlayerRolls ?? 0}x)`
+              ? `🔥 Mode Sulit: Putaran ke-${snakeState.minPlayerRolls ?? 0}`
               : '🎯 Mode Klasik: Tepat 100 (Pantul)'}
           </span>
         </div>
