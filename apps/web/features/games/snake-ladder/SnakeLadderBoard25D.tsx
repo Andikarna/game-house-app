@@ -51,7 +51,7 @@ interface FloatingBannerFX {
 
 interface ActivePawnAnim {
   move: SnakeLadderMoveEvent;
-  phase: 'walk' | 'trigger' | 'victory_hold';
+  phase: 'walk' | 'trigger' | 'forfeit_reset' | 'victory_hold';
   startTime: number;
   stepDuration: number;
   triggerDuration: number;
@@ -448,7 +448,13 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
 
         activeAnimRef.current = {
           move: nextMove,
-          phase: nextMove.walkPath.length > 0 ? 'walk' : nextMove.trigger ? 'trigger' : 'victory_hold',
+          phase: nextMove.forfeitedThreeSixes
+            ? 'forfeit_reset'
+            : nextMove.walkPath.length > 0
+            ? 'walk'
+            : nextMove.trigger
+            ? 'trigger'
+            : 'victory_hold',
           startTime: nowMs,
           stepDuration: STEP_DURATION_MS,
           triggerDuration: nextMove.trigger?.type === 'snake' ? 980 : 860,
@@ -730,6 +736,66 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
                   onAnimationBusyChangeRef.current?.(false);
                 }
               }
+            }
+          }
+        }
+
+        if (activeAnimRef.current && activeAnimRef.current.phase === 'forfeit_reset') {
+          const resetAnim = activeAnimRef.current;
+          const resetElapsed = nowMs - resetAnim.startTime;
+          const resetDuration = 900;
+          const p = Math.min(1, resetElapsed / resetDuration);
+          const fromPt = getTileCenter(move.fromTile);
+          const toPt = getTileCenter(move.toTile || 1);
+
+          if (!resetAnim.triggerSoundPlayed) {
+            resetAnim.triggerSoundPlayed = true;
+            soundManager.playBounce100();
+            boardShakeRef.current = 0.7;
+            spawnBurst(fromPt.x, fromPt.y, ['#ef4444', '#f97316', '#facc15'], 18, 'star', 1.4);
+            spawnBanner(fromPt.x, fromPt.y - 26, '💥 6x3! KE PETAK 1!', '#fef2f2', '#dc2626');
+          }
+
+          const ease = 1 - Math.pow(1 - p, 3);
+          const px = fromPt.x + (toPt.x - fromPt.x) * ease;
+          const py = fromPt.y + (toPt.y - fromPt.y) * ease;
+          const arcZ = Math.sin(p * Math.PI) * 52;
+
+          if (Math.random() < 0.45) {
+            particlesRef.current.push({
+              x: px + (Math.random() - 0.5) * 18,
+              y: py - arcZ,
+              vx: (Math.random() - 0.5) * 2.0,
+              vy: (Math.random() - 0.5) * 2.0,
+              size: 4 + Math.random() * 3,
+              color: Math.random() > 0.5 ? '#f87171' : '#fbbf24',
+              alpha: 0.9,
+              life: 0,
+              maxLife: 20,
+              kind: 'star',
+            });
+          }
+
+          overridePawnPos[move.playerId] = {
+            x: px,
+            y: py,
+            z: arcZ,
+            spin: p * Math.PI * 4,
+            scale: 1.05 - Math.sin(p * Math.PI) * 0.1,
+            facing: toPt.x >= fromPt.x ? 1 : -1,
+            walkCycle: 0,
+            isWalking: false,
+            isClimbing: false,
+            isCelebrating: false,
+          };
+
+          if (p >= 1) {
+            visualPositionsRef.current[move.playerId] = move.toTile || 1;
+            spawnBurst(toPt.x, toPt.y, ['#ef4444', '#fde047', '#ffffff'], 16, 'star', 1.3);
+            activeAnimRef.current = null;
+            onMoveCompletedRef.current?.(move.seq);
+            if (moveQueueRef.current.length === 0) {
+              onAnimationBusyChangeRef.current?.(false);
             }
           }
         }

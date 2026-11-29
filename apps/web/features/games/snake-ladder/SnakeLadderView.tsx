@@ -77,7 +77,11 @@ export const SnakeLadderView: React.FC = () => {
       addToast(move.boardMutation.message, move.boardMutation.stage === 3 ? 'warning' : 'info');
     }
 
-    if (move.trigger?.type === 'ladder') {
+    if (move.forfeitedThreeSixes) {
+      setTimeout(() => {
+        addToast(`💥 ${moverName} mendapat angka 6 tiga kali berturut-turut! Bidak kembali ke petak 1!`, 'warning');
+      }, 1550);
+    } else if (move.trigger?.type === 'ladder') {
       const trig = move.trigger;
       setTimeout(() => {
         addToast(`🪜 ${moverName} naik ${trig.name} (${trig.from} → ${trig.to})!`, 'success');

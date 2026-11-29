@@ -129,10 +129,12 @@ describe('Ular Tangga 2.5D (Snakes & Ladders) Game Engine', () => {
     assert.strictEqual(state.players['p1'].position, 12);
     assert.strictEqual(state.currentTurnPlayerId, 'p1');
 
-    // Third 6 forfeits turn and keeps position at 12
+    // Third 6 forfeits turn and returns pawn back to tile 1
     game.executeRollForTest('p1', 6);
     state = game.getState();
-    assert.strictEqual(state.players['p1'].position, 12);
+    assert.strictEqual(state.players['p1'].position, 1);
+    assert.strictEqual(state.lastMove?.fromTile, 12);
+    assert.strictEqual(state.lastMove?.toTile, 1);
     assert.strictEqual(state.lastMove?.forfeitedThreeSixes, true);
     assert.strictEqual(state.currentTurnPlayerId, 'p2');
   });

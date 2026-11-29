@@ -499,23 +499,30 @@ export class SnakeLadderGame implements GameModule {
       this.consecutiveSixes++;
       player.consecutiveSixes = this.consecutiveSixes;
       if (this.consecutiveSixes >= 3) {
+        const prevPosition = player.position;
+        player.position = 1;
         this.consecutiveSixes = 0;
         player.consecutiveSixes = 0;
         this.lastMove = {
           seq: this.moveSeq,
           playerId: player.playerId,
           diceValue: dice,
-          fromTile: player.position,
+          fromTile: prevPosition,
           walkPath: [],
           bouncedAt100: false,
-          toTile: player.position,
+          toTile: 1,
           bonusRoll: false,
           forfeitedThreeSixes: true,
           boardMutation,
           timestamp: now,
         };
-        this.lastMoveNotice = `🎲 ${player.nickname} dapat angka 6 tiga kali berturut-turut! Giliran hangus.`;
-        this.advanceToNextPlayer(950);
+        this.lastMoveNotice = `💥 ${player.nickname} dapat angka 6 tiga kali berturut-turut! Bidak kembali ke petak 1 & giliran hangus.`;
+        const snakeMutationMs = boardMutation
+          ? boardMutation.roamingMoved && !boardMutation.message.includes('PUTARAN')
+            ? 1950
+            : 2650
+          : 0;
+        this.advanceToNextPlayer(snakeMutationMs + 1550 + 950);
         return;
       }
     } else {
