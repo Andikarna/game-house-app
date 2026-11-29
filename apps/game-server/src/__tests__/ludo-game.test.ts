@@ -335,4 +335,58 @@ describe('Ludo Game Engine & Rules', () => {
     assert.strictEqual(orangeToken.stepCount, 83);
     assert.strictEqual(p6.finishedCount, 1);
   });
+
+  it('should always use 4-Board (square, 52 tiles, finish 57) when room is configured for 4 Board regardless of player count (2-4 players)', () => {
+    const game2p = new LudoGame();
+    game2p.initialize('room-4b-2p', players, { ...mockSettings, maxPlayers: 4 }, mockIo);
+    const state2p = game2p.getState();
+    assert.strictEqual(state2p.boardLayout, 'square');
+    assert.strictEqual(state2p.players['p1'].color, 'red');
+    assert.strictEqual(state2p.players['p2'].color, 'green');
+
+    // Verify 4-Board home stretch (52..56) and finish (57) on Yellow (start 39)
+    const fourPlayers = [
+      ...players,
+      { id: 'p3', socketId: 's3', nickname: 'P3', avatar: 'rara' as const, isHost: false, isReady: true, isConnected: true, joinedAt: 3 },
+      { id: 'p4', socketId: 's4', nickname: 'P4', avatar: 'koko' as const, isHost: false, isReady: true, isConnected: true, joinedAt: 4 },
+    ];
+    const game4p = new LudoGame();
+    game4p.initialize('room-4b-4p', fourPlayers, { ...mockSettings, maxPlayers: 4 }, mockIo);
+    const state4p = game4p.getState();
+    assert.strictEqual(state4p.boardLayout, 'square');
+    assert.strictEqual(state4p.players['p4'].color, 'yellow');
+
+    const yellow = (game4p as any).players.get('p4');
+    const yToken = yellow.tokens[0];
+    yToken.state = 'track';
+    yToken.stepCount = 50;
+    yToken.trackPosition = (39 + 49) % 52; // tile 36
+
+    (game4p as any).currentTurnIndex = 3;
+    (game4p as any).diceValue = 3; // 50 + 3 = 53 (home-stretch on 4-Board!)
+    (game4p as any).hasRolled = true;
+    (game4p as any).validMoves = [0];
+    game4p.handleInput('p4', { action: 'move-token', tokenIndex: 0 });
+    assert.strictEqual(yToken.state, 'home-stretch');
+    assert.strictEqual(yToken.stepCount, 53);
+    assert.strictEqual(yToken.trackPosition, -1);
+
+    (game4p as any).currentTurnIndex = 3;
+    (game4p as any).diceValue = 4; // 53 + 4 = 57 (finished on 4-Board!)
+    (game4p as any).hasRolled = true;
+    (game4p as any).validMoves = [0];
+    game4p.handleInput('p4', { action: 'move-token', tokenIndex: 0 });
+    assert.strictEqual(yToken.state, 'finished');
+    assert.strictEqual(yToken.stepCount, 57);
+    assert.strictEqual(yellow.finishedCount, 1);
+  });
+
+  it('should keep 6-Board (hex, 78 tiles) when room is configured for 6 Board even with 2 players', () => {
+    const game = new LudoGame();
+    game.initialize('room-6b-2p', players, { ...mockSettings, maxPlayers: 6 }, mockIo);
+    const state = game.getState();
+    assert.strictEqual(state.boardLayout, 'hex');
+    assert.strictEqual(state.players['p1'].color, 'red');
+    assert.strictEqual(state.players['p2'].color, 'green');
+  });
 });

@@ -39,6 +39,10 @@ export function createInitialGameState(room: RoomInfo): any {
 function restoreLudoState(ludo: LudoGame, currentGameState: any): void {
   if (!currentGameState) return;
 
+  if (currentGameState.boardLayout === 'square' || currentGameState.boardLayout === 'hex') {
+    ludo.applyBoardLayout(currentGameState.boardLayout);
+  }
+
   if (currentGameState.players) {
     Object.entries(currentGameState.players).forEach(([pId, pState]: [string, any]) => {
       (ludo as any).players.set(pId, pState);

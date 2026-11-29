@@ -36,14 +36,19 @@ export function setupSocketHandlers(
         const isImpostorGame = (gameId as GameId) === 'impostor-desa';
         const isHiddenTeamGame = (gameId as GameId) === 'hidden-team';
         const isUnoGame = (gameId as GameId) === 'uno';
-        const isSixMaxBoardGame = (gameId as GameId) === 'ludo' || (gameId as GameId) === 'snake-ladder';
+        const isLudoGame = (gameId as GameId) === 'ludo';
+        const isSnakeLadderGame = (gameId as GameId) === 'snake-ladder';
         const targetMaxPlayers = isHiddenTeamGame
           ? 6
           : isImpostorGame
           ? Math.min(6, Math.max(4, maxPlayers || 6))
           : isUnoGame
           ? Math.min(10, Math.max(4, maxPlayers || 6))
-          : isSixMaxBoardGame
+          : isLudoGame
+          ? Number(maxPlayers) > 4
+            ? 6
+            : 4
+          : isSnakeLadderGame
           ? Math.min(6, Math.max(2, maxPlayers || 4))
           : Math.min(8, Math.max(2, maxPlayers || 8));
 

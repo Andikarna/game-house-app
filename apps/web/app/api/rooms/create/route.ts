@@ -24,7 +24,11 @@ export async function POST(req: Request) {
       ? Math.min(6, Math.max(4, Number(body.maxPlayers || 6)))
       : isUno
       ? Math.min(10, Math.max(4, Number(body.maxPlayers || body.settings?.maxPlayers || 6)))
-      : (isLudo || isSnakeLadder)
+      : isLudo
+      ? Number(body.maxPlayers || body.settings?.maxPlayers || 4) > 4
+        ? 6
+        : 4
+      : isSnakeLadder
       ? Math.min(6, Math.max(2, Number(body.maxPlayers || body.settings?.maxPlayers || 4)))
       : Number(body.maxPlayers || body.settings?.maxPlayers || 4);
     const roomName =

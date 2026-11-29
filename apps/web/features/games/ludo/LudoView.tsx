@@ -166,11 +166,14 @@ export const LudoView: React.FC = () => {
       ) {
         const token = myP.tokens[tokenIndex];
         if (token) {
+          const isSquare = ludo.boardLayout === 'square';
+          const maxTrackStep = isSquare ? 51 : 77;
+          const finishStep = isSquare ? 57 : 83;
           const nextStep = token.state === 'base' && dice === 6 ? 1 : token.stepCount + dice;
           const nextState =
-            nextStep <= 77
+            nextStep <= maxTrackStep
               ? 'track'
-              : nextStep <= 82
+              : nextStep < finishStep
               ? 'home-stretch'
               : 'finished';
 
@@ -179,7 +182,7 @@ export const LudoView: React.FC = () => {
               ? {
                   ...t,
                   state: nextState as typeof t.state,
-                  stepCount: Math.min(83, nextStep),
+                  stepCount: Math.min(finishStep, nextStep),
                 }
               : t
           );
@@ -249,6 +252,7 @@ export const LudoView: React.FC = () => {
             <h3 className="text-xs sm:text-sm font-black text-white leading-tight">Ludo Party</h3>
             <span className="text-[10px] text-slate-400 font-mono">
               Room: <strong className="text-amber-400 font-black">{room?.code}</strong> •{' '}
+              {ludoState.boardLayout === 'square' ? '4 Board' : '6 Board'} •{' '}
               {ludoState.gameMode === 'quick' ? 'Quick (2 Win)' : 'Classic (4 Win)'}
             </span>
           </div>

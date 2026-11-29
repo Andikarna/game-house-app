@@ -178,6 +178,133 @@ export function getTokenCoordinate(
 }
 
 // ============================================================================
+// 1B. 4-PLAYER CLASSIC SQUARE BOARD GEOMETRY (1000 x 1000 SVG Space, 15x15)
+// Corners (Clockwise):
+//   Red    = Bottom-Left  (col 0..5,  row 9..14), Start (6,13)  -> idx 0
+//   Blue   = Top-Left     (col 0..5,  row 0..5),  Start (1,6)   -> idx 13
+//   Green  = Top-Right    (col 9..14, row 0..5),  Start (8,1)   -> idx 26
+//   Yellow = Bottom-Right (col 9..14, row 9..14), Start (13,8)  -> idx 39
+// Safe Stars: (2,8)=idx 8, (6,2)=idx 21, (12,6)=idx 34, (8,12)=idx 47
+// Total Track: 52 tiles (steps 1..51)
+// Home Stretch: 5 tiles per arm (steps 52..56)
+// Center Finish: step 57
+// ============================================================================
+
+export const SQ_COLORS: LudoColor[] = ['red', 'blue', 'green', 'yellow'];
+const SQ_CELL = 64;
+const SQ_GRID_OFFSET = 500 - 7.5 * SQ_CELL; // 20
+
+function sqCell(col: number, row: number): [number, number] {
+  const x = SQ_GRID_OFFSET + col * SQ_CELL + SQ_CELL / 2;
+  const y = SQ_GRID_OFFSET + row * SQ_CELL + SQ_CELL / 2;
+  return [y, x];
+}
+
+export const SQ_TRACK_GRID: [number, number][] = [
+  // 0..12 (Red arm up -> Left arm out)
+  [6, 13], [6, 12], [6, 11], [6, 10], [6, 9],
+  [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8], [0, 7], [0, 6],
+  // 13..25 (Blue arm right -> Top arm out)
+  [1, 6], [2, 6], [3, 6], [4, 6], [5, 6],
+  [6, 5], [6, 4], [6, 3], [6, 2], [6, 1], [6, 0], [7, 0], [8, 0],
+  // 26..38 (Green arm down -> Right arm out)
+  [8, 1], [8, 2], [8, 3], [8, 4], [8, 5],
+  [9, 6], [10, 6], [11, 6], [12, 6], [13, 6], [14, 6], [14, 7], [14, 8],
+  // 39..51 (Yellow arm left -> Bottom arm out)
+  [13, 8], [12, 8], [11, 8], [10, 8], [9, 8],
+  [8, 9], [8, 10], [8, 11], [8, 12], [8, 13], [8, 14], [7, 14], [6, 14],
+];
+
+export const SQ_TRACK_COORDS: [number, number][] = SQ_TRACK_GRID.map(([col, row]) =>
+  sqCell(col, row)
+);
+
+export const SQ_HOME_STRETCHES: Record<string, [number, number][]> = {
+  red: [sqCell(7, 13), sqCell(7, 12), sqCell(7, 11), sqCell(7, 10), sqCell(7, 9), sqCell(7, 7.6)],
+  blue: [sqCell(1, 7), sqCell(2, 7), sqCell(3, 7), sqCell(4, 7), sqCell(5, 7), sqCell(6.4, 7)],
+  green: [sqCell(7, 1), sqCell(7, 2), sqCell(7, 3), sqCell(7, 4), sqCell(7, 5), sqCell(7, 6.4)],
+  yellow: [sqCell(13, 7), sqCell(12, 7), sqCell(11, 7), sqCell(10, 7), sqCell(9, 7), sqCell(7.6, 7)],
+};
+
+export const SQ_BASE_CENTERS: Record<string, [number, number]> = {
+  red: [SQ_GRID_OFFSET + 12 * SQ_CELL, SQ_GRID_OFFSET + 3 * SQ_CELL],
+  blue: [SQ_GRID_OFFSET + 3 * SQ_CELL, SQ_GRID_OFFSET + 3 * SQ_CELL],
+  green: [SQ_GRID_OFFSET + 3 * SQ_CELL, SQ_GRID_OFFSET + 12 * SQ_CELL],
+  yellow: [SQ_GRID_OFFSET + 12 * SQ_CELL, SQ_GRID_OFFSET + 12 * SQ_CELL],
+};
+
+export const SQ_BASE_SLOTS: Record<string, [number, number][]> = (() => {
+  const map: Record<string, [number, number][]> = {};
+  const offset = 56;
+  SQ_COLORS.forEach((color) => {
+    const [cy, cx] = SQ_BASE_CENTERS[color];
+    map[color] = [
+      [cy - offset, cx - offset],
+      [cy - offset, cx + offset],
+      [cy + offset, cx - offset],
+      [cy + offset, cx + offset],
+    ];
+  });
+  return map;
+})();
+
+const SQ_START_OFFSETS: Record<string, number> = {
+  red: 0,
+  blue: 13,
+  green: 26,
+  yellow: 39,
+};
+
+const SQ_START_TILES_GRID: Record<string, [number, number]> = {
+  red: [6, 13],
+  blue: [1, 6],
+  green: [8, 1],
+  yellow: [13, 8],
+};
+
+const SQ_STAR_TILES_GRID: [number, number][] = [
+  [2, 8],
+  [6, 2],
+  [12, 6],
+  [8, 12],
+];
+
+const SQ_HOME_LANE_CELLS: Record<string, [number, number][]> = {
+  red: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+  blue: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+  green: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+  yellow: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+};
+
+const SQ_ENTRY_ARROWS: Array<{ col: number; row: number; color: LudoColor; path: string }> = [
+  { col: 7, row: 14, color: 'red', path: 'M -10 6 L 0 -8 L 10 6' },
+  { col: 0, row: 7, color: 'blue', path: 'M -6 -10 L 8 0 L -6 10' },
+  { col: 7, row: 0, color: 'green', path: 'M -10 -6 L 0 8 L 10 -6' },
+  { col: 14, row: 7, color: 'yellow', path: 'M 6 -10 L -8 0 L 6 10' },
+];
+
+export function getTokenCoordinateSquare(
+  color: string,
+  tokenId: number,
+  stepCount: number,
+  state: 'base' | 'track' | 'home-stretch' | 'finished'
+): [number, number] {
+  if (state === 'base' || stepCount <= 0) {
+    return (SQ_BASE_SLOTS[color] || SQ_BASE_SLOTS.red)[tokenId];
+  }
+  if (stepCount >= 1 && stepCount <= 51) {
+    const idx = ((SQ_START_OFFSETS[color] ?? 0) + (stepCount - 1)) % 52;
+    return SQ_TRACK_COORDS[idx] || [500, 500];
+  }
+  if (stepCount >= 52 && stepCount <= 56) {
+    const hs = SQ_HOME_STRETCHES[color] || SQ_HOME_STRETCHES.red;
+    return hs[stepCount - 52] || [500, 500];
+  }
+  const hs = SQ_HOME_STRETCHES[color] || SQ_HOME_STRETCHES.red;
+  return hs[5] || [500, 500];
+}
+
+// ============================================================================
 // 2. ULTRA-HD 3D GLOSSY TOKEN (PAWN) COMPONENT
 // ============================================================================
 
@@ -252,7 +379,7 @@ const TOKEN_COLOR_CONFIG: Record<LudoColor, {
   },
 };
 
-const HDTokenPawn: React.FC<HDTokenProps> = ({ color, isValid, stackCount }) => {
+const HDTokenPawn: React.FC<HDTokenProps> = React.memo(({ color, isValid, stackCount }) => {
   const conf = TOKEN_COLOR_CONFIG[color];
   const uniqueId = `pawn_grad_${color}`;
 
@@ -364,7 +491,8 @@ const HDTokenPawn: React.FC<HDTokenProps> = ({ color, isValid, stackCount }) => 
       )}
     </div>
   );
-};
+});
+HDTokenPawn.displayName = 'HDTokenPawn';
 
 // ============================================================================
 // 2b. BASE SPEECH BUBBLE COMPONENT (Pops up at base, always upright)
@@ -434,10 +562,10 @@ const BaseSpeechBubble: React.FC<{
 };
 
 // ============================================================================
-// 3. MAIN 6-PLAYER HEXAGONAL LUDO BOARD COMPONENT
+// 3. SHARED BOARD ANIMATION & CHAT HOOK + BOARD RENDERERS
 // ============================================================================
 
-const ROTATION_BY_COLOR: Record<LudoColor, number> = {
+const HEX_ROTATION_BY_COLOR: Record<LudoColor, number> = {
   red: 0,
   blue: 300,
   purple: 240,
@@ -446,19 +574,29 @@ const ROTATION_BY_COLOR: Record<LudoColor, number> = {
   orange: 60,
 };
 
-export const LudoBoard: React.FC<LudoBoardProps> = ({
-  gameState,
-  myPlayerId,
-  onSelectToken,
-}) => {
+const SQ_ROTATION_BY_COLOR: Record<string, number> = {
+  red: 0,
+  blue: 270,
+  green: 180,
+  yellow: 90,
+};
+
+function useBoardEngine(
+  gameState: LudoGameState,
+  myPlayerId: string,
+  onSelectToken: (tokenIndex: number) => void,
+  coordFn: (
+    color: LudoColor,
+    tokenId: number,
+    stepCount: number,
+    state: 'base' | 'track' | 'home-stretch' | 'finished'
+  ) => [number, number]
+) {
   const isMyTurn = gameState.currentTurnPlayerId === myPlayerId;
   const myPlayer = gameState.players[myPlayerId];
   const validMoves = gameState.validMoves || [];
-
-  // Default to player POV: local player's arm is always oriented at the Bottom
-  const [povMode, setPovMode] = useState<'player' | 'global'>('player');
   const myColor: LudoColor = myPlayer?.color || 'red';
-  const boardRotationDeg = povMode === 'player' ? ROTATION_BY_COLOR[myColor] : 0;
+  const finishStep = gameState.boardLayout === 'square' ? 57 : 83;
 
   // Step-by-step token movement animation engine
   const [animatedSteps, setAnimatedSteps] = useState<Record<string, number>>({});
@@ -610,7 +748,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
           );
 
           if (isActualCapture) {
-            const capturedCoord = getTokenCoordinate(player.color, token.id, currentDisplayed, 'track');
+            const capturedCoord = coordFn(player.color, token.id, currentDisplayed, 'track');
             targetStepsRef.current[key] = 0;
 
             const executeCaptureVisuals = () => {
@@ -684,7 +822,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
                   clearInterval(activeIntervalsRef.current[key]);
                   delete activeIntervalsRef.current[key];
 
-                  if (next === 83 || token.state === 'finished') {
+                  if (next === finishStep || token.state === 'finished') {
                     soundManager.playTokenFinish();
                     setFinishCelebrate({
                       color: player.color,
@@ -707,7 +845,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   // Compute screen coordinates for each token using its animated step
   const tokensOnBoard: Array<{
     token: LudoToken;
-    player: typeof myPlayer;
+    player: LudoGameState['players'][string];
     y: number;
     x: number;
     isValid: boolean;
@@ -729,7 +867,7 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
         ? 'track'
         : token.state;
 
-      const [y, x] = getTokenCoordinate(player.color, token.id, currentStep, effectiveState);
+      const [y, x] = coordFn(player.color, token.id, currentStep, effectiveState);
 
       const isValid = isMyTurn && player.playerId === myPlayerId && validMoves.includes(token.id);
 
@@ -748,6 +886,293 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
     soundManager.playTokenMove();
     onSelectToken(tokenIndex);
   };
+
+  return {
+    isMyTurn,
+    myPlayer,
+    validMoves,
+    myColor,
+    tokensOnBoard,
+    handleTokenClick,
+    impactBurst,
+    isBoardShaking,
+    finishCelebrate,
+    activeBaseChats,
+    handleDismissChat,
+  };
+}
+
+// Shared animated tokens + impact burst + finish celebrate overlay
+const BoardTokensAndEffectsLayer: React.FC<{
+  tokensOnBoard: Array<{
+    token: LudoToken;
+    player: LudoGameState['players'][string];
+    y: number;
+    x: number;
+    isValid: boolean;
+  }>;
+  boardRotationDeg: number;
+  handleTokenClick: (tokenIndex: number) => void;
+  impactBurst: { coord: [number, number]; id: number } | null;
+  finishCelebrate: { color: LudoColor; id: number } | null;
+  spreadRadius?: number;
+}> = ({
+  tokensOnBoard,
+  boardRotationDeg,
+  handleTokenClick,
+  impactBurst,
+  finishCelebrate,
+  spreadRadius = 1.1,
+}) => {
+  const occupancy: Record<string, number> = {};
+  tokensOnBoard.forEach((item) => {
+    const k = `${item.y.toFixed(1)}_${item.x.toFixed(1)}`;
+    occupancy[k] = (occupancy[k] || 0) + 1;
+  });
+
+  const counters: Record<string, number> = {};
+
+  return (
+    <div className="absolute inset-0 pointer-events-none">
+      {tokensOnBoard.map((item) => {
+        const { token, player, y, x, isValid } = item;
+        const k = `${y.toFixed(1)}_${x.toFixed(1)}`;
+        const totalOnTile = occupancy[k] || 1;
+        const indexOnTile = counters[k] || 0;
+        counters[k] = indexOnTile + 1;
+
+        let offsetX = 0;
+        let offsetY = 0;
+        if (totalOnTile > 1 && token.state !== 'base') {
+          const angle = (indexOnTile / totalOnTile) * Math.PI * 2;
+          offsetX = Math.cos(angle) * spreadRadius;
+          offsetY = Math.sin(angle) * spreadRadius;
+        }
+
+        const leftPercent = (x / 1000) * 100 + offsetX;
+        const topPercent = (y / 1000) * 100 + offsetY;
+
+        return (
+          <motion.div
+            key={`${player.playerId}_${token.id}`}
+            animate={{
+              left: `${leftPercent}%`,
+              top: `${topPercent}%`,
+              x: '-50%',
+              y: '-50%',
+              scale: isValid ? [1, 1.14, 1] : 1,
+            }}
+            transition={{
+              left: { type: 'tween', duration: 0.095, ease: 'easeOut' },
+              top: { type: 'tween', duration: 0.095, ease: 'easeOut' },
+              x: { duration: 0 },
+              y: { duration: 0 },
+              scale: isValid ? { repeat: Infinity, duration: 0.85 } : undefined,
+            }}
+            style={{ x: '-50%', y: '-50%' }}
+            className="absolute z-20 pointer-events-auto cursor-pointer"
+          >
+            <button
+              type="button"
+              disabled={!isValid}
+              onClick={() => handleTokenClick(token.id)}
+              className={`relative flex items-center justify-center p-0.5 focus:outline-none transition-transform ${
+                isValid ? 'cursor-pointer active:scale-95' : 'cursor-default'
+              }`}
+              title={`${player.nickname}'s Token #${token.id + 1} (${token.state})`}
+            >
+              {isValid && (
+                <span className="absolute -inset-1 rounded-full bg-amber-400/35 border-2 border-amber-400 animate-ping pointer-events-none" />
+              )}
+              {isValid && (
+                <span className="absolute -inset-1 rounded-full border-2 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-pulse pointer-events-none" />
+              )}
+              <div
+                className="transition-transform duration-700"
+                style={{ transform: `rotate(${-boardRotationDeg}deg)` }}
+              >
+                <HDTokenPawn color={player.color} isValid={isValid} />
+              </div>
+            </button>
+          </motion.div>
+        );
+      })}
+
+      {impactBurst && (
+        <motion.div
+          key={impactBurst.id}
+          initial={{ scale: 0.25, opacity: 1, x: '-50%', y: '-50%' }}
+          animate={{ scale: [0.25, 1.4, 1.15], opacity: [1, 1, 0], x: '-50%', y: '-50%' }}
+          transition={{ duration: 0.9, ease: 'easeOut' }}
+          style={{
+            left: `${(impactBurst.coord[1] / 1000) * 100}%`,
+            top: `${(impactBurst.coord[0] / 1000) * 100}%`,
+            x: '-50%',
+            y: '-50%',
+          }}
+          className="absolute z-40 pointer-events-none flex flex-col items-center justify-center select-none"
+        >
+          <div
+            className="relative flex items-center justify-center"
+            style={{ transform: `rotate(${-boardRotationDeg}deg)` }}
+          >
+            <span className="absolute w-16 h-16 rounded-full border-4 border-rose-500 bg-rose-500/35 animate-ping" />
+            <span className="absolute w-11 h-11 rounded-full border-2 border-amber-300 bg-amber-400/30 animate-pulse" />
+            <span className="relative text-3xl sm:text-4xl filter drop-shadow-[0_0_16px_rgba(239,68,68,1)]">
+              💥
+            </span>
+            <span className="absolute -top-4 font-black text-[10px] tracking-widest text-amber-200 uppercase bg-gradient-to-r from-rose-600 to-amber-600 px-2.5 py-0.5 rounded-full border border-amber-300 shadow-xl whitespace-nowrap">
+              BONK! PULANG!
+            </span>
+          </div>
+        </motion.div>
+      )}
+
+      {finishCelebrate && (
+        <motion.div
+          key={finishCelebrate.id}
+          initial={{ scale: 0, opacity: 0, x: '-50%', y: '-50%' }}
+          animate={{ scale: [0, 1.25, 1], opacity: [0, 1, 1, 0], x: '-50%', y: '-50%' }}
+          transition={{ duration: 2.3, ease: 'easeOut' }}
+          style={{ left: '50%', top: '50%', x: '-50%', y: '-50%' }}
+          className="absolute z-40 pointer-events-none flex flex-col items-center justify-center select-none"
+        >
+          <div className="relative flex flex-col items-center justify-center">
+            <span className="absolute w-24 h-24 rounded-full border-4 border-amber-400 bg-amber-400/25 animate-ping" />
+            <Sparkles className="w-12 h-12 text-amber-300 fill-amber-300 animate-spin filter drop-shadow-[0_0_20px_rgba(251,191,36,1)]" />
+            <span className="mt-1 font-black text-[11px] sm:text-xs text-amber-300 uppercase bg-slate-950/95 px-2.5 py-1 rounded-full border-2 border-amber-400 shadow-2xl tracking-wider animate-bounce">
+              GOAL! HOME! 🎉
+            </span>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+};
+
+// Memoized Static SVG Layer for 6-Player Hexagonal Board (prevents lag during token step ticks)
+const HexStaticBoardSvg: React.FC<{
+  boardRotationDeg: number;
+  outerHexPoints: string;
+  centerHexVertices: [number, number][];
+}> = React.memo(({ boardRotationDeg, outerHexPoints, centerHexVertices }) => (
+  <>
+    <defs>
+      <radialGradient id="hexBoardBg" cx="50%" cy="50%" r="60%">
+        <stop offset="0%" stopColor="#1e293b" />
+        <stop offset="100%" stopColor="#0f172a" />
+      </radialGradient>
+    </defs>
+
+    <polygon
+      points={outerHexPoints}
+      fill="url(#hexBoardBg)"
+      stroke="#475569"
+      strokeWidth="8"
+      strokeLinejoin="round"
+    />
+
+    {HEX_COLORS.map((color, k) => {
+      const palette = COLOR_HEX[color];
+      const rot = k * 60;
+      return (
+        <g key={`arm_${color}`} transform={`rotate(${rot} 500 500)`}>
+          {([-1, 0, 1] as const).map((lane) =>
+            [0, 1, 2, 3, 4, 5].map((row) => {
+              const cellX = CENTER - (lane + 0.5) * CELL_W;
+              const cellY = CENTER + A_CENTER + row * CELL_H;
+              const isStartTile = lane === 1 && row === 4;
+              const isHomeStretch = lane === 0 && row >= 0 && row <= 4;
+              const isEntryArrow = lane === 0 && row === 5;
+              const isSafeStar = lane === -1 && row === 3;
+              const fill = isStartTile || isHomeStretch ? palette.main : '#ffffff';
+
+              return (
+                <g key={`cell_${color}_${lane}_${row}`}>
+                  <rect
+                    x={cellX}
+                    y={cellY}
+                    width={CELL_W}
+                    height={CELL_H}
+                    fill={fill}
+                    stroke="#cbd5e1"
+                    strokeWidth="1.6"
+                  />
+                  {isStartTile && (
+                    <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2}) rotate(${-rot - boardRotationDeg})`}>
+                      <polygon
+                        points="0,-13 3.8,-4.5 13,-4.5 5.6,1.2 8.2,10.5 0,5.2 -8.2,10.5 -5.6,1.2 -13,-4.5 -3.8,-4.5"
+                        fill="#ffffff"
+                        opacity="0.95"
+                      />
+                    </g>
+                  )}
+                  {isSafeStar && (
+                    <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2}) rotate(${-rot - boardRotationDeg})`}>
+                      <polygon
+                        points="0,-12 3.5,-4.2 12,-4.2 5.2,1.1 7.6,9.8 0,4.8 -7.6,9.8 -5.2,1.1 -12,-4.2 -3.5,-4.2"
+                        fill="#94a3b8"
+                      />
+                    </g>
+                  )}
+                  {isEntryArrow && (
+                    <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2})`}>
+                      <path
+                        d="M -10 5 L 0 -8 L 10 5"
+                        fill="none"
+                        stroke={palette.main}
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  )}
+                </g>
+              );
+            })
+          )}
+        </g>
+      );
+    })}
+
+    {HEX_COLORS.map((color, k) => {
+      const v1 = centerHexVertices[k];
+      const v2 = centerHexVertices[(k + 1) % 6];
+      return (
+        <polygon
+          key={`tri_${color}`}
+          points={`${CENTER},${CENTER} ${v1[0]},${v1[1]} ${v2[0]},${v2[1]}`}
+          fill={COLOR_HEX[color].main}
+          stroke="#f8fafc"
+          strokeWidth="2.5"
+        />
+      );
+    })}
+  </>
+));
+HexStaticBoardSvg.displayName = 'HexStaticBoardSvg';
+
+const LudoHexBoard: React.FC<LudoBoardProps> = ({
+  gameState,
+  myPlayerId,
+  onSelectToken,
+}) => {
+  const {
+    isMyTurn,
+    myPlayer,
+    validMoves,
+    myColor,
+    tokensOnBoard,
+    handleTokenClick,
+    impactBurst,
+    isBoardShaking,
+    finishCelebrate,
+    activeBaseChats,
+    handleDismissChat,
+  } = useBoardEngine(gameState, myPlayerId, onSelectToken, getTokenCoordinate);
+
+  const [povMode, setPovMode] = useState<'player' | 'global'>('player');
+  const boardRotationDeg = povMode === 'player' ? HEX_ROTATION_BY_COLOR[myColor] : 0;
 
   // Precompute center hexagon vertices (angles 60°, 120°, 180°, 240°, 300°, 0°)
   const centerHexVertices: [number, number][] = HEX_COLORS.map((_, k) => {
@@ -795,113 +1220,11 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
       >
         {/* 1. HEXAGONAL 6-PLAYER SVG BOARD */}
         <svg viewBox="0 0 1000 1000" className="w-full h-full drop-shadow-2xl">
-          <defs>
-            <radialGradient id="hexBoardBg" cx="50%" cy="50%" r="60%">
-              <stop offset="0%" stopColor="#1e293b" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </radialGradient>
-          </defs>
-
-          {/* Outer Hexagonal Frame */}
-          <polygon
-            points={outerHexPoints}
-            fill="url(#hexBoardBg)"
-            stroke="#475569"
-            strokeWidth="8"
-            strokeLinejoin="round"
+          <HexStaticBoardSvg
+            boardRotationDeg={boardRotationDeg}
+            outerHexPoints={outerHexPoints}
+            centerHexVertices={centerHexVertices}
           />
-
-          {/* 6 Radial Arms (each rotated by k * 60° around 500,500) */}
-          {HEX_COLORS.map((color, k) => {
-            const palette = COLOR_HEX[color];
-            const rot = k * 60;
-            return (
-              <g key={`arm_${color}`} transform={`rotate(${rot} 500 500)`}>
-                {/* 3 lanes x 6 rows = 18 cells */}
-                {([-1, 0, 1] as const).map((lane) =>
-                  [0, 1, 2, 3, 4, 5].map((row) => {
-                    // In local coords (arm pointing DOWN):
-                    // lane = +1 is Left (x = 500 - 1.5 * CELL_W)
-                    // lane = 0  is Middle (x = 500 - 0.5 * CELL_W)
-                    // lane = -1 is Right (x = 500 + 0.5 * CELL_W)
-                    const cellX = CENTER - (lane + 0.5) * CELL_W;
-                    const cellY = CENTER + A_CENTER + row * CELL_H;
-
-                    const isStartTile = lane === 1 && row === 4;
-                    const isHomeStretch = lane === 0 && row >= 0 && row <= 4;
-                    const isEntryArrow = lane === 0 && row === 5;
-                    const isSafeStar = lane === -1 && row === 3;
-
-                    const fill = isStartTile || isHomeStretch ? palette.main : '#ffffff';
-
-                    return (
-                      <g key={`cell_${color}_${lane}_${row}`}>
-                        <rect
-                          x={cellX}
-                          y={cellY}
-                          width={CELL_W}
-                          height={CELL_H}
-                          fill={fill}
-                          stroke="#cbd5e1"
-                          strokeWidth="1.6"
-                        />
-
-                        {/* Start Tile White Star */}
-                        {isStartTile && (
-                          <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2}) rotate(${-rot - boardRotationDeg})`}>
-                            <polygon
-                              points="0,-13 3.8,-4.5 13,-4.5 5.6,1.2 8.2,10.5 0,5.2 -8.2,10.5 -5.6,1.2 -13,-4.5 -3.8,-4.5"
-                              fill="#ffffff"
-                              opacity="0.95"
-                            />
-                          </g>
-                        )}
-
-                        {/* Safe Star Tile */}
-                        {isSafeStar && (
-                          <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2}) rotate(${-rot - boardRotationDeg})`}>
-                            <polygon
-                              points="0,-12 3.5,-4.2 12,-4.2 5.2,1.1 7.6,9.8 0,4.8 -7.6,9.8 -5.2,1.1 -12,-4.2 -3.5,-4.2"
-                              fill="#94a3b8"
-                            />
-                          </g>
-                        )}
-
-                        {/* Home Stretch Entry Arrow (pointing UP toward center) */}
-                        {isEntryArrow && (
-                          <g transform={`translate(${cellX + CELL_W / 2}, ${cellY + CELL_H / 2})`}>
-                            <path
-                              d="M -10 5 L 0 -8 L 10 5"
-                              fill="none"
-                              stroke={palette.main}
-                              strokeWidth="4.5"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            />
-                          </g>
-                        )}
-                      </g>
-                    );
-                  })
-                )}
-              </g>
-            );
-          })}
-
-          {/* Center Hexagon: 6 Colored Home Triangles */}
-          {HEX_COLORS.map((color, k) => {
-            const v1 = centerHexVertices[k];
-            const v2 = centerHexVertices[(k + 1) % 6];
-            return (
-              <polygon
-                key={`tri_${color}`}
-                points={`${CENTER},${CENTER} ${v1[0]},${v1[1]} ${v2[0]},${v2[1]}`}
-                fill={COLOR_HEX[color].main}
-                stroke="#f8fafc"
-                strokeWidth="2.5"
-              />
-            );
-          })}
 
           {/* 6 Colored Bases (Yards) in the 60° Wedges */}
           {HEX_COLORS.map((color) => {
@@ -1041,144 +1364,381 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
         </div>
 
         {/* 4. ANIMATED 3D GLOSSY TOKENS OVERLAY */}
-        <div className="absolute inset-0 pointer-events-none">
-          {(() => {
-            const occupancy: Record<string, number> = {};
-            tokensOnBoard.forEach((item) => {
-              const k = `${item.y.toFixed(1)}_${item.x.toFixed(1)}`;
-              occupancy[k] = (occupancy[k] || 0) + 1;
-            });
-
-            const counters: Record<string, number> = {};
-
-            return tokensOnBoard.map((item) => {
-              const { token, player, y, x, isValid } = item;
-              const k = `${y.toFixed(1)}_${x.toFixed(1)}`;
-              const totalOnTile = occupancy[k] || 1;
-              const indexOnTile = counters[k] || 0;
-              counters[k] = indexOnTile + 1;
-
-              let offsetX = 0;
-              let offsetY = 0;
-              if (totalOnTile > 1 && token.state !== 'base') {
-                const angle = (indexOnTile / totalOnTile) * Math.PI * 2;
-                offsetX = Math.cos(angle) * 1.1;
-                offsetY = Math.sin(angle) * 1.1;
-              }
-
-              const leftPercent = (x / 1000) * 100 + offsetX;
-              const topPercent = (y / 1000) * 100 + offsetY;
-
-              return (
-                <motion.div
-                  key={`${player.playerId}_${token.id}`}
-                  animate={{
-                    left: `${leftPercent}%`,
-                    top: `${topPercent}%`,
-                    x: '-50%',
-                    y: '-50%',
-                    scale: isValid ? [1, 1.14, 1] : 1,
-                  }}
-                  transition={{
-                    left: { type: 'spring', stiffness: 450, damping: 28 },
-                    top: { type: 'spring', stiffness: 450, damping: 28 },
-                    x: { duration: 0 },
-                    y: { duration: 0 },
-                    scale: isValid ? { repeat: Infinity, duration: 0.85 } : undefined,
-                  }}
-                  style={{
-                    x: '-50%',
-                    y: '-50%',
-                  }}
-                  className="absolute z-20 pointer-events-auto cursor-pointer"
-                >
-                  <button
-                    type="button"
-                    disabled={!isValid}
-                    onClick={() => handleTokenClick(token.id)}
-                    className={`relative flex items-center justify-center p-0.5 focus:outline-none transition-transform ${
-                      isValid ? 'cursor-pointer active:scale-95' : 'cursor-default'
-                    }`}
-                    title={`${player.nickname}'s Token #${token.id + 1} (${token.state})`}
-                  >
-                    {isValid && (
-                      <span className="absolute -inset-1 rounded-full bg-amber-400/35 border-2 border-amber-400 animate-ping pointer-events-none" />
-                    )}
-                    {isValid && (
-                      <span className="absolute -inset-1 rounded-full border-2 border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-pulse pointer-events-none" />
-                    )}
-                    <div
-                      className="transition-transform duration-700"
-                      style={{ transform: `rotate(${-boardRotationDeg}deg)` }}
-                    >
-                      <HDTokenPawn
-                        color={player.color}
-                        isValid={isValid}
-                      />
-                    </div>
-                  </button>
-                </motion.div>
-              );
-            });
-          })()}
-
-          {/* Comic KAPOW / BONK Impact Burst Effect when sending opponent token back to base */}
-          {impactBurst && (
-            <motion.div
-              key={impactBurst.id}
-              initial={{ scale: 0.25, opacity: 1, x: '-50%', y: '-50%' }}
-              animate={{ scale: [0.25, 1.4, 1.15], opacity: [1, 1, 0], x: '-50%', y: '-50%' }}
-              transition={{ duration: 0.9, ease: 'easeOut' }}
-              style={{
-                left: `${(impactBurst.coord[1] / 1000) * 100}%`,
-                top: `${(impactBurst.coord[0] / 1000) * 100}%`,
-                x: '-50%',
-                y: '-50%',
-              }}
-              className="absolute z-40 pointer-events-none flex flex-col items-center justify-center select-none"
-            >
-              <div
-                className="relative flex items-center justify-center"
-                style={{ transform: `rotate(${-boardRotationDeg}deg)` }}
-              >
-                <span className="absolute w-16 h-16 rounded-full border-4 border-rose-500 bg-rose-500/35 animate-ping" />
-                <span className="absolute w-11 h-11 rounded-full border-2 border-amber-300 bg-amber-400/30 animate-pulse" />
-                <span className="relative text-3xl sm:text-4xl filter drop-shadow-[0_0_16px_rgba(239,68,68,1)]">
-                  💥
-                </span>
-                <span className="absolute -top-4 font-black text-[10px] tracking-widest text-amber-200 uppercase bg-gradient-to-r from-rose-600 to-amber-600 px-2.5 py-0.5 rounded-full border border-amber-300 shadow-xl whitespace-nowrap">
-                  BONK! PULANG!
-                </span>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Celebratory Finish Crown / Sparkles Burst */}
-          {finishCelebrate && (
-            <motion.div
-              key={finishCelebrate.id}
-              initial={{ scale: 0, opacity: 0, x: '-50%', y: '-50%' }}
-              animate={{ scale: [0, 1.25, 1], opacity: [0, 1, 1, 0], x: '-50%', y: '-50%' }}
-              transition={{ duration: 2.3, ease: 'easeOut' }}
-              style={{
-                left: '50%',
-                top: '50%',
-                x: '-50%',
-                y: '-50%',
-              }}
-              className="absolute z-40 pointer-events-none flex flex-col items-center justify-center select-none"
-            >
-              <div className="relative flex flex-col items-center justify-center">
-                <span className="absolute w-24 h-24 rounded-full border-4 border-amber-400 bg-amber-400/25 animate-ping" />
-                <Sparkles className="w-12 h-12 text-amber-300 fill-amber-300 animate-spin filter drop-shadow-[0_0_20px_rgba(251,191,36,1)]" />
-                <span className="mt-1 font-black text-[11px] sm:text-xs text-amber-300 uppercase bg-slate-950/95 px-2.5 py-1 rounded-full border-2 border-amber-400 shadow-2xl tracking-wider animate-bounce">
-                  GOAL! HOME! 🎉
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </div>
+        <BoardTokensAndEffectsLayer
+          tokensOnBoard={tokensOnBoard}
+          boardRotationDeg={boardRotationDeg}
+          handleTokenClick={handleTokenClick}
+          impactBurst={impactBurst}
+          finishCelebrate={finishCelebrate}
+          spreadRadius={1.1}
+        />
       </div>
     </motion.div>
   );
+};
+
+// ============================================================================
+// 4. 4-PLAYER CLASSIC SQUARE BOARD RENDERER (15 x 15 Grid)
+// ============================================================================
+
+const SquareStaticBoardSvg: React.FC<{ boardRotationDeg: number }> = React.memo(
+  ({ boardRotationDeg }) => {
+    const startLookup: Record<string, LudoColor> = {};
+    Object.entries(SQ_START_TILES_GRID).forEach(([c, [col, row]]) => {
+      startLookup[`${col},${row}`] = c as LudoColor;
+    });
+    const homeLaneLookup: Record<string, LudoColor> = {};
+    Object.entries(SQ_HOME_LANE_CELLS).forEach(([c, cells]) => {
+      cells.forEach(([col, row]) => {
+        homeLaneLookup[`${col},${row}`] = c as LudoColor;
+      });
+    });
+    const starSet = new Set<string>(SQ_STAR_TILES_GRID.map(([c, r]) => `${c},${r}`));
+
+    const yardBoxes: Array<{ color: LudoColor; col: number; row: number }> = [
+      { color: 'blue', col: 0, row: 0 },
+      { color: 'green', col: 9, row: 0 },
+      { color: 'red', col: 0, row: 9 },
+      { color: 'yellow', col: 9, row: 9 },
+    ];
+
+    const cMin = SQ_GRID_OFFSET + 6 * SQ_CELL; // 404
+    const cMax = SQ_GRID_OFFSET + 9 * SQ_CELL; // 596
+
+    return (
+      <>
+        <defs>
+          <radialGradient id="sqBoardBg" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stopColor="#1e293b" />
+            <stop offset="100%" stopColor="#0f172a" />
+          </radialGradient>
+        </defs>
+
+        <rect
+          x={SQ_GRID_OFFSET}
+          y={SQ_GRID_OFFSET}
+          width={15 * SQ_CELL}
+          height={15 * SQ_CELL}
+          rx="20"
+          fill="url(#sqBoardBg)"
+          stroke="#475569"
+          strokeWidth="6"
+        />
+
+        {/* 52 Common Track Cells */}
+        {SQ_TRACK_GRID.map(([col, row], idx) => {
+          const key = `${col},${row}`;
+          const startColor = startLookup[key];
+          const isStar = starSet.has(key);
+          const arrow = SQ_ENTRY_ARROWS.find((a) => a.col === col && a.row === row);
+          const [cy, cx] = sqCell(col, row);
+          const x = cx - SQ_CELL / 2;
+          const y = cy - SQ_CELL / 2;
+          const fill = startColor ? COLOR_HEX[startColor].main : '#ffffff';
+
+          return (
+            <g key={`sq_track_${idx}`}>
+              <rect
+                x={x}
+                y={y}
+                width={SQ_CELL}
+                height={SQ_CELL}
+                fill={fill}
+                stroke="#cbd5e1"
+                strokeWidth="1.6"
+              />
+              {startColor && (
+                <g transform={`translate(${cx}, ${cy}) rotate(${-boardRotationDeg})`}>
+                  <polygon
+                    points="0,-13 3.8,-4.5 13,-4.5 5.6,1.2 8.2,10.5 0,5.2 -8.2,10.5 -5.6,1.2 -13,-4.5 -3.8,-4.5"
+                    fill="#ffffff"
+                    opacity="0.95"
+                  />
+                </g>
+              )}
+              {isStar && (
+                <g transform={`translate(${cx}, ${cy}) rotate(${-boardRotationDeg})`}>
+                  <polygon
+                    points="0,-12 3.5,-4.2 12,-4.2 5.2,1.1 7.6,9.8 0,4.8 -7.6,9.8 -5.2,1.1 -12,-4.2 -3.5,-4.2"
+                    fill="#94a3b8"
+                  />
+                </g>
+              )}
+              {arrow && (
+                <g transform={`translate(${cx}, ${cy})`}>
+                  <path
+                    d={arrow.path}
+                    fill="none"
+                    stroke={COLOR_HEX[arrow.color].main}
+                    strokeWidth="4.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* 20 Home Stretch Colored Cells */}
+        {Object.entries(homeLaneLookup).map(([key, color]) => {
+          const [colStr, rowStr] = key.split(',');
+          const col = Number(colStr);
+          const row = Number(rowStr);
+          const [cy, cx] = sqCell(col, row);
+          return (
+            <rect
+              key={`sq_hl_${key}`}
+              x={cx - SQ_CELL / 2}
+              y={cy - SQ_CELL / 2}
+              width={SQ_CELL}
+              height={SQ_CELL}
+              fill={COLOR_HEX[color].main}
+              stroke="#e2e8f0"
+              strokeWidth="1.6"
+            />
+          );
+        })}
+
+        {/* Center 3x3 Home Triangles */}
+        <polygon points={`${cMin},${cMin} ${cMax},${cMin} 500,500`} fill={COLOR_HEX.green.main} stroke="#f8fafc" strokeWidth="2.5" />
+        <polygon points={`${cMax},${cMin} ${cMax},${cMax} 500,500`} fill={COLOR_HEX.yellow.main} stroke="#f8fafc" strokeWidth="2.5" />
+        <polygon points={`${cMax},${cMax} ${cMin},${cMax} 500,500`} fill={COLOR_HEX.red.main} stroke="#f8fafc" strokeWidth="2.5" />
+        <polygon points={`${cMin},${cMax} ${cMin},${cMin} 500,500`} fill={COLOR_HEX.blue.main} stroke="#f8fafc" strokeWidth="2.5" />
+
+        {/* 4 Corner Yards (rendered cleanly as rounded blocks instead of 144 rects) */}
+        {yardBoxes.map(({ color, col, row }) => {
+          const palette = COLOR_HEX[color];
+          const x = SQ_GRID_OFFSET + col * SQ_CELL;
+          const y = SQ_GRID_OFFSET + row * SQ_CELL;
+          const size = 6 * SQ_CELL;
+          const innerMargin = SQ_CELL;
+          return (
+            <g key={`sq_yard_box_${color}`}>
+              <rect
+                x={x + 2}
+                y={y + 2}
+                width={size - 4}
+                height={size - 4}
+                rx="22"
+                fill={palette.main}
+                stroke="#f8fafc"
+                strokeWidth="3"
+              />
+              <rect
+                x={x + innerMargin}
+                y={y + innerMargin}
+                width={size - innerMargin * 2}
+                height={size - innerMargin * 2}
+                rx="18"
+                fill="#ffffff"
+                stroke={palette.border}
+                strokeWidth="2.5"
+              />
+              {SQ_BASE_SLOTS[color].map(([sy, sx], i) => (
+                <circle
+                  key={`sq_slot_${color}_${i}`}
+                  cx={sx}
+                  cy={sy}
+                  r={24}
+                  fill={palette.slotBg}
+                  stroke={palette.main}
+                  strokeWidth="2.5"
+                />
+              ))}
+            </g>
+          );
+        })}
+      </>
+    );
+  }
+);
+SquareStaticBoardSvg.displayName = 'SquareStaticBoardSvg';
+
+const LudoSquareBoard: React.FC<LudoBoardProps> = ({
+  gameState,
+  myPlayerId,
+  onSelectToken,
+}) => {
+  const {
+    isMyTurn,
+    myPlayer,
+    validMoves,
+    myColor,
+    tokensOnBoard,
+    handleTokenClick,
+    impactBurst,
+    isBoardShaking,
+    finishCelebrate,
+    activeBaseChats,
+    handleDismissChat,
+  } = useBoardEngine(gameState, myPlayerId, onSelectToken, getTokenCoordinateSquare);
+
+  const [povMode, setPovMode] = useState<'player' | 'global'>('player');
+  const boardRotationDeg = povMode === 'player' ? SQ_ROTATION_BY_COLOR[myColor] ?? 0 : 0;
+
+  const playerByColor = {} as Partial<Record<LudoColor, LudoGameState['players'][string]>>;
+  Object.values(gameState.players).forEach((p) => {
+    playerByColor[p.color] = p;
+  });
+
+  return (
+    <motion.div
+      animate={isBoardShaking ? { x: [0, -6, 6, -4, 4, 0], y: [0, 3, -3, 2, -2, 0] } : { x: 0, y: 0 }}
+      transition={{ duration: 0.3, ease: 'easeOut' }}
+      className="relative w-full max-w-[500px] sm:max-w-[560px] aspect-square bg-[#0c121e] border-[5px] border-slate-700/80 rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-1.5 sm:p-2 select-none touch-manipulation overflow-hidden"
+    >
+      {/* POV CAMERA BADGE */}
+      <div className="absolute top-3 right-3 z-30 pointer-events-auto">
+        <button
+          type="button"
+          onClick={() => setPovMode((prev) => (prev === 'player' ? 'global' : 'player'))}
+          className="px-2.5 py-1 rounded-xl bg-slate-950/90 backdrop-blur-md border border-slate-700 hover:border-amber-400 text-[10px] font-mono font-bold text-slate-200 hover:text-amber-300 flex items-center gap-1.5 shadow-xl transition-all active:scale-95 cursor-pointer"
+          title="Ubah Sudut Pandang Kamera Ludo"
+        >
+          <RotateCcw className="w-3 h-3 text-amber-400" />
+          <span>POV: {povMode === 'player' ? `${myColor.toUpperCase()} (BAWAH)` : 'GLOBAL'}</span>
+        </button>
+      </div>
+
+      {/* ROTATABLE BOARD WRAPPER */}
+      <div
+        className="relative w-full h-full transition-transform duration-700 ease-out"
+        style={{ transform: `rotate(${boardRotationDeg}deg)` }}
+      >
+        <svg viewBox="0 0 1000 1000" className="w-full h-full">
+          <SquareStaticBoardSvg boardRotationDeg={boardRotationDeg} />
+
+          {/* Active Turn Ring + Dimming Overlay for unoccupied corners */}
+          {SQ_COLORS.map((color) => {
+            const [cy, cx] = SQ_BASE_CENTERS[color];
+            const occupant = playerByColor[color];
+            const isCurrentTurnBase = occupant && gameState.currentTurnPlayerId === occupant.playerId;
+            return (
+              <g key={`sq_yard_status_${color}`}>
+                {!occupant && (
+                  <rect
+                    x={cx - 3 * SQ_CELL + 2}
+                    y={cy - 3 * SQ_CELL + 2}
+                    width={6 * SQ_CELL - 4}
+                    height={6 * SQ_CELL - 4}
+                    rx="22"
+                    fill="#0f172a"
+                    opacity="0.48"
+                  />
+                )}
+                {isCurrentTurnBase && (
+                  <rect
+                    x={cx - 3 * SQ_CELL + 8}
+                    y={cy - 3 * SQ_CELL + 8}
+                    width={6 * SQ_CELL - 16}
+                    height={6 * SQ_CELL - 16}
+                    rx="18"
+                    fill="none"
+                    stroke="#fbbf24"
+                    strokeWidth="6"
+                    strokeDasharray="16 8"
+                  />
+                )}
+              </g>
+            );
+          })}
+        </svg>
+
+        {/* CENTER CROWN BADGE */}
+        <div
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-slate-950/90 border-2 border-amber-300 flex items-center justify-center shadow-[0_0_16px_rgba(251,191,36,0.9)] transition-transform duration-700 pointer-events-none"
+          style={{ transform: `translate(-50%, -50%) rotate(${-boardRotationDeg}deg)` }}
+        >
+          <Crown className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 fill-amber-300 animate-pulse" />
+        </div>
+
+        {/* NAME TAGS, CLICKABLE BASE SLOTS & CHAT BUBBLES */}
+        <div className="absolute inset-0 pointer-events-none">
+          {SQ_COLORS.map((color) => {
+            const [cy, cx] = SQ_BASE_CENTERS[color];
+            const occupant = playerByColor[color];
+
+            return (
+              <React.Fragment key={`sq_overlay_${color}`}>
+                {occupant && (
+                  <div
+                    className="absolute z-10 pointer-events-none transition-transform duration-700"
+                    style={{
+                      left: `${(cx / 1000) * 100}%`,
+                      top: `${((cy + 148) / 1000) * 100}%`,
+                      transform: `translate(-50%, -50%) rotate(${-boardRotationDeg}deg)`,
+                    }}
+                  >
+                    <span className="px-2 py-0.5 rounded-full bg-slate-950/90 border border-slate-700 text-[9px] sm:text-[10px] font-black text-white whitespace-nowrap shadow-md">
+                      {occupant.nickname}
+                    </span>
+                  </div>
+                )}
+
+                {myColor === color &&
+                  isMyTurn &&
+                  SQ_BASE_SLOTS[color].map(([sy, sx], i) => {
+                    const isTokenValid =
+                      validMoves.includes(i) && myPlayer?.tokens[i]?.state === 'base';
+                    if (!isTokenValid) return null;
+                    return (
+                      <button
+                        key={`sq_base_btn_${color}_${i}`}
+                        type="button"
+                        onClick={() => handleTokenClick(i)}
+                        style={{
+                          left: `${(sx / 1000) * 100}%`,
+                          top: `${(sy / 1000) * 100}%`,
+                          transform: 'translate(-50%, -50%)',
+                        }}
+                        className="absolute z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.95)] pointer-events-auto cursor-pointer active:scale-95"
+                        title={`Keluarkan Bidak #${i + 1}`}
+                      />
+                    );
+                  })}
+
+                <div
+                  className="absolute z-40 pointer-events-none"
+                  style={{
+                    left: `${(cx / 1000) * 100}%`,
+                    top: `${(cy / 1000) * 100}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                >
+                  <BaseSpeechBubble
+                    chat={activeBaseChats[color]}
+                    color={color}
+                    boardRotationDeg={boardRotationDeg}
+                    onDismiss={() => handleDismissChat(color)}
+                  />
+                </div>
+              </React.Fragment>
+            );
+          })}
+        </div>
+
+        {/* TOKENS & EFFECTS */}
+        <BoardTokensAndEffectsLayer
+          tokensOnBoard={tokensOnBoard}
+          boardRotationDeg={boardRotationDeg}
+          handleTokenClick={handleTokenClick}
+          impactBurst={impactBurst}
+          finishCelebrate={finishCelebrate}
+          spreadRadius={1.35}
+        />
+      </div>
+    </motion.div>
+  );
+};
+
+// ============================================================================
+// 5. MAIN EXPORT — dispatches strictly by boardLayout ('square' 4-Board vs 'hex' 6-Board)
+// ============================================================================
+
+export const LudoBoard: React.FC<LudoBoardProps> = (props) => {
+  const isSquare =
+    props.gameState.boardLayout === 'square' ||
+    (!props.gameState.boardLayout && props.gameState.playerOrder.length <= 4);
+  return isSquare ? <LudoSquareBoard {...props} /> : <LudoHexBoard {...props} />;
 };
