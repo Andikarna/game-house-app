@@ -46,12 +46,32 @@ export class LudoGame implements GameModule {
   private botTimer: number = 0;
   private botState: 'idle' | 'waiting-roll' | 'waiting-move' | 'waiting-pass' = 'idle';
 
+  // Board layout resolved per room ('square' = 4 Board 52 tiles, 'hex' = 6 Board 78 tiles)
+  private boardLayout: 'square' | 'hex' = 'square';
+
+  // 4-Player Classic Square Ludo Board Constants (4 arms x 13 tiles = 52 track tiles)
+  private static readonly SQ_TRACK_LENGTH = 52;
+  private static readonly SQ_TRACK_MAX_STEP = 51;
+  private static readonly SQ_HOME_STRETCH_START = 52;
+  private static readonly SQ_FINISH_STEP = 57;
+  private static readonly SQ_START_TILES: Record<LudoColor, number> = {
+    red: 0,
+    blue: 13,
+    purple: 13,
+    green: 26,
+    yellow: 39,
+    orange: 39,
+  };
+  private static readonly SQ_SAFE_TILES = new Set<number>([
+    0, 8, 13, 21, 26, 34, 39, 47, // 4 Start tiles + 4 Star tiles
+  ]);
+
   // 6-Player Hexagonal Ludo Board Constants (6 arms x 13 tiles = 78 track tiles)
-  private static readonly TRACK_LENGTH = 78;
-  private static readonly TRACK_MAX_STEP = 77;
-  private static readonly HOME_STRETCH_START = 78;
-  private static readonly FINISH_STEP = 83;
-  private static readonly START_TILES: Record<LudoColor, number> = {
+  private static readonly HEX_TRACK_LENGTH = 78;
+  private static readonly HEX_TRACK_MAX_STEP = 77;
+  private static readonly HEX_HOME_STRETCH_START = 78;
+  private static readonly HEX_FINISH_STEP = 83;
+  private static readonly HEX_START_TILES: Record<LudoColor, number> = {
     red: 0,
     blue: 13,
     purple: 26,
@@ -59,9 +79,35 @@ export class LudoGame implements GameModule {
     yellow: 52,
     orange: 65,
   };
-  private static readonly SAFE_TILES = new Set<number>([
-    0, 8, 13, 21, 26, 34, 39, 47, 52, 60, 65, 73 // 6 Start tiles + 6 Star tiles
+  private static readonly HEX_SAFE_TILES = new Set<number>([
+    0, 8, 13, 21, 26, 34, 39, 47, 52, 60, 65, 73, // 6 Start tiles + 6 Star tiles
   ]);
+
+  private trackLength: number = LudoGame.SQ_TRACK_LENGTH;
+  private trackMaxStep: number = LudoGame.SQ_TRACK_MAX_STEP;
+  private homeStretchStart: number = LudoGame.SQ_HOME_STRETCH_START;
+  private finishStep: number = LudoGame.SQ_FINISH_STEP;
+  private startTiles: Record<LudoColor, number> = LudoGame.SQ_START_TILES;
+  private safeTiles: Set<number> = LudoGame.SQ_SAFE_TILES;
+
+  public applyBoardLayout(layout: 'square' | 'hex'): void {
+    this.boardLayout = layout;
+    if (layout === 'square') {
+      this.trackLength = LudoGame.SQ_TRACK_LENGTH;
+      this.trackMaxStep = LudoGame.SQ_TRACK_MAX_STEP;
+      this.homeStretchStart = LudoGame.SQ_HOME_STRETCH_START;
+      this.finishStep = LudoGame.SQ_FINISH_STEP;
+      this.startTiles = LudoGame.SQ_START_TILES;
+      this.safeTiles = LudoGame.SQ_SAFE_TILES;
+    } else {
+      this.trackLength = LudoGame.HEX_TRACK_LENGTH;
+      this.trackMaxStep = LudoGame.HEX_TRACK_MAX_STEP;
+      this.homeStretchStart = LudoGame.HEX_HOME_STRETCH_START;
+      this.finishStep = LudoGame.HEX_FINISH_STEP;
+      this.startTiles = LudoGame.HEX_START_TILES;
+      this.safeTiles = LudoGame.HEX_SAFE_TILES;
+    }
+  }
 
   public initialize(
     roomId: string,
@@ -86,11 +132,20 @@ export class LudoGame implements GameModule {
     this.passAt = null;
     this.lastMoveNotice = 'Game started! Roll the dice to begin.';
 
-    // Assign colors in balanced hexagonal layout (clockwise):
-    // 0: Red (6 o'clock), 1: Blue (8 o'clock), 2: Purple (10 o'clock),
-    // 3: Green (12 o'clock), 4: Yellow (2 o'clock), 5: Orange (4 o'clock)
+    // 4 Board rooms always use square board; 6 Board rooms always use hex board
+    const layout: 'square' | 'hex' =
+      players.length <= 4 && (settings?.maxPlayers ?? 4) <= 4 ? 'square' : 'hex';
+    this.applyBoardLayout(layout);
+
+    // Assign colors clockwise matching the selected board geometry
     const colors: LudoColor[] =
-      players.length === 2
+      layout === 'square'
+        ? players.length === 2
+          ? ['red', 'green']
+          : players.length === 3
+          ? ['red', 'blue', 'green']
+          : ['red', 'blue', 'green', 'yellow']
+        : players.length === 2
         ? ['red', 'green']
         : players.length === 3
         ? ['red', 'purple', 'yellow']
@@ -276,6 +331,7 @@ export class LudoGame implements GameModule {
       gameId: 'ludo',
       gameMode: this.settings.gameMode,
       stateVersion: this.stateVersion,
+      boardLayout: this.boardLayout,
       status: this.finished ? 'finished' : 'in-game',
       currentTurnPlayerId: currentPlayerId,
       currentTurnColor: currentPlayer?.color || 'red',
@@ -377,8 +433,8 @@ export class LudoGame implements GameModule {
         }
       } else if (token.state === 'track' || token.state === 'home-stretch') {
         const targetStep = token.stepCount + dice;
-        // Total steps to finish is FINISH_STEP (83). Must not overshoot.
-        if (targetStep <= LudoGame.FINISH_STEP) {
+        // Total steps to finish is this.finishStep (57 for square, 83 for hex). Must not overshoot.
+        if (targetStep <= this.finishStep) {
           valid.push(token.id);
         }
       }
@@ -408,26 +464,26 @@ export class LudoGame implements GameModule {
       // Move from yard to start square
       token.state = 'track';
       token.stepCount = 1;
-      token.trackPosition = LudoGame.START_TILES[player.color];
+      token.trackPosition = this.startTiles[player.color];
       this.lastMoveNotice = `🎲 ${player.nickname} mengeluarkan bidak dari markas!`;
     } else {
       const newStep = token.stepCount + dice;
-      if (newStep <= LudoGame.TRACK_MAX_STEP) {
-        // Advancing along standard track (steps 1..77)
+      if (newStep <= this.trackMaxStep) {
+        // Advancing along standard track
         token.state = 'track';
         token.stepCount = newStep;
-        token.trackPosition = (LudoGame.START_TILES[player.color] + (newStep - 1)) % LudoGame.TRACK_LENGTH;
+        token.trackPosition = (this.startTiles[player.color] + (newStep - 1)) % this.trackLength;
         this.lastMoveNotice = `${player.nickname} melangkah ${dice} kotak.`;
-      } else if (newStep >= LudoGame.HOME_STRETCH_START && newStep < LudoGame.FINISH_STEP) {
-        // Entering or advancing inside private home stretch (steps 78..82)
+      } else if (newStep >= this.homeStretchStart && newStep < this.finishStep) {
+        // Entering or advancing inside private home stretch
         token.state = 'home-stretch';
         token.stepCount = newStep;
         token.trackPosition = -1; // off common track
         this.lastMoveNotice = `${player.nickname} memasuki jalur home!`;
-      } else if (newStep === LudoGame.FINISH_STEP) {
-        // Reached HOME! (step 83)
+      } else if (newStep === this.finishStep) {
+        // Reached HOME!
         token.state = 'finished';
-        token.stepCount = LudoGame.FINISH_STEP;
+        token.stepCount = this.finishStep;
         token.trackPosition = -1;
         player.finishedCount++;
         didFinishToken = true;
@@ -438,7 +494,7 @@ export class LudoGame implements GameModule {
 
     // Capture detection on shared track (if not on safe square)
     // Strictly requires opponent token of a DIFFERENT color - own tokens NEVER capture each other!
-    if (token.state === 'track' && !LudoGame.SAFE_TILES.has(token.trackPosition)) {
+    if (token.state === 'track' && !this.safeTiles.has(token.trackPosition)) {
       this.players.forEach((otherPlayer) => {
         if (otherPlayer.playerId !== player.playerId && otherPlayer.color !== player.color) {
           otherPlayer.tokens.forEach((otherToken) => {
@@ -698,10 +754,10 @@ export class LudoGame implements GameModule {
       return validMoves[0];
     }
 
-    // Priority 1: Move that reaches HOME (step 83)
+    // Priority 1: Move that reaches HOME
     for (const tokenIdx of validMoves) {
       const token = bot.tokens[tokenIdx];
-      if (token.stepCount + dice === LudoGame.FINISH_STEP) {
+      if (token.stepCount + dice === this.finishStep) {
         return tokenIdx;
       }
     }
@@ -712,15 +768,15 @@ export class LudoGame implements GameModule {
       let targetTrackPos: number = -1;
 
       if (token.state === 'base' && dice === 6) {
-        targetTrackPos = LudoGame.START_TILES[bot.color];
+        targetTrackPos = this.startTiles[bot.color];
       } else if (token.state === 'track') {
         const newStep = token.stepCount + dice;
-        if (newStep <= LudoGame.TRACK_MAX_STEP) {
-          targetTrackPos = (LudoGame.START_TILES[bot.color] + (newStep - 1)) % LudoGame.TRACK_LENGTH;
+        if (newStep <= this.trackMaxStep) {
+          targetTrackPos = (this.startTiles[bot.color] + (newStep - 1)) % this.trackLength;
         }
       }
 
-      if (targetTrackPos !== -1 && !LudoGame.SAFE_TILES.has(targetTrackPos)) {
+      if (targetTrackPos !== -1 && !this.safeTiles.has(targetTrackPos)) {
         for (const [otherId, otherPlayer] of Array.from(this.players.entries())) {
           if (otherId !== bot.playerId && otherPlayer.color !== bot.color) {
             const hasOpponent = otherPlayer.tokens.some(
@@ -747,9 +803,9 @@ export class LudoGame implements GameModule {
       const token = bot.tokens[tokenIdx];
       if (token.state === 'track') {
         const newStep = token.stepCount + dice;
-        if (newStep <= LudoGame.TRACK_MAX_STEP) {
-          const targetTrackPos = (LudoGame.START_TILES[bot.color] + (newStep - 1)) % LudoGame.TRACK_LENGTH;
-          if (LudoGame.SAFE_TILES.has(targetTrackPos)) {
+        if (newStep <= this.trackMaxStep) {
+          const targetTrackPos = (this.startTiles[bot.color] + (newStep - 1)) % this.trackLength;
+          if (this.safeTiles.has(targetTrackPos)) {
             return tokenIdx;
           }
         }

@@ -210,6 +210,8 @@ export const LobbyView: React.FC = () => {
         maxPlayers:
           gameId === 'uno'
             ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
+            : gameId === 'ludo'
+            ? (room.settings.maxPlayers > 4 ? 6 : 4)
             : Math.min(room.settings.maxPlayers, 6),
       });
     }
@@ -455,7 +457,7 @@ export const LobbyView: React.FC = () => {
     {
       id: 'ludo',
       icon: '🎲',
-      name: 'Ludo Party (2–6 Pemain)',
+      name: 'Ludo Party (4 / 6 Board)',
       activeClass: 'bg-indigo-600/30 border-indigo-400 ring-2 ring-indigo-400/40 shadow-glow-primary',
     },
     {
@@ -729,6 +731,50 @@ export const LobbyView: React.FC = () => {
                 })}
               </div>
             </div>
+
+            {/* Ludo Board Size Selector (4 Board vs 6 Board) */}
+            {room.settings.gameId === 'ludo' && (
+              <div>
+                <label className="text-[10px] sm:text-xs font-bold uppercase text-slate-400 mb-1.5 block">
+                  Pilihan Board {isHost ? '(Click to change)' : ''}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { size: 4, title: '4 Board', desc: 'Klasik 4 Sudut (Maks. 4)' },
+                    { size: 6, title: '6 Board', desc: 'Heksagonal 6 Sudut (Maks. 6)' },
+                  ].map((opt) => {
+                    const active = (room.settings.maxPlayers > 4 ? 6 : 4) === opt.size;
+                    return (
+                      <button
+                        key={opt.size}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => {
+                          if (!active && opt.size === 4) {
+                            const humanCount = room.players.filter((p) => !p.isBot).length;
+                            if (humanCount > 4) {
+                              addToast('Tidak dapat pindah ke 4 Board karena pemain manusia sudah lebih dari 4.', 'error');
+                              return;
+                            }
+                          }
+                          if (activeSocket && isHost) {
+                            activeSocket.emit('room:update-settings', { maxPlayers: opt.size });
+                          }
+                        }}
+                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                          active
+                            ? 'bg-indigo-600/25 border-indigo-400 text-white shadow-glow-primary'
+                            : 'bg-surface-elevated text-slate-300 border-slate-800 hover:border-slate-700'
+                        } ${!isHost ? 'cursor-default' : 'cursor-pointer'}`}
+                      >
+                        <div className="text-xs font-black">{opt.title}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{opt.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Duration Selector */}
             {isHost && (

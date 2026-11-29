@@ -168,8 +168,8 @@ export interface LudoToken {
   id: number; // 0, 1, 2, 3
   color: LudoColor;
   state: LudoTokenState;
-  stepCount: number; // 0 = base, 1-77 = track, 78-82 = home stretch, 83 = finished (center)
-  trackPosition: number; // 0 to 77 on global track when state === 'track'
+  stepCount: number; // 0 = base; square: 1-51 track, 52-56 home stretch, 57 finished; hex: 1-77 track, 78-82 home stretch, 83 finished
+  trackPosition: number; // 0..51 (square) or 0..77 (hex) on global track when state === 'track'
 }
 
 export interface LudoPlayerState {
@@ -191,6 +191,7 @@ export interface LudoGameState {
   gameId: 'ludo';
   gameMode: GameMode;
   stateVersion?: number;
+  boardLayout?: 'square' | 'hex';
   status: RoomStatus;
   currentTurnPlayerId: string;
   currentTurnColor: LudoColor;

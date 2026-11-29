@@ -231,7 +231,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                     Siap
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">2–6 Pemain</p>
+                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4 / 6 Board</p>
               </div>
             </button>
 
@@ -254,7 +254,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                     Siap
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">2–6 Pemain</p>
+                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4 / 6 Board</p>
               </div>
             </button>
           </div>
@@ -441,11 +441,13 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           </div>
         </div>
 
-        {/* Max Players */}
+        {/* Board Size / Max Players */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Kapasitas: {maxPlayers} Pemain
+              {selectedGame === 'ludo'
+                ? `Pilihan Board: ${maxPlayers > 4 ? '6 Board' : '4 Board'}`
+                : `Kapasitas: ${maxPlayers} Pemain`}
             </label>
             <span className="text-xs text-slate-500">
               {selectedGame === 'hidden-team'
@@ -454,7 +456,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 ? '4 - 10 Pemain'
                 : selectedGame === 'impostor-desa'
                 ? '4 - 6 Pemain'
-                : selectedGame === 'ludo' || selectedGame === 'snake-ladder'
+                : selectedGame === 'ludo'
+                ? '4 atau 6 Board'
+                : selectedGame === 'snake-ladder'
                 ? '2 - 6 Pemain'
                 : '2 - 8 Pemain'}
             </span>
@@ -464,6 +468,53 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               <span>🏛️ Kursi Dewan Tetap: <strong>6 Slot</strong></span>
               <span className="text-[10px] text-purple-300 font-bold bg-purple-500/20 px-2 py-0.5 rounded border border-purple-500/40">Fixed 6 Seats</span>
             </div>
+          ) : selectedGame === 'ludo' ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                {
+                  size: 4,
+                  title: '4 Board',
+                  subtitle: 'Papan Klasik 4 Sudut (Maks. 4 Pemain)',
+                  badge: 'Klasik',
+                },
+                {
+                  size: 6,
+                  title: '6 Board',
+                  subtitle: 'Papan Heksagonal 6 Sudut (Maks. 6 Pemain)',
+                  badge: 'Party',
+                },
+              ].map((opt) => {
+                const active = (maxPlayers > 4 ? 6 : 4) === opt.size;
+                return (
+                  <button
+                    key={opt.size}
+                    type="button"
+                    onClick={() => setMaxPlayers(opt.size)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      active
+                        ? 'bg-indigo-600/30 text-white border-indigo-400 shadow-glow-primary ring-1 ring-indigo-400/50'
+                        : 'bg-surface-elevated text-slate-300 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1 mb-0.5">
+                      <span className="text-xs sm:text-sm font-black">{opt.title}</span>
+                      <span
+                        className={`text-[9px] font-black px-1.5 py-0.5 rounded border uppercase ${
+                          active
+                            ? 'bg-indigo-500/30 text-indigo-200 border-indigo-400/50'
+                            : 'bg-slate-800 text-slate-400 border-slate-700'
+                        }`}
+                      >
+                        {opt.badge}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 block leading-snug">
+                      {opt.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           ) : (
             <input
               type="range"
@@ -471,7 +522,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               max={
                 selectedGame === 'uno'
                   ? 10
-                  : selectedGame === 'impostor-desa' || selectedGame === 'ludo' || selectedGame === 'snake-ladder'
+                  : selectedGame === 'impostor-desa' || selectedGame === 'snake-ladder'
                   ? 6
                   : 8
               }

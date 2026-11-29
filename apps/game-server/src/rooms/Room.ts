@@ -204,10 +204,30 @@ export class Room {
     if (requesterPlayerId !== this.hostId) return false;
     if (this.status !== 'lobby') return false;
 
-    this.settings = {
+    const merged: RoomSettings = {
       ...this.settings,
       ...newSettings,
     };
+
+    if (merged.gameId === 'ludo') {
+      const normalizedMax = Number(merged.maxPlayers) > 4 ? 6 : 4;
+      const humanCount = Array.from(this.players.values()).filter((p) => !p.isBot).length;
+      if (humanCount > normalizedMax) {
+        return false;
+      }
+      merged.maxPlayers = normalizedMax;
+      if (this.players.size > normalizedMax) {
+        const botIds = Array.from(this.players.values())
+          .filter((p) => p.isBot)
+          .map((p) => p.id);
+        while (this.players.size > normalizedMax && botIds.length > 0) {
+          const id = botIds.pop()!;
+          this.players.delete(id);
+        }
+      }
+    }
+
+    this.settings = merged;
     return true;
   }
 
