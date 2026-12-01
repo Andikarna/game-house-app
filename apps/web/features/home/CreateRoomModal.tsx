@@ -31,6 +31,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const [selectedGame, setSelectedGame] = useState<GameId>(
     initialGameId === 'uno'
       ? 'uno'
+      : initialGameId === 'monopoli'
+      ? 'monopoli'
       : initialGameId === 'snake-ladder'
       ? 'snake-ladder'
       : 'ludo'
@@ -50,6 +52,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       const nextGame: GameId =
         initialGameId === 'uno'
           ? 'uno'
+          : initialGameId === 'monopoli'
+          ? 'monopoli'
           : initialGameId === 'snake-ladder'
           ? 'snake-ladder'
           : 'ludo';
@@ -58,6 +62,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       setGameMode(
         nextGame === 'uno'
           ? 'uno-classic'
+          : nextGame === 'monopoli'
+          ? 'monopoli-klasik'
           : nextGame === 'snake-ladder'
           ? 'snake-classic'
           : 'classic'
@@ -65,6 +71,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       setRoomName(
         nextGame === 'uno'
           ? `${nickname || 'Player'}'s UNO Party`
+          : nextGame === 'monopoli'
+          ? `${nickname || 'Player'}'s Monopoli`
           : nextGame === 'snake-ladder'
           ? `${nickname || 'Player'}'s Ular Tangga`
           : `${nickname || 'Player'}'s Ludo Table`
@@ -86,6 +94,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     setGameMode(
       gameId === 'uno'
         ? 'uno-classic'
+        : gameId === 'monopoli'
+        ? 'monopoli-klasik'
         : gameId === 'snake-ladder'
         ? 'snake-classic'
         : 'classic'
@@ -93,6 +103,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     setRoomName(
       gameId === 'uno'
         ? `${nickname || 'Player'}'s UNO Party`
+        : gameId === 'monopoli'
+        ? `${nickname || 'Player'}'s Monopoli`
         : gameId === 'snake-ladder'
         ? `${nickname || 'Player'}'s Ular Tangga`
         : `${nickname || 'Player'}'s Ludo Table`
@@ -102,8 +114,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (selectedGame !== 'ludo' && selectedGame !== 'snake-ladder' && selectedGame !== 'uno') {
-      addToast('Saat ini hanya UNO Party, Ludo Party & Ular Tangga yang dapat dimainkan. Game lain berstatus Maintenance / Coming Soon.', 'error');
+    if (selectedGame !== 'ludo' && selectedGame !== 'snake-ladder' && selectedGame !== 'uno' && selectedGame !== 'monopoli') {
+      addToast('Saat ini hanya Monopoli, UNO Party, Ludo Party & Ular Tangga yang dapat dimainkan. Game lain berstatus Maintenance / Coming Soon.', 'error');
       return;
     }
 
@@ -187,8 +199,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             Pilih Permainan
           </label>
 
-          {/* Row 1: Playable Games (3 balanced columns) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {/* Row 1: Playable Games (2x2 balanced grid) */}
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => handleSelectGame('uno')}
@@ -255,6 +267,29 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[10px] text-slate-400 mt-0.5 truncate">4 / 6 Board</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectGame('monopoli')}
+              className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 min-w-0 ${
+                selectedGame === 'monopoli'
+                  ? 'bg-amber-600/25 border-amber-400 shadow-glow-orange text-white ring-1 ring-amber-400/50'
+                  : 'bg-surface-elevated/80 border-slate-700/80 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl shrink-0">
+                🎩
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <h4 className="text-xs sm:text-sm font-black leading-tight truncate">Monopoli</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase shrink-0">
+                    Baru
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4–6 Pemain</p>
               </div>
             </button>
           </div>
@@ -400,6 +435,24 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   {m.title}
                 </button>
               ))
+            ) : selectedGame === 'monopoli' ? (
+              [
+                { id: 'monopoli-klasik', title: 'Klasik ($1,500)' },
+                { id: 'monopoli-cepat', title: 'Mode Cepat ⚡' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setGameMode(m.id as GameMode)}
+                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                    gameMode === m.id
+                      ? 'bg-amber-600/30 text-amber-200 border-amber-400 shadow-glow-orange'
+                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                  }`}
+                >
+                  {m.title}
+                </button>
+              ))
             ) : selectedGame === 'snake-ladder' ? (
               [
                 { id: 'snake-classic', title: 'Klasik (Pantul 100)' },
@@ -454,7 +507,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 ? 'Tepat 6 Pemain Dewan'
                 : selectedGame === 'uno'
                 ? '4 - 10 Pemain'
-                : selectedGame === 'impostor-desa'
+                : selectedGame === 'impostor-desa' || selectedGame === 'monopoli'
                 ? '4 - 6 Pemain'
                 : selectedGame === 'ludo'
                 ? '4 atau 6 Board'
@@ -518,11 +571,11 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           ) : (
             <input
               type="range"
-              min={selectedGame === 'impostor-desa' || selectedGame === 'uno' ? 4 : 2}
+              min={selectedGame === 'impostor-desa' || selectedGame === 'uno' || selectedGame === 'monopoli' ? 4 : 2}
               max={
                 selectedGame === 'uno'
                   ? 10
-                  : selectedGame === 'impostor-desa' || selectedGame === 'snake-ladder'
+                  : selectedGame === 'impostor-desa' || selectedGame === 'snake-ladder' || selectedGame === 'monopoli'
                   ? 6
                   : 8
               }

@@ -6,6 +6,7 @@ import { SnakeLadderGame } from './snake-ladder/SnakeLadderGame';
 import { ImpostorDesaGame } from './impostor-desa/ImpostorDesaGame';
 import { HiddenTeamGame } from './hidden-team/HiddenTeamGame';
 import { UnoGame } from './uno/UnoGame';
+import { MonopolyGame } from './monopoli/MonopolyGame';
 
 export class GameRegistry {
   private static games: Map<GameId, () => GameModule> = new Map();
@@ -30,5 +31,6 @@ GameRegistry.register('panjat-pinang', () => new PanjatPinangGame());
 GameRegistry.register('ludo', () => new LudoGame());
 GameRegistry.register('snake-ladder', () => new SnakeLadderGame());
 GameRegistry.register('uno', () => new UnoGame());
+GameRegistry.register('monopoli', () => new MonopolyGame());
 GameRegistry.register('impostor-desa', () => new ImpostorDesaGame());
 GameRegistry.register('hidden-team', () => new HiddenTeamGame());

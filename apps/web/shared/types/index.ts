@@ -1,6 +1,6 @@
-export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
+export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
 
-export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
+export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'monopoli-klasik' | 'monopoli-cepat' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'in-game' | 'finished';
 
@@ -579,7 +579,222 @@ export interface UnoLeaderboardEntry {
   updated_at?: string;
 }
 
-export type AnyGameState = PanjatPinangGameState | LudoGameState | SnakeLadderGameState | UnoGameState | ImpostorPublicGameState;
+export type AnyGameState = PanjatPinangGameState | LudoGameState | SnakeLadderGameState | UnoGameState | MonopolyGameState | ImpostorPublicGameState;
+
+// =========================================================================
+// MONOPOLI NUSANTARA (4 - 6 PLAYERS) TYPES
+// =========================================================================
+
+export type MonopolyColor = 'red' | 'blue' | 'purple' | 'green' | 'yellow' | 'orange';
+
+export type MonopolyColorGroup =
+  | 'brown'
+  | 'lightblue'
+  | 'pink'
+  | 'orange'
+  | 'red'
+  | 'yellow'
+  | 'green'
+  | 'darkblue';
+
+export type MonopolyTileType =
+  | 'go'
+  | 'property'
+  | 'railroad'
+  | 'utility'
+  | 'tax'
+  | 'chance'
+  | 'community'
+  | 'jail'
+  | 'free-parking'
+  | 'go-to-jail';
+
+export interface MonopolyTileDef {
+  index: number;
+  name: string;
+  shortName: string;
+  type: MonopolyTileType;
+  group?: MonopolyColorGroup;
+  price?: number;
+  mortgageValue?: number;
+  houseCost?: number;
+  rent?: number[];
+  taxAmount?: number;
+}
+
+export interface MonopolyPropertyState {
+  tileIndex: number;
+  ownerId: string | null;
+  houses: number; // 0-4 houses, 5 = hotel
+  isMortgaged: boolean;
+}
+
+export type MonopolyCardEffect =
+  | 'move_to'
+  | 'move_nearest_railroad'
+  | 'move_nearest_utility'
+  | 'move_back'
+  | 'go_to_jail'
+  | 'gain_cash'
+  | 'pay_cash'
+  | 'repairs'
+  | 'pay_each_player'
+  | 'collect_each_player'
+  | 'jail_free';
+
+export interface MonopolyCardDef {
+  id: string;
+  deck: 'chance' | 'community';
+  title: string;
+  description: string;
+  effect: MonopolyCardEffect;
+  amount?: number;
+  targetTile?: number;
+  perHouse?: number;
+  perHotel?: number;
+}
+
+export interface MonopolyPlayerState {
+  playerId: string;
+  nickname: string;
+  avatar: AvatarId;
+  color: MonopolyColor;
+  position: number; // 0..39
+  cash: number;
+  inJail: boolean;
+  jailTurns: number;
+  jailFreeCards: number;
+  isBankrupt: boolean;
+  bankruptOrder?: number;
+  consecutiveDoubles: number;
+  netWorth: number;
+  rank?: number;
+  isConnected: boolean;
+  isBot?: boolean;
+}
+
+export type MonopolyTurnPhase =
+  | 'roll'
+  | 'buy_decision'
+  | 'auction'
+  | 'debt_resolution'
+  | 'turn_end'
+  | 'finished';
+
+export interface MonopolyAuctionState {
+  tileIndex: number;
+  highestBid: number;
+  highestBidderId: string | null;
+  passedPlayerIds: string[];
+  activeBidderIds: string[];
+  expiresAt: number;
+  roundCount: number;
+}
+
+export interface MonopolyTradeOffer {
+  id: string;
+  fromPlayerId: string;
+  toPlayerId: string;
+  offerCash: number;
+  offerProperties: number[];
+  offerJailCards: number;
+  requestCash: number;
+  requestProperties: number[];
+  requestJailCards: number;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface MonopolyDebtState {
+  debtorId: string;
+  creditorId: string | 'bank';
+  amount: number;
+  reason: string;
+  doublesPendingAfterPay: boolean;
+}
+
+export interface MonopolyMoveEvent {
+  seq: number;
+  playerId: string;
+  dice: [number, number];
+  total: number;
+  isDouble: boolean;
+  fromTile: number;
+  toTile: number;
+  walkPath: number[];
+  passedGo: boolean;
+  sentToJail: boolean;
+  cardDrawn?: MonopolyCardDef | null;
+  summary: string;
+}
+
+export interface MonopolyLogEntry {
+  id: string;
+  text: string;
+  type: 'move' | 'buy' | 'rent' | 'card' | 'build' | 'jail' | 'auction' | 'trade' | 'bankrupt' | 'system';
+  timestamp: number;
+}
+
+export interface MonopolyGameState {
+  gameId: 'monopoli';
+  gameMode: GameMode;
+  stateVersion: number;
+  status: RoomStatus;
+  turnNumber: number;
+  currentTurnPlayerId: string;
+  currentTurnColor: MonopolyColor;
+  phase: MonopolyTurnPhase;
+  dice: [number, number] | null;
+  hasRolledThisTurn: boolean;
+  pendingExtraRoll: boolean;
+  pendingTileIndex: number | null;
+  turnTimeRemaining: number;
+  turnStartedAt: number;
+  moveAnimUntil: number | null;
+  availableHouses: number;
+  availableHotels: number;
+  freeParkingPot: number;
+  players: Record<string, MonopolyPlayerState>;
+  playerOrder: string[];
+  properties: Record<number, MonopolyPropertyState>;
+  auction: MonopolyAuctionState | null;
+  pendingTrade: MonopolyTradeOffer | null;
+  debt: MonopolyDebtState | null;
+  lastCard: MonopolyCardDef | null;
+  lastMove: MonopolyMoveEvent | null;
+  lastMoveNotice: string;
+  logs: MonopolyLogEntry[];
+  winnerId: string | null;
+  rankings: PlayerGameResult[];
+}
+
+export type MonopolyInput =
+  | { action: 'roll-dice' }
+  | { action: 'pay-jail-bail' }
+  | { action: 'use-jail-card' }
+  | { action: 'buy-property' }
+  | { action: 'start-auction' }
+  | { action: 'auction-bid'; amount: number }
+  | { action: 'auction-pass' }
+  | { action: 'build-house'; tileIndex: number }
+  | { action: 'sell-house'; tileIndex: number }
+  | { action: 'mortgage-property'; tileIndex: number }
+  | { action: 'unmortgage-property'; tileIndex: number }
+  | {
+      action: 'propose-trade';
+      toPlayerId: string;
+      offerCash: number;
+      offerProperties: number[];
+      offerJailCards: number;
+      requestCash: number;
+      requestProperties: number[];
+      requestJailCards: number;
+    }
+  | { action: 'respond-trade'; accept: boolean }
+  | { action: 'cancel-trade' }
+  | { action: 'pay-debt' }
+  | { action: 'declare-bankruptcy' }
+  | { action: 'end-turn' };
 
 // =========================================================================
 // IN-GAME EMOTES SYSTEM

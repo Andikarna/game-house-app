@@ -1,4 +1,4 @@
-import { RoomInfo, RoomSettings, Player, ImpostorPublicGameState, ImpostorPrivateRoleData, ImpostorResultData, ImpostorInput, AnyGameState, ClimberInput, LudoInput, SnakeLadderInput, UnoInput, UnoGameState, UnoActionFx, SkillType, GameResultData, AvatarId, EmoteId, HiddenTeamActionPayload, HiddenTeamPublicGameState, HiddenTeamPlayerPrivate, HiddenTeamRoundResult, HiddenTeamMatchResult, ChatMessage, VoteKickState } from '../types';
+import { RoomInfo, RoomSettings, Player, ImpostorPublicGameState, ImpostorPrivateRoleData, ImpostorResultData, ImpostorInput, AnyGameState, ClimberInput, LudoInput, SnakeLadderInput, UnoInput, UnoGameState, UnoActionFx, MonopolyInput, MonopolyGameState, SkillType, GameResultData, AvatarId, EmoteId, HiddenTeamActionPayload, HiddenTeamPublicGameState, HiddenTeamPlayerPrivate, HiddenTeamRoundResult, HiddenTeamMatchResult, ChatMessage, VoteKickState } from '../types';
 export interface ClientToServerEvents {
     'room:create': (payload: {
         nickname: string;
@@ -35,7 +35,7 @@ export interface ClientToServerEvents {
     'room:fill-bots': () => void;
     'room:clear-bots': () => void;
     'game:start': () => void;
-    'game:input': (input: ClimberInput | LudoInput | SnakeLadderInput | UnoInput | ImpostorInput | any) => void;
+    'game:input': (input: ClimberInput | LudoInput | SnakeLadderInput | UnoInput | MonopolyInput | ImpostorInput | any) => void;
     'player:skill': (skill: SkillType) => void;
     'game:restart': () => void;
     'game:emote': (payload: {
@@ -95,6 +95,7 @@ export interface ServerToClientEvents {
     'game:ludo_state': (state: AnyGameState | any) => void;
     'game:snake_state': (state: AnyGameState | any) => void;
     'game:uno_state': (state: UnoGameState) => void;
+    'game:monopoli_state': (state: MonopolyGameState) => void;
     'uno:fx': (fx: UnoActionFx) => void;
     'game:finished': (results: GameResultData | any) => void;
     'impostor:private-role': (data: ImpostorPrivateRoleData) => void;

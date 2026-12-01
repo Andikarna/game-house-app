@@ -3,6 +3,7 @@ import { LudoGame } from './games/ludo/LudoGame';
 import { SnakeLadderGame } from './games/snake-ladder/SnakeLadderGame';
 import { PanjatPinangGame } from './games/panjat-pinang/PanjatPinangGame';
 import { UnoGame } from './games/uno/UnoGame';
+import { MonopolyGame } from './games/monopoli/MonopolyGame';
 
 const dummyIo: any = {
   to: () => ({
@@ -29,6 +30,10 @@ export function createInitialGameState(room: RoomInfo): any {
     const uno = new UnoGame();
     uno.initialize(room.id, shuffledPlayers, room.settings, dummyIo);
     return uno.getStateWithSecrets();
+  } else if (room.settings.gameId === 'monopoli') {
+    const monopoli = new MonopolyGame();
+    monopoli.initialize(room.id, shuffledPlayers, room.settings, dummyIo);
+    return monopoli.getState();
   } else {
     const panjat = new PanjatPinangGame();
     panjat.initialize(room.id, shuffledPlayers, room.settings, dummyIo);
@@ -347,4 +352,66 @@ export function removeUnoPlayer(
 
 export function sanitizeUnoForClient(gameState: any, playerId?: string | null): any {
   return UnoGame.sanitizeStateForPlayer(gameState, playerId);
+}
+
+export function processMonopolyAction(
+  room: RoomInfo,
+  currentGameState: any,
+  playerId: string,
+  actionData: any
+): { gameState: any; results: any | null } {
+  const monopoli = new MonopolyGame();
+  monopoli.initialize(room.id, room.players, room.settings, dummyIo);
+  if (currentGameState) {
+    monopoli.restoreState(currentGameState);
+  }
+  monopoli.handleInput(playerId, actionData);
+  const newGameState = monopoli.getState();
+  const results = monopoli.isFinished() ? monopoli.getResults() : null;
+  monopoli.cleanup();
+  return { gameState: newGameState, results };
+}
+
+export function checkMonopolyTimeout(
+  room: RoomInfo,
+  currentGameState: any
+): { changed: boolean; gameState: any; results: any | null } {
+  if (
+    !currentGameState ||
+    currentGameState.gameId !== 'monopoli' ||
+    currentGameState.status === 'finished'
+  ) {
+    return { changed: false, gameState: currentGameState, results: null };
+  }
+
+  const monopoli = new MonopolyGame();
+  monopoli.initialize(room.id, room.players, room.settings, dummyIo);
+  monopoli.restoreState(currentGameState);
+
+  const changed = monopoli.checkTimeouts(Date.now());
+  if (changed) {
+    const newGameState = monopoli.getState();
+    const results = monopoli.isFinished() ? monopoli.getResults() : null;
+    monopoli.cleanup();
+    return { changed: true, gameState: newGameState, results };
+  }
+
+  monopoli.cleanup();
+  return { changed: false, gameState: currentGameState, results: null };
+}
+
+export function removeMonopolyPlayer(
+  room: RoomInfo,
+  currentGameState: any,
+  targetPlayerId: string
+): any {
+  const monopoli = new MonopolyGame();
+  monopoli.initialize(room.id, room.players, room.settings, dummyIo);
+  if (currentGameState) {
+    monopoli.restoreState(currentGameState);
+  }
+  monopoli.removePlayer(targetPlayerId);
+  const updated = monopoli.getState();
+  monopoli.cleanup();
+  return updated;
 }

@@ -70,13 +70,14 @@ export const LobbyView: React.FC = () => {
   const isHiddenTeam = room.settings.gameId === 'hidden-team';
   const isPanjatPinang = room.settings.gameId === 'panjat-pinang';
   const isUno = room.settings.gameId === 'uno';
+  const isMonopoly = room.settings.gameId === 'monopoli';
   if (isImpostorDesa) {
     return <ImpostorLobbyScreen />;
   }
   const isGameDisabled = isPanjatPinang || isImpostorDesa || isHiddenTeam;
   const isSixPlayerBoard = room.settings.gameId === 'ludo' || room.settings.gameId === 'snake-ladder';
-  const minPlayersRequired = isHiddenTeam ? 6 : (isImpostorDesa || isUno) ? 4 : (isSixPlayerBoard ? 2 : 1);
-  const maxPlayersAllowed = isUno ? 10 : (isHiddenTeam || isImpostorDesa || isSixPlayerBoard) ? 6 : 8;
+  const minPlayersRequired = isHiddenTeam ? 6 : (isImpostorDesa || isUno || isMonopoly) ? 4 : (isSixPlayerBoard ? 2 : 1);
+  const maxPlayersAllowed = isUno ? 10 : (isHiddenTeam || isImpostorDesa || isSixPlayerBoard || isMonopoly) ? 6 : 8;
 
   const nonHostPlayers = room.players.filter(p => !p.isHost && p.id !== room.hostId && !p.isBot);
   const allReady = nonHostPlayers.length === 0 ? true : nonHostPlayers.every(p => p.isReady);
@@ -189,7 +190,7 @@ export const LobbyView: React.FC = () => {
     }
   };
 
-  const handleSwitchGame = (gameId: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'impostor-desa' | 'hidden-team') => {
+  const handleSwitchGame = (gameId: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'hidden-team') => {
     if (gameId === 'panjat-pinang') {
       addToast('Game Panjat Pinang sedang dalam pemeliharaan (maintenance).', 'error');
       return;
@@ -204,12 +205,16 @@ export const LobbyView: React.FC = () => {
         gameMode:
           gameId === 'uno'
             ? 'uno-classic'
+            : gameId === 'monopoli'
+            ? 'monopoli-klasik'
             : gameId === 'snake-ladder'
             ? 'snake-classic'
             : 'classic',
         maxPlayers:
           gameId === 'uno'
             ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
+            : gameId === 'monopoli'
+            ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
             : gameId === 'ludo'
             ? (room.settings.maxPlayers > 4 ? 6 : 4)
             : Math.min(room.settings.maxPlayers, 6),
@@ -325,12 +330,29 @@ export const LobbyView: React.FC = () => {
     },
   ];
 
+  const monopolyModes: { id: GameMode; title: string; desc: string; icon: string }[] = [
+    {
+      id: 'monopoli-klasik',
+      title: 'Monopoli Klasik ($1,500)',
+      desc: 'Aturan resmi 4–6 pemain! Lelang, gadai, bangun rumah & hotel sampai 1 taipan tersisa.',
+      icon: '🎩',
+    },
+    {
+      id: 'monopoli-cepat',
+      title: 'Mode Cepat ($1,800 + Jackpot)',
+      desc: 'Mulai dengan 1 properti acak & dana Jackpot Parkir Bebas!',
+      icon: '⚡',
+    },
+  ];
+
   const currentModes = room.settings.gameId === 'hidden-team'
     ? hiddenTeamModes
     : room.settings.gameId === 'impostor-desa'
     ? impostorModes
     : room.settings.gameId === 'uno'
     ? unoModes
+    : room.settings.gameId === 'monopoli'
+    ? monopolyModes
     : room.settings.gameId === 'snake-ladder'
     ? snakeLadderModes
     : room.settings.gameId === 'ludo'
@@ -408,6 +430,23 @@ export const LobbyView: React.FC = () => {
       selfBadgeClass: 'text-rose-200 bg-rose-500/40 border-rose-400/60',
       playersIconColor: 'text-rose-400',
     },
+    monopoli: {
+      title: 'Monopoli Nusantara',
+      subtitle: 'Papan 40 Petak 4–6 Pemain • Lelang, Rumah/Hotel & Trade Aset',
+      icon: '🎩',
+      banner: '/assets/gameplay/ludo_party_banner.jpg',
+      unitLabel: 'Taipan',
+      orbTop: 'bg-amber-500/20',
+      orbBottom: 'bg-emerald-500/15',
+      cardBorder: 'border-amber-500/40',
+      codeGradient: 'from-amber-300 via-yellow-200 to-emerald-300',
+      badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+      selectedModeClass: 'bg-amber-600/20 border-amber-400 shadow-glow-orange',
+      checkColor: 'text-amber-400',
+      selfCardClass: 'bg-amber-600/15 border-amber-400/90 shadow-glow-orange',
+      selfBadgeClass: 'text-amber-200 bg-amber-500/40 border-amber-400/60',
+      playersIconColor: 'text-amber-400',
+    },
     'panjat-pinang': {
       title: 'Panjat Pinang Battle',
       subtitle: 'Arena Lomba 17-an (Sedang Maintenance)',
@@ -447,7 +486,7 @@ export const LobbyView: React.FC = () => {
   const activeTheme = gameThemeMap[room.settings.gameId] || gameThemeMap.ludo;
 
   const gameIconsList: Array<{
-    id: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'impostor-desa' | 'hidden-team';
+    id: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'hidden-team';
     icon: string;
     name: string;
     disabled?: boolean;
@@ -471,6 +510,12 @@ export const LobbyView: React.FC = () => {
       icon: '🃏',
       name: 'UNO Party (4–10 Pemain)',
       activeClass: 'bg-rose-600/30 border-rose-400 ring-2 ring-rose-400/40 shadow-glow-orange',
+    },
+    {
+      id: 'monopoli',
+      icon: '🎩',
+      name: 'Monopoli Nusantara (4–6 Pemain)',
+      activeClass: 'bg-amber-600/30 border-amber-400 ring-2 ring-amber-400/40 shadow-glow-orange',
     },
     {
       id: 'panjat-pinang',
@@ -665,7 +710,7 @@ export const LobbyView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="grid grid-cols-6 gap-2">
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
                 {gameIconsList.map((g) => {
                   const isActive = room.settings.gameId === g.id;
                   return (
@@ -990,6 +1035,22 @@ export const LobbyView: React.FC = () => {
                       </button>
                     )}
                   </div>
+                ) : isMonopoly && room.players.length < 4 ? (
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-amber-300 font-semibold">
+                      Monopoli butuh minimal 4 pemain (saat ini: {room.players.length}/{room.settings.maxPlayers}).
+                    </span>
+                    {isHost && (
+                      <button
+                        type="button"
+                        onClick={handleFillBots}
+                        className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs shadow-md shadow-amber-500/25 cursor-pointer transition-all flex items-center gap-1"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Isi Bot AI Sekarang</span>
+                      </button>
+                    )}
+                  </div>
                 ) : isUno && room.players.length < 4 ? (
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="text-rose-300 font-semibold">
@@ -1080,6 +1141,8 @@ export const LobbyView: React.FC = () => {
           <span className="text-[11px] font-bold text-slate-400 block truncate">
             {isHiddenTeam && room.players.length !== 6
               ? `Butuh 6 pemain (${room.players.length}/6)`
+              : isMonopoly && room.players.length < 4
+              ? `Monopoli butuh 4–6 pemain (${room.players.length}/${room.settings.maxPlayers})`
               : isUno && room.players.length < 4
               ? `UNO butuh 4–10 pemain (${room.players.length}/${room.settings.maxPlayers})`
               : room.players.length === 1

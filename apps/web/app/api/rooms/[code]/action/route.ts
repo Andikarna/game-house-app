@@ -11,6 +11,8 @@ import {
   processUnoAction,
   removeUnoPlayer,
   sanitizeUnoForClient,
+  processMonopolyAction,
+  removeMonopolyPlayer,
 } from '../../../../../lib/game-runner';
 import { recordUnoMatchResult } from '../../../../../lib/uno-mysql';
 import { AvatarId, ChatMessage, VoteKickState, GAME_AVAILABILITY, GameId } from '../../../../../shared';
@@ -226,6 +228,15 @@ async function persistSnakeTransition(
   return persistTurnGameTransition(code, roomData, playerId, body, processSnakeAction);
 }
 
+async function persistMonopolyTransition(
+  code: string,
+  roomData: RoomEntry,
+  playerId: string,
+  body: any
+): Promise<{ gameState: any; results: any | null }> {
+  return persistTurnGameTransition(code, roomData, playerId, body, processMonopolyAction);
+}
+
 export async function POST(
   req: Request,
   { params }: { params: { code: string } }
@@ -257,6 +268,7 @@ export async function POST(
     const { room, gameState } = roomData;
     const now = Date.now();
     const isUno = room.settings.gameId === 'uno';
+    const isMonopoly = room.settings.gameId === 'monopoli';
 
     // 1. READY ACTION
     if (action === 'ready') {
@@ -376,6 +388,8 @@ export async function POST(
       const isSixPlayerGame = room.settings.gameId === 'impostor-desa' || room.settings.gameId === 'hidden-team';
       const maxCap = isSixPlayerGame
         ? 6
+        : isMonopoly
+        ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
         : isUno
         ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
         : (room.settings.maxPlayers || 4);
@@ -415,6 +429,8 @@ export async function POST(
       const isSixPlayerGame = room.settings.gameId === 'impostor-desa' || room.settings.gameId === 'hidden-team';
       const maxCap = isSixPlayerGame
         ? 6
+        : isMonopoly
+        ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
         : isUno
         ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
         : (room.settings.maxPlayers || 4);
@@ -505,6 +521,9 @@ export async function POST(
       if (isUno && (room.players.length < 4 || room.players.length > 10)) {
         return NextResponse.json({ success: false, error: 'UNO Party membutuhkan 4 hingga 10 pemain untuk memulai.' }, { status: 400 });
       }
+      if (isMonopoly && (room.players.length < 4 || room.players.length > 6)) {
+        return NextResponse.json({ success: false, error: 'Monopoli Nusantara membutuhkan 4 hingga 6 pemain untuk memulai.' }, { status: 400 });
+      }
 
       const initialGameState = createInitialGameState(room);
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
@@ -578,6 +597,10 @@ export async function POST(
       }
       if (room.settings.gameId === 'snake-ladder') {
         const { gameState: newGameState, results } = await persistSnakeTransition(code, roomData, playerId, body);
+        return NextResponse.json({ success: true, gameState: newGameState, results, u: roomData.dbUpdatedAt });
+      }
+      if (isMonopoly) {
+        const { gameState: newGameState, results } = await persistMonopolyTransition(code, roomData, playerId, body);
         return NextResponse.json({ success: true, gameState: newGameState, results, u: roomData.dbUpdatedAt });
       }
 
@@ -784,6 +807,8 @@ export async function POST(
           ? removeSnakePlayer(room, gameState, target.id)
           : isUno && gameState
           ? removeUnoPlayer(room, gameState, target.id)
+          : isMonopoly && gameState
+          ? removeMonopolyPlayer(room, gameState, target.id)
           : gameState;
         room.players = room.players.filter((p) => p.id !== target.id);
         const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
@@ -873,6 +898,8 @@ export async function POST(
           ? removeSnakePlayer(room, gameState, targetId)
           : isUno && gameState
           ? removeUnoPlayer(room, gameState, targetId)
+          : isMonopoly && gameState
+          ? removeMonopolyPlayer(room, gameState, targetId)
           : gameState;
         room.players = room.players.filter((p) => p.id !== targetId);
         const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);

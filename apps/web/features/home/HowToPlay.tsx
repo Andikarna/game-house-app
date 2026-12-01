@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { KeyRound, Users, Dices, Trophy, Zap, Shield, HelpCircle } from 'lucide-react';
 
 export const HowToPlay: React.FC = () => {
-  const [guideTab, setGuideTab] = useState<'general' | 'uno' | 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'impostor-desa' | 'hidden-team'>('general');
+  const [guideTab, setGuideTab] = useState<'general' | 'monopoli' | 'uno' | 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'impostor-desa' | 'hidden-team'>('general');
 
   const generalSteps = [
     {
@@ -30,6 +30,24 @@ export const HowToPlay: React.FC = () => {
       title: 'Tanding & Raih Kemenangan!',
       description: 'Bermain real-time bersama teman di browser. Pemenang akan dinobatkan di podium juara lengkap dengan animasi selebrasi!',
       icon: <Trophy className="w-5 h-5 text-amber-400" />,
+    },
+  ];
+
+  const monopoliTips = [
+    {
+      key: 'Beli & Lelang Properti',
+      action: 'Kuasai 1 Set Warna',
+      tip: 'Berhenti di kota kosong untuk membelinya atau mulai Lelang! Kuasai seluruh kota dalam 1 warna agar sewa naik 2x lipat dan bisa membangun Rumah/Hotel.',
+    },
+    {
+      key: 'Rumah, Hotel & Gadai',
+      action: 'Kelola Arus Kas',
+      tip: 'Bangun rumah secara merata di kompleks warnamu. Saat butuh dana darurat membayar sewa, jual rumah (50%) atau gadaikan properti!',
+    },
+    {
+      key: 'Trade & Kebangkrutan',
+      action: 'Bertahan Hingga Akhir',
+      tip: 'Ajukan Trade tukar aset antar pemain. Pemain terakhir yang tidak bangkrut menjadi Taipan Monopoli pemenang!',
     },
   ];
 
@@ -179,6 +197,16 @@ export const HowToPlay: React.FC = () => {
             Alur Party Room
           </button>
           <button
+            onClick={() => setGuideTab('monopoli')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+              guideTab === 'monopoli'
+                ? 'bg-amber-600 text-white shadow-glow-orange'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Tips Monopoli
+          </button>
+          <button
             onClick={() => setGuideTab('uno')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
               guideTab === 'uno'
@@ -264,6 +292,26 @@ export const HowToPlay: React.FC = () => {
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {item.description}
                 </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tab: Monopoli Tips */}
+      {guideTab === 'monopoli' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+          {monopoliTips.map((tip, idx) => (
+            <div
+              key={idx}
+              className="p-6 rounded-3xl bg-surface border border-amber-500/30 shadow-xl flex flex-col justify-between"
+            >
+              <div>
+                <div className="inline-block px-3 py-1 rounded-xl bg-amber-600/20 text-amber-300 border border-amber-500/40 text-xs font-black mb-3">
+                  {tip.key}
+                </div>
+                <h4 className="text-lg font-black text-white mb-2">{tip.action}</h4>
+                <p className="text-xs text-slate-300 leading-relaxed">{tip.tip}</p>
               </div>
             </div>
           ))}

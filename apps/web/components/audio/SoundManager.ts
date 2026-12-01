@@ -1,12 +1,13 @@
 // Procedural Studio-Grade Web Audio API Sound & Multi-Genre Soundtrack Engine for GameHouse
 
-export type MusicTrackId = 'lobby' | 'ludo' | 'snake-ladder' | 'uno' | 'impostor-desa' | 'hidden-team' | 'panjat-pinang';
+export type MusicTrackId = 'lobby' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'hidden-team' | 'panjat-pinang';
 
 export const MUSIC_TRACK_META: Record<MusicTrackId, { label: string; emoji: string; genre: string }> = {
   lobby: { label: 'Party Lounge', emoji: '🪩', genre: 'Funky Synth-Pop Groove' },
   ludo: { label: 'Board Bounce', emoji: '🎲', genre: 'Playful Marimba Jazz' },
   'snake-ladder': { label: 'Ular Rimba', emoji: '🐍', genre: 'Tropical Jungle Bounce' },
   uno: { label: 'Neon Deck', emoji: '🃏', genre: 'Electro Lounge Shuffle' },
+  monopoli: { label: 'Tycoon Jazz', emoji: '🎩', genre: 'Classy Swing & Brass' },
   'impostor-desa': { label: 'Misteri Kampung', emoji: '🔍', genre: 'Sneaky Detective Chimes' },
   'hidden-team': { label: 'Dewan Noir', emoji: '🕵️', genre: 'Cyber-Noir Espionage' },
   'panjat-pinang': { label: 'Pesta 17-an', emoji: '🥁', genre: 'Festive Gamelan Party' },
@@ -244,6 +245,7 @@ class SoundManager {
       ludo: 0.125,
       'snake-ladder': 0.122,
       uno: 0.121,
+      monopoli: 0.132,
       'impostor-desa': 0.139,
       'hidden-team': 0.131,
       'panjat-pinang': 0.115,
@@ -263,6 +265,9 @@ class SoundManager {
             break;
           case 'uno':
             this.scheduleUnoStep(this.currentStep, this.nextNoteTime);
+            break;
+          case 'monopoli':
+            this.scheduleMonopolyStep(this.currentStep, this.nextNoteTime);
             break;
           case 'impostor-desa':
             this.scheduleImpostorStep(this.currentStep, this.nextNoteTime);
@@ -290,12 +295,13 @@ class SoundManager {
   public playLudoBGM() { this.startBGM('ludo'); }
   public playSnakeLadderBGM() { this.startBGM('snake-ladder'); }
   public playUnoBGM() { this.startBGM('uno'); }
+  public playMonopolyBGM() { this.startBGM('monopoli'); }
   public playLobbyBGM() { this.startBGM('lobby'); }
   public playImpostorBGM() { this.startBGM('impostor-desa'); }
   public playHiddenTeamBGM() { this.startBGM('hidden-team'); }
 
   public cycleTrack(): MusicTrackId {
-    const order: MusicTrackId[] = ['lobby', 'uno', 'ludo', 'snake-ladder', 'impostor-desa', 'hidden-team', 'panjat-pinang'];
+    const order: MusicTrackId[] = ['lobby', 'uno', 'monopoli', 'ludo', 'snake-ladder', 'impostor-desa', 'hidden-team', 'panjat-pinang'];
     const idx = order.indexOf(this.currentTrack);
     const next = order[(idx + 1) % order.length];
     if (this.isMuted) {
@@ -1803,6 +1809,132 @@ class SoundManager {
         gain.connect(this.sfxGain || this.ctx!.destination);
         osc.start(t);
         osc.stop(t + 0.2);
+      });
+    } catch {}
+  }
+
+  // =========================================================================
+  // MONOPOLI NUSANTARA ("TYCOON JAZZ") BGM & TYCOON SFX
+  // =========================================================================
+
+  private scheduleMonopolyStep(step: number, time: number) {
+    if (!this.ctx || !this.bgmBus || this.isMuted) return;
+    const bar = Math.floor(step / 16);
+    const s = step % 16;
+
+    if (s === 0 || s === 8) {
+      this.playWarmKick(time, 0.24);
+    }
+    if (s === 4 || s === 12) {
+      this.playNoiseHihat(time, 0.04, 0.06);
+    }
+    if (s % 4 === 2) {
+      this.playNoiseHihat(time, 0.025, 0.03);
+    }
+
+    // Walking jazz upright bass
+    const walkingBass = [
+      [130.81, 146.83, 164.81, 196.0],
+      [174.61, 196.0, 220.0, 246.94],
+      [146.83, 164.81, 174.61, 196.0],
+      [196.0, 174.61, 164.81, 146.83],
+    ];
+    const barNotes = walkingBass[bar % walkingBass.length];
+    if (s % 4 === 0) {
+      this.playSubBass(time, barNotes[s / 4], 0.17, 0.2);
+    }
+
+    // Playful marimba/piano chords
+    const chordRoots = [523.25, 698.46, 587.33, 783.99];
+    if (s === 0 || s === 6 || s === 10) {
+      this.playFunkPluck(time, chordRoots[bar % chordRoots.length], 0.11, 0.09);
+    }
+  }
+
+  public playCashGain() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      [987.77, 1318.51].forEach((f, i) => {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        const t = now + i * 0.07;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.22 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.sfxGain || this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      });
+    } catch {}
+  }
+
+  public playCashPay() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      [440, 329.63].forEach((f, i) => {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        const t = now + i * 0.07;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.18 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain);
+        gain.connect(this.sfxGain || this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.18);
+      });
+    } catch {}
+  }
+
+  public playBuildHouse() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      [392, 523.25, 659.25].forEach((f, i) => {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        const t = now + i * 0.055;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.2 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(gain);
+        gain.connect(this.sfxGain || this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.2);
+      });
+    } catch {}
+  }
+
+  public playJailAlarm() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      [620, 440, 620, 440].forEach((f, i) => {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+        const t = now + i * 0.09;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.14 * this.volume, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(gain);
+        gain.connect(this.sfxGain || this.ctx!.destination);
+        osc.start(t);
+        osc.stop(t + 0.09);
       });
     } catch {}
   }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { safeDbQuery } from '../../../../lib/db';
 import { getRoomByCode, saveMemoryRoom, RoomEntry } from '../../../../lib/room-service';
-import { checkLudoTimeout, checkSnakeTimeout, checkUnoTimeout, sanitizeUnoForClient } from '../../../../lib/game-runner';
+import { checkLudoTimeout, checkSnakeTimeout, checkUnoTimeout, checkMonopolyTimeout, sanitizeUnoForClient } from '../../../../lib/game-runner';
 import { recordUnoMatchResult } from '../../../../lib/uno-mysql';
 
 export const dynamic = 'force-dynamic';
@@ -69,11 +69,12 @@ export async function GET(
     let ludoChanged = false;
     const isUno = roomData.room.settings.gameId === 'uno';
 
-    // Check if Ludo, Snake-Ladder, or UNO turn timed out or bot needs to act
+    // Check if Ludo, Snake-Ladder, UNO, or Monopoli turn timed out or bot needs to act
     if (
       roomData.room.status === 'in-game' &&
       (roomData.room.settings.gameId === 'ludo' ||
         roomData.room.settings.gameId === 'snake-ladder' ||
+        roomData.room.settings.gameId === 'monopoli' ||
         isUno) &&
       roomData.gameState
     ) {
@@ -82,6 +83,8 @@ export async function GET(
           ? checkUnoTimeout(roomData.room, roomData.gameState)
           : roomData.room.settings.gameId === 'snake-ladder'
           ? checkSnakeTimeout(roomData.room, roomData.gameState)
+          : roomData.room.settings.gameId === 'monopoli'
+          ? checkMonopolyTimeout(roomData.room, roomData.gameState)
           : checkLudoTimeout(roomData.room, roomData.gameState);
       if (changed) {
         ludoChanged = true;

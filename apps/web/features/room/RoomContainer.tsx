@@ -10,6 +10,7 @@ import { PanjatPinangView } from '../games/panjat-pinang/PanjatPinangView';
 import { LudoView } from '../games/ludo/LudoView';
 import { SnakeLadderView } from '../games/snake-ladder/SnakeLadderView';
 import { UnoView } from '../games/uno/UnoView';
+import { MonopolyView } from '../games/monopoli/MonopolyView';
 import { ImpostorDesaView } from '../games/impostor-desa/ImpostorDesaView';
 import { HiddenTeamView } from '../games/hidden-team/HiddenTeamView';
 import { Button } from '../../components/ui/Button';
@@ -243,6 +244,14 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
       return (
         <>
           <UnoView />
+          <ToastContainer />
+        </>
+      );
+    }
+    if (room.settings.gameId === 'monopoli') {
+      return (
+        <>
+          <MonopolyView />
           <ToastContainer />
         </>
       );

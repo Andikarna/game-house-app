@@ -22,6 +22,17 @@ export const ExploreGames: React.FC<ExploreProps> = ({ onSelectGame }) => {
     status: 'playable' | 'maintenance' | 'coming-soon';
   }[] = [
     {
+      id: 'monopoli',
+      title: 'Monopoli Nusantara',
+      description: 'Duel taipan 4-6 pemain di papan 40 petak! Karakter 3D berjalan keliling papan, beli kota, lelang properti, bangun rumah/hotel, gadai & trade aset sampai lawan bangkrut.',
+      emoji: '🎩',
+      players: '4-6 Pemain',
+      category: 'Classic / Strategy Board',
+      tagColor: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+      highlights: ['Lelang & Trade', 'Rumah & Hotel', 'Karakter 3D Berjalan'],
+      status: 'playable',
+    },
+    {
       id: 'uno',
       title: 'UNO Party Arena',
       description: 'Duel kartu UNO 4-10 pemain dengan efek partikel, kartu foil 3D, 12 karakter memukau, leaderboard MySQL & sinkronisasi real-time super cepat!',

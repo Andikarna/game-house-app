@@ -51,12 +51,15 @@ export function setupSocketHandlers(
         const isUnoGame = (gameId as GameId) === 'uno';
         const isLudoGame = (gameId as GameId) === 'ludo';
         const isSnakeLadderGame = (gameId as GameId) === 'snake-ladder';
+        const isMonopolyGame = (gameId as GameId) === 'monopoli';
         const targetMaxPlayers = isHiddenTeamGame
           ? 6
           : isImpostorGame
           ? Math.min(6, Math.max(4, maxPlayers || 6))
           : isUnoGame
           ? Math.min(10, Math.max(4, maxPlayers || 6))
+          : isMonopolyGame
+          ? Math.min(6, Math.max(4, maxPlayers || 4))
           : isLudoGame
           ? Number(maxPlayers) > 4
             ? 6
@@ -71,6 +74,8 @@ export function setupSocketHandlers(
           ? `${cleanNickname}'s Desa`
           : isUnoGame
           ? `${cleanNickname}'s UNO Party`
+          : isMonopolyGame
+          ? `${cleanNickname}'s Monopoli`
           : (gameId as GameId) === 'snake-ladder'
           ? `${cleanNickname}'s Ular Tangga`
           : `${cleanNickname}'s Party`;
@@ -81,11 +86,13 @@ export function setupSocketHandlers(
           ? 'impostor-classic'
           : isUnoGame
           ? 'uno-classic'
+          : isMonopolyGame
+          ? 'monopoli-klasik'
           : (gameId as GameId) === 'snake-ladder'
           ? 'snake-classic'
           : 'classic-race';
 
-        const defaultDuration = isHiddenTeamGame ? 600 : isImpostorGame ? 240 : isUnoGame ? 480 : 180;
+        const defaultDuration = isHiddenTeamGame ? 600 : isImpostorGame ? 240 : isUnoGame ? 480 : isMonopolyGame ? 1800 : 180;
 
         const settings: RoomSettings = {
           name: (roomName || defaultRoomName).trim().substring(0, 30),
@@ -155,6 +162,8 @@ export function setupSocketHandlers(
               io.to(socket.id).emit('game:ludo_state', personalState);
             } else if (room.settings.gameId === 'snake-ladder') {
               io.to(socket.id).emit('game:snake_state', personalState);
+            } else if (room.settings.gameId === 'monopoli') {
+              io.to(socket.id).emit('game:monopoli_state', personalState);
             }
           }
         }
@@ -384,6 +393,8 @@ export function setupSocketHandlers(
                 io.to(room.id).emit('game:ludo_state', initialState);
               } else if (room.settings.gameId === 'snake-ladder') {
                 io.to(room.id).emit('game:snake_state', initialState);
+              } else if (room.settings.gameId === 'monopoli') {
+                io.to(room.id).emit('game:monopoli_state', initialState);
               }
             }
           }

@@ -1,0 +1,289 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert';
+import { MonopolyGame } from '../games/monopoli/MonopolyGame';
+import { Room } from '../rooms/Room';
+import {
+  Player,
+  RoomSettings,
+  MONOPOLY_BOARD_TILES,
+  MONOPOLY_CHANCE_CARDS,
+  MONOPOLY_COMMUNITY_CARDS,
+  MONOPOLY_PLAYER_LIMITS,
+} from '@gamehouse/shared';
+
+function makePlayer(id: string, idx: number, isBot = false): Player {
+  return {
+    id,
+    socketId: `s-${id}`,
+    nickname: isBot ? `Bot${idx}` : `Player${idx}`,
+    avatar: 'budi',
+    isHost: idx === 1,
+    isReady: true,
+    isConnected: true,
+    joinedAt: Date.now(),
+    isBot,
+  };
+}
+
+describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
+  const mockIo: any = {
+    to: () => ({
+      emit: () => {},
+    }),
+  };
+
+  const baseSettings: RoomSettings = {
+    name: 'Monopoli Test Room',
+    gameId: 'monopoli',
+    gameMode: 'monopoli-klasik',
+    maxPlayers: 6,
+    durationSeconds: 1800,
+    isPrivate: false,
+  };
+
+  it('should have 40 board tiles, 16 Chance cards, and 16 Community Chest cards', () => {
+    assert.strictEqual(MONOPOLY_BOARD_TILES.length, 40);
+    assert.strictEqual(MONOPOLY_CHANCE_CARDS.length, 16);
+    assert.strictEqual(MONOPOLY_COMMUNITY_CARDS.length, 16);
+    MONOPOLY_BOARD_TILES.forEach((tile, idx) => {
+      assert.strictEqual(tile.index, idx);
+    });
+  });
+
+  it('should enforce 4-6 players in Room.canStartGame and fillBots', () => {
+    const host = makePlayer('p1', 1);
+    const room = new Room('r1', '12345', host, { ...baseSettings, maxPlayers: 5 }, mockIo);
+
+    // 1 player cannot start
+    let check = room.canStartGame('p1');
+    assert.strictEqual(check.canStart, false);
+
+    // Add 2 more (total 3) -> still cannot start
+    room.addPlayer(makePlayer('p2', 2));
+    room.addPlayer(makePlayer('p3', 3));
+    room.getInfo().players.forEach((p) => { p.isReady = true; });
+    check = room.canStartGame('p1');
+    assert.strictEqual(check.canStart, false);
+
+    // Fill bots up to maxPlayers (5) -> now valid 5 players
+    room.fillBots();
+    assert.strictEqual(room.getInfo().players.length, 5);
+    check = room.canStartGame('p1');
+    assert.strictEqual(check.canStart, true);
+    room.cleanup();
+  });
+
+  it('should initialize 4 and 6 players with unique colors and starting cash', () => {
+    const players4 = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const g4 = new MonopolyGame();
+    g4.initialize('r4', players4, { ...baseSettings, maxPlayers: 4 }, mockIo);
+    const s4 = g4.getState();
+    assert.strictEqual(s4.playerOrder.length, 4);
+    assert.strictEqual(new Set(Object.values(s4.players).map((p) => p.color)).size, 4);
+    assert.strictEqual(s4.players['p1'].cash, MONOPOLY_PLAYER_LIMITS.startingCashClassic);
+
+    const players6 = [1, 2, 3, 4, 5, 6].map((i) => makePlayer(`p${i}`, i));
+    const g6 = new MonopolyGame();
+    g6.initialize('r6', players6, { ...baseSettings, gameMode: 'monopoli-cepat', maxPlayers: 6 }, mockIo);
+    const s6 = g6.getState();
+    assert.strictEqual(s6.playerOrder.length, 6);
+    assert.strictEqual(new Set(Object.values(s6.players).map((p) => p.color)).size, 6);
+    assert.strictEqual(s6.players['p1'].cash, MONOPOLY_PLAYER_LIMITS.startingCashFast);
+  });
+
+  it('should handle buying, even-building, selling houses, mortgaging, and unmortgaging', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-build', players, baseSettings, mockIo);
+
+    // Give p1 brown group (tiles 1 & 3) and enter turn_end phase
+    const st = game.getState();
+    st.properties[1].ownerId = 'p1';
+    st.properties[3].ownerId = 'p1';
+    st.phase = 'turn_end';
+    game.restoreState(st);
+
+    // Even-build rule: build 1 on tile 1, cannot build 2 on tile 1 before tile 3 has 1
+    game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 1);
+
+    game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 1); // blocked by even-build
+
+    game.handleInput('p1', { action: 'build-house', tileIndex: 3 });
+    assert.strictEqual(game.getState().properties[3].houses, 1);
+    assert.strictEqual(game.getState().availableHouses, 30);
+
+    // Cannot mortgage while group has houses
+    game.handleInput('p1', { action: 'mortgage-property', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].isMortgaged, false);
+
+    // Sell houses evenly then mortgage & unmortgage
+    game.handleInput('p1', { action: 'sell-house', tileIndex: 1 });
+    game.handleInput('p1', { action: 'sell-house', tileIndex: 3 });
+    assert.strictEqual(game.getState().properties[1].houses, 0);
+    assert.strictEqual(game.getState().properties[3].houses, 0);
+
+    const cashBeforeMortgage = game.getState().players['p1'].cash;
+    game.handleInput('p1', { action: 'mortgage-property', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].isMortgaged, true);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage + 30);
+
+    game.handleInput('p1', { action: 'unmortgage-property', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].isMortgaged, false);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3); // 30 - 33 = -3
+  });
+
+  it('should run live auction when player declines to buy and award to highest bidder', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-auc', players, baseSettings, mockIo);
+
+    const st = game.getState();
+    st.phase = 'buy_decision';
+    st.pendingTileIndex = 6; // Kemang ($100)
+    game.restoreState(st);
+
+    game.handleInput('p1', { action: 'start-auction' });
+    assert.strictEqual(game.getState().phase, 'auction');
+
+    game.handleInput('p2', { action: 'auction-bid', amount: 60 });
+    game.handleInput('p1', { action: 'auction-pass' });
+    game.handleInput('p3', { action: 'auction-pass' });
+    game.handleInput('p4', { action: 'auction-pass' });
+
+    const after = game.getState();
+    assert.strictEqual(after.properties[6].ownerId, 'p2');
+    assert.strictEqual(after.players['p2'].cash, 1500 - 60);
+    assert.strictEqual(after.phase, 'turn_end');
+  });
+
+  it('should execute player-to-player trade atomically', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-trade', players, baseSettings, mockIo);
+
+    const st = game.getState();
+    st.properties[1].ownerId = 'p1';
+    st.properties[6].ownerId = 'p2';
+    st.players['p1'].jailFreeCards = 1;
+    st.phase = 'turn_end';
+    game.restoreState(st);
+
+    game.handleInput('p1', {
+      action: 'propose-trade',
+      toPlayerId: 'p2',
+      offerCash: 100,
+      offerProperties: [1],
+      offerJailCards: 1,
+      requestCash: 0,
+      requestProperties: [6],
+      requestJailCards: 0,
+    });
+
+    assert.ok(game.getState().pendingTrade);
+    game.handleInput('p2', { action: 'respond-trade', accept: true });
+
+    const after = game.getState();
+    assert.strictEqual(after.pendingTrade, null);
+    assert.strictEqual(after.properties[6].ownerId, 'p1');
+    assert.strictEqual(after.properties[1].ownerId, 'p2');
+    assert.strictEqual(after.players['p1'].cash, 1400);
+    assert.strictEqual(after.players['p2'].cash, 1600);
+    assert.strictEqual(after.players['p2'].jailFreeCards, 1);
+  });
+
+  it('should handle jail bail, jail card, debt resolution, and bankruptcy to win', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-jail', players, baseSettings, mockIo);
+
+    const st = game.getState();
+    st.players['p1'].inJail = true;
+    st.players['p1'].position = 10;
+    st.players['p1'].jailFreeCards = 1;
+    st.players['p3'].isBankrupt = true;
+    st.players['p3'].bankruptOrder = 1;
+    st.players['p4'].isBankrupt = true;
+    st.players['p4'].bankruptOrder = 2;
+    game.restoreState(st);
+
+    game.handleInput('p1', { action: 'use-jail-card' });
+    assert.strictEqual(game.getState().players['p1'].inJail, false);
+    assert.strictEqual(game.getState().players['p1'].jailFreeCards, 0);
+
+    // Put p1 in debt to p2 and declare bankruptcy -> p2 immediately wins!
+    const st2 = game.getState();
+    st2.phase = 'debt_resolution';
+    st2.properties[1].ownerId = 'p1';
+    st2.debt = {
+      debtorId: 'p1',
+      creditorId: 'p2',
+      amount: 2000,
+      reason: 'Sewa Bundaran HI',
+      doublesPendingAfterPay: false,
+    };
+    game.restoreState(st2);
+
+    game.handleInput('p1', { action: 'declare-bankruptcy' });
+    const finalState = game.getState();
+    assert.strictEqual(game.isFinished(), true);
+    assert.strictEqual(finalState.winnerId, 'p2');
+    assert.strictEqual(finalState.properties[1].ownerId, 'p2');
+    assert.strictEqual(finalState.rankings[0].playerId, 'p2');
+  });
+
+  it('should complete a full 6-bot automated Monopoly simulation until winner is crowned', () => {
+    const bots = [1, 2, 3, 4, 5, 6].map((i) => makePlayer(`bot${i}`, i, true));
+    const game = new MonopolyGame();
+    game.initialize('r-sim-6', bots, { ...baseSettings, gameMode: 'monopoli-klasik', maxPlayers: 6 }, mockIo);
+    game.start();
+
+    let ticks = 0;
+    const maxTicks = 25000;
+    while (!game.isFinished() && ticks < maxTicks) {
+      // Clear move animation lock in simulation so bots proceed immediately
+      const st = game.getState();
+      if (st.moveAnimUntil) {
+        (game as any).moveAnimUntil = 0;
+      }
+      if (st.auction) {
+        (game as any).auction.expiresAt = 0;
+      }
+      game.update(1.5);
+      ticks++;
+    }
+
+    assert.strictEqual(game.isFinished(), true, `Simulation did not finish within ${maxTicks} ticks`);
+    const results = game.getResults();
+    assert.ok(results.winner, 'Winner must exist');
+    assert.strictEqual(results.rankings.length, 6);
+    assert.strictEqual(results.rankings[0].rank, 1);
+  });
+
+  it('should complete a full 4-bot Fast Mode Monopoly simulation until winner is crowned', () => {
+    const bots = [1, 2, 3, 4].map((i) => makePlayer(`bot${i}`, i, true));
+    const game = new MonopolyGame();
+    game.initialize('r-sim-4', bots, { ...baseSettings, gameMode: 'monopoli-cepat', maxPlayers: 4 }, mockIo);
+    game.start();
+
+    let ticks = 0;
+    const maxTicks = 20000;
+    while (!game.isFinished() && ticks < maxTicks) {
+      const st = game.getState();
+      if (st.moveAnimUntil) {
+        (game as any).moveAnimUntil = 0;
+      }
+      if (st.auction) {
+        (game as any).auction.expiresAt = 0;
+      }
+      game.update(1.5);
+      ticks++;
+    }
+
+    assert.strictEqual(game.isFinished(), true, `Fast simulation did not finish within ${maxTicks} ticks`);
+    const results = game.getResults();
+    assert.ok(results.winner, 'Winner must exist');
+    assert.strictEqual(results.rankings.length, 4);
+  });
+});

@@ -199,6 +199,8 @@ export class Room {
           this.io.to(this.id).emit('game:ludo_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'snake-ladder') {
           this.io.to(this.id).emit('game:snake_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'monopoli') {
+          this.io.to(this.id).emit('game:monopoli_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'uno') {
           this.io.to(this.id).emit('game:uno_state', this.gameInstance.getState());
         }
@@ -541,12 +543,16 @@ export class Room {
     const minTarget =
       this.settings.gameId === 'hidden-team'
         ? 6
-        : this.settings.gameId === 'impostor-desa' || this.settings.gameId === 'uno'
+        : this.settings.gameId === 'impostor-desa' ||
+          this.settings.gameId === 'uno' ||
+          this.settings.gameId === 'monopoli'
         ? 4
         : 2;
     const maxTarget =
       this.settings.gameId === 'impostor-desa' || this.settings.gameId === 'hidden-team'
         ? 6
+        : this.settings.gameId === 'monopoli'
+        ? Math.min(6, Math.max(4, this.settings.maxPlayers || 4))
         : this.settings.gameId === 'uno'
         ? Math.min(10, Math.max(4, this.settings.maxPlayers || 6))
         : this.settings.maxPlayers;
@@ -602,6 +608,13 @@ export class Room {
       }
       if (this.players.size > 10) {
         return { canStart: false, reason: 'UNO Party mendukung maksimal 10 pemain.' };
+      }
+    } else if (this.settings.gameId === 'monopoli') {
+      if (this.players.size < 4) {
+        return { canStart: false, reason: 'Monopoli Nusantara membutuhkan minimal 4 pemain (4–6 pemain) untuk memulai.' };
+      }
+      if (this.players.size > 6) {
+        return { canStart: false, reason: 'Monopoli Nusantara mendukung maksimal 6 pemain.' };
       }
     } else if (this.players.size < 2) {
       return { canStart: false, reason: 'At least 2 players are required to start.' };
@@ -932,6 +945,8 @@ export class Room {
           this.io.to(this.id).emit('game:ludo_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'snake-ladder') {
           this.io.to(this.id).emit('game:snake_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'monopoli') {
+          this.io.to(this.id).emit('game:monopoli_state', this.gameInstance.getState());
         }
       }
       this.removePlayer(targetId);

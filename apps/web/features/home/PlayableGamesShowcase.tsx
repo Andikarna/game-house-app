@@ -39,7 +39,7 @@ interface PlayableGamesProps {
 }
 
 export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGame }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'uno' | 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'impostor-desa' | 'hidden-team'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'uno' | 'monopoli' | 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'impostor-desa' | 'hidden-team'>('all');
   const [isHiddenTeamRulesOpen, setIsHiddenTeamRulesOpen] = useState(false);
   const [hiddenTeamRulesTab, setHiddenTeamRulesTab] = useState<HiddenTeamRulesTab>('flow');
   const [showInlineRoles, setShowInlineRoles] = useState(false);
@@ -66,7 +66,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
             Pilihan Mini-Game <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-pink-400 to-indigo-400">GameHouse</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 max-w-xl mt-1">
-            Mainkan <strong className="text-rose-300">UNO Party (4–10 Pemain)</strong>, <strong className="text-indigo-300">Ludo Party</strong>, dan <strong className="text-emerald-300">Ular Tangga 2.5D</strong> langsung di browser!
+            Mainkan <strong className="text-amber-300">Monopoli Nusantara (4–6 Pemain)</strong>, <strong className="text-rose-300">UNO Party (4–10 Pemain)</strong>, <strong className="text-indigo-300">Ludo Party</strong>, dan <strong className="text-emerald-300">Ular Tangga 2.5D</strong> langsung di browser!
           </p>
         </div>
 
@@ -80,7 +80,17 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            Semua (6)
+            Semua (7)
+          </button>
+          <button
+            onClick={() => setActiveTab('monopoli')}
+            className={`px-3 sm:px-4 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              activeTab === 'monopoli'
+                ? 'bg-amber-600 text-white shadow-glow-orange'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <span>🎩</span> Monopoli
           </button>
           <button
             onClick={() => setActiveTab('uno')}
@@ -602,6 +612,106 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                 className="w-full font-black text-sm sm:text-base py-3"
               >
                 Buat Room Ular Tangga 2.5D
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* GAME 2C: MONOPOLI NUSANTARA (SIAP DIMAINKAN) */}
+        {/* ========================================================= */}
+        {(activeTab === 'all' || activeTab === 'monopoli') && (
+          <div className="group relative bg-surface border border-amber-500/45 rounded-3xl overflow-hidden shadow-2xl hover:border-amber-400 transition-all duration-300 flex flex-col justify-between">
+            <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 z-20" />
+
+            <div className="flex flex-col flex-1">
+              <div className="relative w-full aspect-[16/9] sm:h-64 bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950 overflow-hidden flex items-center justify-center">
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(250,204,21,0.2),transparent_65%)]" />
+                <div className="text-7xl sm:text-8xl select-none group-hover:scale-110 transition-transform duration-500 drop-shadow-2xl">
+                  🎩🏠
+                </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/35 to-transparent z-10" />
+
+                <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap gap-1.5 sm:gap-2 z-20">
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/90 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-md shadow-md flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                    Baru &amp; Siap
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950 text-[11px] font-black tracking-wider backdrop-blur-md border border-white/20">
+                    ✨ Karakter 3D Berjalan
+                  </span>
+                </div>
+
+                <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20">
+                  <span className="px-3 py-1 rounded-full bg-surface-elevated/90 text-amber-300 text-xs font-black backdrop-blur-md border border-amber-500/40 shadow-lg flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5" /> 4 - 6 Pemain
+                  </span>
+                </div>
+
+                <div className="absolute bottom-3 left-4 sm:bottom-4 sm:left-6 z-20">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-2xl sm:text-3xl">🎩</span>
+                    <h3 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight drop-shadow-md">
+                      Monopoli Nusantara
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm font-semibold text-amber-300 drop-shadow">
+                    Beli Kota, Lelang, Bangun Hotel &amp; Negosiasi Trade!
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-7 space-y-4 sm:space-y-5 flex-1 flex flex-col justify-between">
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed min-h-[48px]">
+                  Permainan Monopoli klasik 40 petak lengkap untuk 4–6 pemain! Karakter 3D berjalan keliling papan, lengkap dengan Lelang, Rumah &amp; Hotel, Gadai, Penjara, Kartu Kesempatan/Dana Umum, Trade, dan Kebangkrutan.
+                </p>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="p-2.5 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center gap-2">
+                    <Crown className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div>
+                      <div className="font-bold text-white text-[11px] sm:text-xs">Rumah &amp; Hotel</div>
+                      <div className="text-[10px] text-slate-400">Bangun Merata</div>
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center gap-2">
+                    <Repeat className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div>
+                      <div className="font-bold text-white text-[11px] sm:text-xs">Lelang &amp; Trade</div>
+                      <div className="text-[10px] text-slate-400">Negosiasi Aset</div>
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <div>
+                      <div className="font-bold text-white text-[11px] sm:text-xs">4 - 6 Pemain</div>
+                      <div className="text-[10px] text-slate-400">Multiplayer &amp; Bot</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] font-bold text-slate-400 mr-1">Mode:</span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
+                    Klasik ($1,500)
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
+                    Mode Cepat (Jackpot Parkir ⚡)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 sm:p-7 pt-0 border-t border-slate-800/80 flex flex-col sm:flex-row items-center gap-3 mt-4">
+              <Button
+                variant="orange"
+                size="lg"
+                glow
+                onClick={() => onSelectGame('monopoli')}
+                icon={<Play className="w-4 h-4 fill-white" />}
+                className="w-full font-black text-sm sm:text-base py-3"
+              >
+                Buat Room Monopoli
               </Button>
             </div>
           </div>
