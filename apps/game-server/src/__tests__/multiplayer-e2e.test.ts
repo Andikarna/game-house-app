@@ -176,7 +176,31 @@ describe('End-to-End Multiplayer Socket Flow', () => {
     });
 
     // 9. Host leaves, verify host migration to Client 2
+    // The disconnected host keeps the seat during a grace period so they can
+    // rejoin; shorten it here so the test does not wait 90s.
+    const e2eRoom = roomManager.getRoomByCode(roomCode);
+    assert.ok(e2eRoom, 'room should exist while host is in grace period');
+    e2eRoom.disconnectGraceInGameMs = 50;
+    e2eRoom.disconnectGraceLobbyMs = 50;
+    assert.strictEqual(
+      Array.from(e2eRoom.players.values()).find((p) => p.nickname === 'AndiHost')?.isConnected,
+      true,
+      'host should still be connected before disconnect'
+    );
+
     client1.disconnect();
+
+    // Right after the disconnect the host is only marked offline (seat kept)
+    await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('disconnect mark timeout')), 2000);
+      client2.on('room:updated', (updatedRoom) => {
+        const host = updatedRoom.players.find(p => p.nickname === 'AndiHost');
+        if (host && host.isConnected === false) {
+          clearTimeout(t);
+          resolve();
+        }
+      });
+    });
 
     await new Promise<void>((resolve, reject) => {
       const t = setTimeout(() => reject(new Error('host migration timeout')), 3000);

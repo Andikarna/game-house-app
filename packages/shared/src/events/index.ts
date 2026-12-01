@@ -51,7 +51,7 @@ export interface ClientToServerEvents {
       avatar: AvatarId;
       playerId?: string;
     },
-    callback: (response: { success: boolean; room?: RoomInfo; error?: string }) => void
+    callback: (response: { success: boolean; room?: RoomInfo; rejoined?: boolean; error?: string }) => void
   ) => void;
 
   'room:leave': () => void;

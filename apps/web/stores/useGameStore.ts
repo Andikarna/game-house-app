@@ -60,11 +60,19 @@ export const useGameStore = create<GameStoreState>((set, get) => {
   let storedPlayerId = '';
   if (typeof window !== 'undefined') {
     try {
-      storedPlayerId = sessionStorage.getItem('gh_player_id') || '';
+      // localStorage survives page refresh AND tab close so the player can
+      // reclaim their seat after a disconnect; sessionStorage is the fallback.
+      storedPlayerId =
+        localStorage.getItem('gh_player_id') ||
+        sessionStorage.getItem('gh_player_id') ||
+        '';
       if (!storedPlayerId) {
         storedPlayerId = `p_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        sessionStorage.setItem('gh_player_id', storedPlayerId);
       }
+      try {
+        localStorage.setItem('gh_player_id', storedPlayerId);
+      } catch {}
+      sessionStorage.setItem('gh_player_id', storedPlayerId);
     } catch {
       storedPlayerId = `p_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     }
@@ -96,6 +104,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       if (typeof window !== 'undefined') {
         try {
           sessionStorage.setItem('gh_player_id', playerId);
+        } catch {}
+        try {
+          localStorage.setItem('gh_player_id', playerId);
         } catch {}
       }
       set({ playerId });

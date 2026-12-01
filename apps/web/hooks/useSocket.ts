@@ -49,6 +49,28 @@ export function useSocket() {
       targetSocket.on('connect', () => {
         setIsConnected(true);
         addToast('Connected to GameHouse server', 'success');
+
+        // After a network drop the server gave us a new socket. Rejoin our
+        // room (same playerId / nickname) so the seat is reattached.
+        const currentRoom = useGameStore.getState().room;
+        const currentNickname = (localStorage.getItem('gh_nickname') || 'Player').trim();
+        const currentAvatar = (localStorage.getItem('gh_avatar') || 'budi');
+        if (currentRoom?.code && targetSocket !== (globalPollingSocket as any)) {
+          targetSocket.emit(
+            'room:join',
+            {
+              roomCode: currentRoom.code,
+              nickname: currentNickname,
+              avatar: currentAvatar,
+              playerId: useGameStore.getState().playerId,
+            },
+            (res: any) => {
+              if (res?.success && res.room) {
+                setRoom(res.room);
+              }
+            }
+          );
+        }
       });
 
       targetSocket.on('disconnect', () => {

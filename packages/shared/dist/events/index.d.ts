@@ -21,6 +21,7 @@ export interface ClientToServerEvents {
     }, callback: (response: {
         success: boolean;
         room?: RoomInfo;
+        rejoined?: boolean;
         error?: string;
     }) => void) => void;
     'room:leave': () => void;

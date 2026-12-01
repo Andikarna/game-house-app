@@ -50,6 +50,19 @@ function pickBotPreset(existingPlayers: any[]): { nickname: string; avatar: Avat
     }
   );
 }
+// A player counts as "fresh" (eligible to vote) while they keep polling the
+// room. Players that stop polling (disconnect) or idle too long (AFK) are
+// excluded from the vote kick quorum so the vote can still reach a majority.
+const PLAYER_FRESH_MS = 30_000;
+function isPlayerFresh(p: any, now: number): boolean {
+  if ((p as any).isBot || String(p.id).startsWith('bot_')) return false;
+  if (p.isConnected === false) return false;
+  const lastSeen = Number((p as any).lastSeenAt || p.joinedAt || 0);
+  return now - lastSeen <= PLAYER_FRESH_MS;
+}
+function countEligibleVoters(players: any[], targetId: string | undefined, now: number): number {
+  return players.filter((p) => p.id !== targetId && isPlayerFresh(p, now)).length;
+}
 
 async function persistTurnGameTransition(
   code: string,
@@ -719,8 +732,10 @@ export async function POST(
       if (room.status !== 'in-game') {
         return NextResponse.json({ success: false, error: 'Vote kick hanya bisa dilakukan saat game berjalan.' }, { status: 400 });
       }
-      if (room.players.length <= 2) {
-        return NextResponse.json({ success: false, error: 'Vote kick membutuhkan lebih dari 2 pemain.' }, { status: 400 });
+      // Only fresh (connected & not AFK) players count towards the quorum
+      const freshPlayers = room.players.filter((p) => isPlayerFresh(p, now));
+      if (freshPlayers.length < 3) {
+        return NextResponse.json({ success: false, error: 'Vote kick membutuhkan lebih dari 2 pemain aktif.' }, { status: 400 });
       }
       if (roomData.activeVoteKick && Date.now() < roomData.activeVoteKick.expiresAt) {
         return NextResponse.json({ success: false, error: 'Vote kick sedang berlangsung.' }, { status: 400 });
@@ -737,7 +752,10 @@ export async function POST(
         return NextResponse.json({ success: false, error: 'Tidak bisa vote kick diri sendiri.' }, { status: 400 });
       }
 
-      const eligibleCount = room.players.length - 1;
+      const eligibleCount = countEligibleVoters(room.players, targetId, now);
+      if (eligibleCount < 1) {
+        return NextResponse.json({ success: false, error: 'Tidak ada pemain aktif yang bisa memberikan vote.' }, { status: 400 });
+      }
       const requiredVotes = Math.floor(eligibleCount / 2) + 1;
       let targetColor: string | undefined;
       if (gameState && gameState.players && gameState.players[targetId]) {
@@ -811,8 +829,31 @@ export async function POST(
       if (playerId === activeVote.targetPlayerId) {
         return NextResponse.json({ success: false, error: 'Target tidak bisa memberi vote.' }, { status: 400 });
       }
+      const targetId = activeVote.targetPlayerId;
+
+      // Target left the room: cancel the vote
+      if (!room.players.some((p) => p.id === targetId)) {
+        roomData.activeVoteKick = null;
+        saveMemoryRoom(room, gameState, roomData.gameResults, null);
+        await safeDbQuery('DELETE FROM gh_vote_kicks WHERE room_code = ?', [code]);
+        return NextResponse.json({ success: true, kicked: false, voteKick: null });
+      }
+
       const vote = body.vote === 'no' ? 'no' : 'yes';
       activeVote.votes[playerId] = vote;
+
+      // Recompute the quorum from players that are still fresh (connected /
+      // not AFK) and drop votes from players that went offline mid-vote.
+      const eligibleCount = countEligibleVoters(room.players, targetId, now);
+      activeVote.requiredVotes = Math.floor(eligibleCount / 2) + 1;
+      const freshIds = new Set(
+        room.players.filter((p) => isPlayerFresh(p, now)).map((p) => p.id)
+      );
+      for (const voterId of Object.keys(activeVote.votes)) {
+        if (!freshIds.has(voterId) || voterId === targetId) {
+          delete activeVote.votes[voterId];
+        }
+      }
 
       let yesCount = 0;
       let noCount = 0;
@@ -823,7 +864,6 @@ export async function POST(
       activeVote.yesCount = yesCount;
       activeVote.noCount = noCount;
 
-      const targetId = activeVote.targetPlayerId;
       await ensureAuxTables();
 
       if (yesCount >= activeVote.requiredVotes) {
@@ -854,7 +894,6 @@ export async function POST(
         });
       }
 
-      const eligibleCount = room.players.length - 1;
       const maxPossibleYes = eligibleCount - noCount;
       if (maxPossibleYes < activeVote.requiredVotes) {
         roomData.activeVoteKick = null;

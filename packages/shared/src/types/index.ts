@@ -35,6 +35,10 @@ export interface Player {
   joinedAt: number;
   isBot?: boolean;
   score?: number;
+  /** Timestamp aktivitas terakhir (input/chat/vote). Dipakai untuk deteksi AFK. */
+  lastActiveAt?: number;
+  /** Timestamp terakhir terlihat (polling REST). Dipakai untuk deteksi disconnect. */
+  lastSeenAt?: number;
 }
 
 export interface RoomSettings {

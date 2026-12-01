@@ -71,7 +71,7 @@ export class RoomManager {
     socketId: string,
     roomCodeOrId: string,
     playerData: { nickname: string; avatar: AvatarId; playerId?: string }
-  ): { success: boolean; room?: Room; player?: Player; error?: string } {
+  ): { success: boolean; room?: Room; player?: Player; rejoined?: boolean; error?: string } {
     const raw = (roomCodeOrId || '').trim().toUpperCase();
     const cleanNumeric = raw.replace(/[^A-Za-z0-9]/g, '');
     const cleanWithoutPrefix = cleanNumeric.replace(/^GH/, '');
@@ -115,8 +115,10 @@ export class RoomManager {
       return { success: false, error: result.error };
     }
 
-    this.socketToPlayerMap.set(socketId, { roomId: room.id, playerId });
-    return { success: true, room, player };
+    // addPlayer may have reclaimed an existing disconnected seat (same
+    // playerId or same nickname), so map the socket to the final seat id.
+    this.socketToPlayerMap.set(socketId, { roomId: room.id, playerId: player.id });
+    return { success: true, room, player, rejoined: Boolean(result.rejoined) };
   }
 
   public getRoomById(roomId: string): Room | undefined {
@@ -137,6 +139,25 @@ export class RoomManager {
     return this.socketToPlayerMap.get(socketId);
   }
 
+  /**
+   * Explicit leave (player pressed Leave / closed the game UI): remove the
+   * player immediately, no grace period.
+   */
+  public handleSocketLeave(socketId: string): { room?: Room; playerId?: string; nickname?: string; wasHost?: boolean } {
+    const mapping = this.socketToPlayerMap.get(socketId);
+    if (!mapping) return {};
+
+    const { roomId, playerId } = mapping;
+    this.socketToPlayerMap.delete(socketId);
+
+    const room = this.roomsById.get(roomId);
+    if (!room) return {};
+
+    const nickname = room.players.get(playerId)?.nickname || 'Player';
+    const removal = room.removePlayer(playerId);
+    return { room, playerId, nickname, wasHost: removal.wasHost };
+  }
+
   public handleSocketDisconnect(socketId: string): { room?: Room; playerId?: string; wasHost?: boolean } {
     const mapping = this.socketToPlayerMap.get(socketId);
     if (!mapping) return {};
@@ -147,8 +168,11 @@ export class RoomManager {
     const room = this.roomsById.get(roomId);
     if (!room) return {};
 
-    const removal = room.removePlayer(playerId);
-    return { room, playerId, wasHost: removal.wasHost };
+    // Keep the seat alive during the grace period so the player can rejoin
+    // (page refresh / reconnect) with the same playerId or the same nickname.
+    room.markPlayerDisconnected(playerId);
+
+    return { room, playerId };
   }
 
   // Grace period before deleting empty rooms (45 seconds) so browser page navigation/refresh doesn't destroy the room
