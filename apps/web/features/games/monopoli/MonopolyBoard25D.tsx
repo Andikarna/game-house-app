@@ -12,6 +12,7 @@ import {
 import { soundManager } from '../../../components/audio/SoundManager';
 import {
   PAWN_COLORS,
+  PawnColorKey,
   DrawnPawnData,
   draw3DCharacterPawn,
   drawActiveStepPill,
@@ -151,6 +152,14 @@ function getTileIndexFromPoint(x: number, y: number): number | null {
   return null;
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) || 0;
+  const g = parseInt(clean.slice(2, 4), 16) || 0;
+  const b = parseInt(clean.slice(4, 6), 16) || 0;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   gameState,
   myPlayerId,
@@ -235,7 +244,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     }
   }, [gameState.lastMove]);
 
-  // Main 60fps canvas animation loop
+  // Main 60fps canvas animation loop with 2.5x–3x HD supersampling
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -281,18 +290,21 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       const timeSec = nowMs / 1000;
       const state = gameStateRef.current;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetSize = BOARD_SIZE * dpr;
+      // Supersampled HD backing buffer (2500x2500 to 3000x3000) so text stays razor-sharp even in 2.5D tilt
+      const renderScale = Math.max(2.5, Math.min(3, (window.devicePixelRatio || 1) * 1.75));
+      const targetSize = Math.round(BOARD_SIZE * renderScale);
       if (canvas.width !== targetSize || canvas.height !== targetSize) {
         canvas.width = targetSize;
         canvas.height = targetSize;
       }
 
       ctx.save();
-      ctx.scale(dpr, dpr);
+      ctx.scale(renderScale, renderScale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
 
-      // 1. DRAW 2.5D BOARD SURFACE & 40 CITY / SPECIAL TILES
+      // 1. DRAW 2.5D BOARD SURFACE, SUNKEN FELT PIT & 40 HD CITY TILES
       drawMonopolyBoardSurface(ctx, state, selectedTileRef.current, timeSec);
 
       // 2. ADVANCE WALKING ANIMATION QUEUE
@@ -452,17 +464,17 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         const playerObj = state.players[pawn.playerId];
         if (playerObj?.inJail && !pawn.isWalking) {
           ctx.save();
-          ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+          ctx.fillStyle = 'rgba(220, 38, 38, 0.94)';
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.5;
-          roundRect(ctx, pawn.x - 20, pawn.y + 8, 40, 15, 7);
+          ctx.lineWidth = 1.6;
+          roundRect(ctx, pawn.x - 22, pawn.y + 8, 44, 16, 8);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#ffffff';
-          ctx.font = '900 9px system-ui, sans-serif';
+          ctx.font = '900 9.5px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('TAHANAN', pawn.x, pawn.y + 15.5);
+          ctx.fillText('TAHANAN', pawn.x, pawn.y + 16);
           ctx.restore();
         }
         if (pawn.stepBadge) {
@@ -504,14 +516,14 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
-        ctx.font = '900 14px system-ui, sans-serif';
-        const tw = ctx.measureText(b.text).width + 20;
+        ctx.font = '900 15px system-ui, sans-serif';
+        const tw = ctx.measureText(b.text).width + 22;
         const bx = Math.max(tw / 2 + 12, Math.min(BOARD_SIZE - tw / 2 - 12, b.x));
         const by = Math.max(26, b.y - rise);
         ctx.fillStyle = b.bgColor;
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        roundRect(ctx, bx - tw / 2, by - 14, tw, 28, 14);
+        ctx.lineWidth = 2.2;
+        roundRect(ctx, bx - tw / 2, by - 15, tw, 30, 15);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = b.color;
@@ -546,18 +558,20 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
 
   return (
     <div
-      className="relative w-full max-w-[650px] mx-auto select-none"
-      style={{ perspective: '1150px' }}
+      className={`relative w-full max-w-[660px] mx-auto select-none transition-all duration-500 ${
+        is25D ? 'pt-1 pb-6' : 'py-1'
+      }`}
+      style={{ perspective: '920px' }}
     >
-      {/* 2.5D Mahogany & Gold Studded Tabletop Slab (Matches SnakeLadderBoard25D) */}
+      {/* Dramatic 2.5D Extruded Mahogany & Gold Tabletop Board */}
       <div
         className="relative w-full aspect-square rounded-2xl sm:rounded-3xl p-2 sm:p-3 transition-transform duration-500 ease-out"
         style={{
-          transform: is25D ? 'rotateX(14deg) scale(0.98)' : 'rotateX(0deg) scale(1)',
+          transform: is25D ? 'rotateX(27deg) scale(0.95)' : 'rotateX(0deg) scale(1)',
           transformStyle: 'preserve-3d',
-          background: 'linear-gradient(145deg, #78350f 0%, #451a03 55%, #271002 100%)',
+          background: 'linear-gradient(145deg, #92400e 0%, #451a03 52%, #240c02 100%)',
           boxShadow: is25D
-            ? '0 22px 0 #2e1204, 0 34px 48px rgba(0, 0, 0, 0.72), inset 0 2px 3px rgba(253, 224, 71, 0.35)'
+            ? '0 26px 0 #3b1706, 0 34px 0 #1c0802, 0 52px 72px rgba(0, 0, 0, 0.85), inset 0 3px 5px rgba(253, 224, 71, 0.45)'
             : '0 10px 0 #2e1204, 0 18px 34px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(253, 224, 71, 0.35)',
         }}
       >
@@ -568,7 +582,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         <span className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_1px_2px_rgba(0,0,0,0.6)] z-20" />
 
         {/* Inner Board Playfield */}
-        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-amber-500/60 shadow-inner bg-emerald-950">
+        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-amber-400/70 shadow-inner bg-emerald-950">
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
@@ -586,7 +600,7 @@ function drawMonopolyBoardSurface(
   selectedTileIndex: number | null,
   timeSec: number
 ) {
-  // Center Luxury Emerald Felt Table
+  // 1. Center Luxury Sunken Emerald Felt Table
   const centerGrad = ctx.createRadialGradient(500, 480, 40, 500, 500, 560);
   centerGrad.addColorStop(0, '#166534');
   centerGrad.addColorStop(0.55, '#065f46');
@@ -594,99 +608,113 @@ function drawMonopolyBoardSurface(
   ctx.fillStyle = centerGrad;
   ctx.fillRect(CORNER_SIZE, CORNER_SIZE, SIDE_LEN, SIDE_LEN);
 
+  // 2.5D Inner Sunken Pit Cast Shadows (gives raised perimeter tiles real 3D height!)
+  const topShadow = ctx.createLinearGradient(0, CORNER_SIZE, 0, CORNER_SIZE + 26);
+  topShadow.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
+  topShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = topShadow;
+  ctx.fillRect(CORNER_SIZE, CORNER_SIZE, SIDE_LEN, 26);
+
+  const leftShadow = ctx.createLinearGradient(CORNER_SIZE, 0, CORNER_SIZE + 20, 0);
+  leftShadow.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+  leftShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = leftShadow;
+  ctx.fillRect(CORNER_SIZE, CORNER_SIZE, 20, SIDE_LEN);
+
+  const rightShadow = ctx.createLinearGradient(BOARD_SIZE - CORNER_SIZE, 0, BOARD_SIZE - CORNER_SIZE - 20, 0);
+  rightShadow.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+  rightShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = rightShadow;
+  ctx.fillRect(BOARD_SIZE - CORNER_SIZE - 20, CORNER_SIZE, 20, SIDE_LEN);
+
   // Subtle decorative diamond pattern in felt center
   ctx.save();
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.08)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.1)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(500, CORNER_SIZE + 30);
-  ctx.lineTo(BOARD_SIZE - CORNER_SIZE - 30, 500);
-  ctx.lineTo(500, BOARD_SIZE - CORNER_SIZE - 30);
-  ctx.lineTo(CORNER_SIZE + 30, 500);
+  ctx.moveTo(500, CORNER_SIZE + 34);
+  ctx.lineTo(BOARD_SIZE - CORNER_SIZE - 34, 500);
+  ctx.lineTo(500, BOARD_SIZE - CORNER_SIZE - 34);
+  ctx.lineTo(CORNER_SIZE + 34, 500);
   ctx.closePath();
   ctx.stroke();
   ctx.restore();
 
-  // Inner golden framing lines
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.4)';
+  // Inner golden framing lip
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
   ctx.lineWidth = 3;
   ctx.strokeRect(CORNER_SIZE + 7, CORNER_SIZE + 7, SIDE_LEN - 14, SIDE_LEN - 14);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(CORNER_SIZE + 13, CORNER_SIZE + 13, SIDE_LEN - 26, SIDE_LEN - 26);
 
-  // Center Embossed Monopoly Plaque
+  // Center Embossed 3D Monopoly Plaque
   ctx.save();
   ctx.translate(500, 492);
   ctx.rotate(-Math.PI / 11);
 
-  // Plaque drop shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-  roundRect(ctx, -188, -42, 384, 92, 16);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+  roundRect(ctx, -190, -38, 390, 96, 16);
   ctx.fill();
 
-  const plaqueGrad = ctx.createLinearGradient(-192, -46, 192, 46);
+  const plaqueGrad = ctx.createLinearGradient(-194, -48, 194, 48);
   plaqueGrad.addColorStop(0, '#ef4444');
   plaqueGrad.addColorStop(0.5, '#dc2626');
   plaqueGrad.addColorStop(1, '#991b1b');
   ctx.fillStyle = plaqueGrad;
   ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 3.5;
-  roundRect(ctx, -192, -46, 384, 92, 16);
+  roundRect(ctx, -194, -48, 388, 96, 16);
   ctx.fill();
   ctx.stroke();
 
-  // Top gloss sheen
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
   roundRect(ctx, -184, -40, 368, 22, 10);
   ctx.fill();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 35px system-ui, sans-serif';
+  ctx.font = '900 37px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('MONOPOLI', 0, -9);
   ctx.fillStyle = '#fef08a';
-  ctx.font = '900 13px system-ui, sans-serif';
-  ctx.fillText('NUSANTARA • RUPIAH EDITION', 0, 22);
+  ctx.font = '900 13.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText('NUSANTARA • RUPIAH EDITION', 0, 23);
   ctx.restore();
 
   // 3D Stacked Card Decks
   drawDeckBox(ctx, 258, 258, '❓', 'KESEMPATAN', '#fb923c', '#c2410c', -0.25);
   drawDeckBox(ctx, 742, 742, '📦', 'DANA UMUM', '#38bdf8', '#0369a1', -0.25);
 
-  // Free Parking Jackpot Vault (Mode Cepat / Pot > 0)
+  // Free Parking Jackpot Vault
   if (state.gameMode === 'monopoli-cepat' || state.freeParkingPot > 0) {
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.2;
-    roundRect(ctx, 540, 170, 285, 58, 14);
+    ctx.lineWidth = 2.4;
+    roundRect(ctx, 536, 168, 294, 62, 14);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fde047';
-    ctx.font = '800 11.5px system-ui, sans-serif';
+    ctx.font = '900 12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 682, 191);
+    ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 683, 190);
     ctx.fillStyle = '#34d399';
-    ctx.font = '900 18px system-ui, sans-serif';
-    ctx.fillText(formatRupiah(state.freeParkingPot), 682, 214);
+    ctx.font = '900 19px system-ui, -apple-system, sans-serif';
+    ctx.fillText(formatRupiah(state.freeParkingPot), 683, 215);
     ctx.restore();
   }
 
   // Bank Supply Pill
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
-  ctx.lineWidth = 1.6;
-  roundRect(ctx, 160, 778, 315, 44, 12);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+  ctx.lineWidth = 1.8;
+  roundRect(ctx, 158, 774, 332, 48, 13);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '800 13px system-ui, sans-serif';
+  ctx.font = '900 13.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`🏠 Bank: ${state.availableHouses} Rumah  •  🏨 ${state.availableHotels} Hotel`, 317, 800);
+  ctx.fillText(`🏠 Bank: ${state.availableHouses} Rumah  •  🏨 ${state.availableHotels} Hotel`, 324, 798);
   ctx.restore();
 
   // Draw all 40 perimeter tiles
@@ -695,28 +723,35 @@ function drawMonopolyBoardSurface(
     const r = getMonopolyTileRect(i);
     const prop = state.properties[i];
     const owner = prop?.ownerId ? state.players[prop.ownerId] : null;
+    const ownerPalette = owner ? PAWN_COLORS[owner.color as PawnColorKey] || PAWN_COLORS.red : null;
     const isSelected = selectedTileIndex === i;
     const isPendingBuy = state.pendingTileIndex === i && state.phase === 'buy_decision';
     const isAuctionTarget = state.auction?.tileIndex === i && state.phase === 'auction';
 
     ctx.save();
-    // 3D beveled warm card background
+    // 3D beveled card surface
     const tileGrad = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     if (prop?.isMortgaged) {
       tileGrad.addColorStop(0, '#cbd5e1');
       tileGrad.addColorStop(1, '#94a3b8');
     } else {
       tileGrad.addColorStop(0, '#ffffff');
-      tileGrad.addColorStop(0.7, '#fffbeb');
+      tileGrad.addColorStop(0.75, '#fffbeb');
       tileGrad.addColorStop(1, '#fef3c7');
     }
     ctx.fillStyle = tileGrad;
     ctx.fillRect(r.x, r.y, r.w, r.h);
 
-    // Subtle 2.5D inner edge highlight + bottom shadow
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    // Owner tint wash so ownership is instantly visible!
+    if (ownerPalette && !prop?.isMortgaged) {
+      ctx.fillStyle = hexToRgba(ownerPalette.main, 0.14);
+      ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+    }
+
+    // Raised 2.5D top highlight & bottom bevel edge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, 3);
-    ctx.fillStyle = 'rgba(120, 53, 15, 0.1)';
+    ctx.fillStyle = 'rgba(120, 53, 15, 0.14)';
     ctx.fillRect(r.x + 1, r.y + r.h - 4, r.w - 2, 3);
 
     // Selection / Pending Buy / Auction Glow
@@ -728,14 +763,20 @@ function drawMonopolyBoardSurface(
       ctx.fillRect(r.x, r.y, r.w, r.h);
     }
 
-    ctx.strokeStyle = isSelected ? '#f59e0b' : '#451a03';
-    ctx.lineWidth = isSelected ? 3.5 : 1.6;
+    // Tile Border (or colored owner frame!)
+    if (ownerPalette) {
+      ctx.strokeStyle = isSelected ? '#facc15' : ownerPalette.main;
+      ctx.lineWidth = isSelected ? 4 : 3;
+      ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+    }
+    ctx.strokeStyle = isSelected ? '#f59e0b' : '#334155';
+    ctx.lineWidth = isSelected ? 3.5 : 1.5;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
 
     if (r.side === 'corner') {
       drawCornerTile(ctx, tile.index, r);
     } else {
-      drawSideTile(ctx, tile, r, prop, owner);
+      drawSideTile(ctx, tile, r, prop, owner, ownerPalette);
     }
     ctx.restore();
   }
@@ -755,34 +796,33 @@ function drawDeckBox(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  // Stacked 3D card thickness layers
-  for (let layer = 3; layer >= 1; layer--) {
-    ctx.fillStyle = layer === 3 ? 'rgba(0,0,0,0.4)' : '#e2e8f0';
-    roundRect(ctx, -68 + layer * 2.5, -42 + layer * 3.5, 136, 84, 12);
+  for (let layer = 4; layer >= 1; layer--) {
+    ctx.fillStyle = layer === 4 ? 'rgba(0,0,0,0.48)' : layer % 2 === 0 ? '#cbd5e1' : '#f8fafc';
+    roundRect(ctx, -70 + layer * 2.5, -43 + layer * 3.8, 140, 86, 12);
     ctx.fill();
   }
 
-  const g = ctx.createLinearGradient(-68, -42, 68, 42);
+  const g = ctx.createLinearGradient(-70, -43, 70, 43);
   g.addColorStop(0, color);
   g.addColorStop(1, dark);
   ctx.fillStyle = g;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.5;
-  roundRect(ctx, -68, -42, 136, 84, 12);
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, -70, -43, 140, 86, 12);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  roundRect(ctx, -60, -35, 120, 18, 6);
+  roundRect(ctx, -62, -36, 124, 18, 6);
   ctx.fill();
 
-  ctx.font = '24px system-ui, sans-serif';
+  ctx.font = '25px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(emoji, 0, -10);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 12px system-ui, sans-serif';
-  ctx.fillText(label, 0, 19);
+  ctx.font = '900 13px system-ui, -apple-system, sans-serif';
+  ctx.fillText(label, 0, 20);
   ctx.restore();
 }
 
@@ -795,26 +835,25 @@ function drawCornerTile(ctx: CanvasRenderingContext2D, index: number, r: TileRec
   if (index === 0) {
     const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     g.addColorStop(0, '#bbf7d0');
-    g.addColorStop(1, '#86efac');
+    g.addColorStop(1, '#4ade80');
     ctx.fillStyle = g;
     ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
-    ctx.fillStyle = '#14532d';
-    ctx.font = '900 22px system-ui, sans-serif';
-    ctx.fillText('START', cx, cy - 22);
-    ctx.fillStyle = '#065f46';
-    ctx.font = '900 11.5px system-ui, sans-serif';
+    ctx.fillStyle = '#052e16';
+    ctx.font = '900 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText('START', cx, cy - 23);
+    ctx.fillStyle = '#064e3b';
+    ctx.font = '900 12px system-ui, -apple-system, sans-serif';
     ctx.fillText('GAJI Rp 200rb', cx, cy + 4);
-    ctx.font = '900 28px system-ui, sans-serif';
+    ctx.font = '900 30px system-ui, sans-serif';
     ctx.fillStyle = '#dc2626';
-    ctx.fillText('⬅', cx, cy + 34);
+    ctx.fillText('⬅', cx, cy + 35);
   } else if (index === 10) {
     const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     g.addColorStop(0, '#fef3c7');
-    g.addColorStop(1, '#fde68a');
+    g.addColorStop(1, '#fcd34d');
     ctx.fillStyle = g;
     ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
 
-    // 3D Jail Cell Box
     const jg = ctx.createLinearGradient(r.x + 36, r.y + 8, r.x + r.w - 8, r.y + r.h - 36);
     jg.addColorStop(0, '#f97316');
     jg.addColorStop(1, '#c2410c');
@@ -822,7 +861,7 @@ function drawCornerTile(ctx: CanvasRenderingContext2D, index: number, r: TileRec
     roundRect(ctx, r.x + 36, r.y + 8, r.w - 44, r.h - 44, 8);
     ctx.fill();
     ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     for (let bx = r.x + 49; bx < r.x + r.w - 14; bx += 14) {
@@ -832,35 +871,35 @@ function drawCornerTile(ctx: CanvasRenderingContext2D, index: number, r: TileRec
       ctx.stroke();
     }
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 12px system-ui, sans-serif';
+    ctx.font = '900 13px system-ui, -apple-system, sans-serif';
     ctx.fillText('PENJARA', r.x + 82, r.y + 54);
-    ctx.fillStyle = '#78350f';
-    ctx.font = '900 10.5px system-ui, sans-serif';
+    ctx.fillStyle = '#451a03';
+    ctx.font = '900 11.5px system-ui, -apple-system, sans-serif';
     ctx.fillText('CUMA LEWAT', cx, r.y + r.h - 14);
   } else if (index === 20) {
     const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     g.addColorStop(0, '#e0f2fe');
-    g.addColorStop(1, '#bae6fd');
+    g.addColorStop(1, '#7dd3fc');
     ctx.fillStyle = g;
     ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
     ctx.font = '34px system-ui, sans-serif';
-    ctx.fillText('🅿️', cx, cy - 18);
-    ctx.fillStyle = '#0369a1';
-    ctx.font = '900 14px system-ui, sans-serif';
+    ctx.fillText('🅿️', cx, cy - 19);
+    ctx.fillStyle = '#0c4a6e';
+    ctx.font = '900 15px system-ui, -apple-system, sans-serif';
     ctx.fillText('PARKIR', cx, cy + 16);
-    ctx.fillText('BEBAS', cx, cy + 34);
+    ctx.fillText('BEBAS', cx, cy + 35);
   } else if (index === 30) {
     const g = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     g.addColorStop(0, '#fee2e2');
-    g.addColorStop(1, '#fecaca');
+    g.addColorStop(1, '#fca5a5');
     ctx.fillStyle = g;
     ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
     ctx.font = '34px system-ui, sans-serif';
-    ctx.fillText('🚓', cx, cy - 18);
-    ctx.fillStyle = '#991b1b';
-    ctx.font = '900 13.5px system-ui, sans-serif';
+    ctx.fillText('🚓', cx, cy - 19);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.font = '900 14.5px system-ui, -apple-system, sans-serif';
     ctx.fillText('MASUK', cx, cy + 16);
-    ctx.fillText('PENJARA', cx, cy + 34);
+    ctx.fillText('PENJARA', cx, cy + 35);
   }
 }
 
@@ -869,11 +908,12 @@ function drawSideTile(
   tile: (typeof MONOPOLY_BOARD_TILES)[number],
   r: TileRect,
   prop: MonopolyGameState['properties'][number] | undefined,
-  owner: MonopolyGameState['players'][string] | null | undefined
+  owner: MonopolyGameState['players'][string] | null | undefined,
+  ownerPalette: { main: string; dark: string; light: string; glow: string } | null
 ) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
-  const bandThickness = 27;
+  const bandThickness = 29;
 
   // Color group band on inner edge with 3D sheen
   if (tile.group) {
@@ -881,51 +921,51 @@ function drawSideTile(
     ctx.fillStyle = groupColor;
     if (r.side === 'bottom') {
       ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, bandThickness);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, 6);
     } else if (r.side === 'top') {
       ctx.fillRect(r.x + 1, r.y + r.h - bandThickness - 1, r.w - 2, bandThickness);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(r.x + 1, r.y + r.h - bandThickness - 1, r.w - 2, 6);
     } else if (r.side === 'left') {
       ctx.fillRect(r.x + r.w - bandThickness - 1, r.y + 1, bandThickness, r.h - 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(r.x + r.w - bandThickness - 1, r.y + 1, 6, r.h - 2);
     } else if (r.side === 'right') {
       ctx.fillRect(r.x + 1, r.y + 1, bandThickness, r.h - 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(r.x + 1, r.y + 1, 6, r.h - 2);
     }
 
+    // Draw 2.5D Houses (1..4) or Hotel (5) colored by the OWNER'S COLOR!
     if (prop && prop.houses > 0) {
-      draw3DBuildingsOnBand(ctx, r, prop.houses, bandThickness);
+      draw25DOwnerBuildings(ctx, r, prop.houses, bandThickness, ownerPalette || PAWN_COLORS.green);
     }
   }
 
-  // Mortgaged subtle diagonal stripe overlay
+  // Mortgaged tint
   if (prop?.isMortgaged) {
     ctx.save();
-    ctx.fillStyle = 'rgba(225, 29, 72, 0.14)';
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
     ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
     ctx.restore();
   }
 
-  // Owner ribbon + metallic bevel on outer edge
-  if (owner) {
-    const ownerHex = PAWN_COLORS[owner.color]?.main || '#ef4444';
-    ctx.fillStyle = ownerHex;
+  // Prominent Owner Banner Strip + Owner Initial Crest on outer edge!
+  if (owner && ownerPalette) {
+    ctx.fillStyle = ownerPalette.main;
     if (r.side === 'bottom') {
-      ctx.fillRect(r.x + 2, r.y + r.h - 10, r.w - 4, 8);
+      ctx.fillRect(r.x + 2, r.y + r.h - 13, r.w - 4, 11);
     } else if (r.side === 'top') {
-      ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, 8);
+      ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, 11);
     } else if (r.side === 'left') {
-      ctx.fillRect(r.x + 2, r.y + 2, 8, r.h - 4);
+      ctx.fillRect(r.x + 2, r.y + 2, 11, r.h - 4);
     } else if (r.side === 'right') {
-      ctx.fillRect(r.x + r.w - 10, r.y + 2, 8, r.h - 4);
+      ctx.fillRect(r.x + r.w - 13, r.y + 2, 11, r.h - 4);
     }
   }
 
-  // Draw oriented tile contents
+  // Draw Crisp HD Text & Icons oriented inside the tile body
   ctx.save();
   ctx.translate(cx, cy);
   if (r.side === 'left') ctx.rotate(Math.PI / 2);
@@ -933,91 +973,93 @@ function drawSideTile(
 
   const usableW = r.side === 'left' || r.side === 'right' ? r.h : r.w;
   const usableH = r.side === 'left' || r.side === 'right' ? r.w : r.h;
-  const topShift = r.side === 'top' ? -12 : tile.group ? 11 : 0;
+  const topShift = r.side === 'top' ? -9 : tile.group ? 10 : 0;
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
   if (tile.type === 'chance') {
-    ctx.fillStyle = 'rgba(249, 115, 22, 0.14)';
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
     ctx.beginPath();
-    ctx.arc(0, -14, 18, 0, Math.PI * 2);
+    ctx.arc(0, -15, 19, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '23px system-ui, sans-serif';
-    ctx.fillText('❓', 0, -13);
-    ctx.fillStyle = '#c2410c';
-    ctx.font = '900 9.5px system-ui, sans-serif';
-    ctx.fillText('KESEMPATAN', 0, 17, usableW - 6);
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText('❓', 0, -14);
+    ctx.fillStyle = '#9a3412';
+    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+    ctx.fillText('KESEMPATAN', 0, 18, usableW - 6);
   } else if (tile.type === 'community') {
-    ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
     ctx.beginPath();
-    ctx.arc(0, -14, 18, 0, Math.PI * 2);
+    ctx.arc(0, -15, 19, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '23px system-ui, sans-serif';
-    ctx.fillText('📦', 0, -13);
-    ctx.fillStyle = '#0369a1';
-    ctx.font = '900 9.5px system-ui, sans-serif';
-    ctx.fillText('DANA UMUM', 0, 17, usableW - 6);
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText('📦', 0, -14);
+    ctx.fillStyle = '#075985';
+    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+    ctx.fillText('DANA UMUM', 0, 18, usableW - 6);
   } else if (tile.type === 'tax') {
-    ctx.fillStyle = 'rgba(225, 29, 72, 0.12)';
+    ctx.fillStyle = 'rgba(225, 29, 72, 0.14)';
     ctx.beginPath();
-    ctx.arc(0, -18, 17, 0, Math.PI * 2);
+    ctx.arc(0, -20, 18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '21px system-ui, sans-serif';
-    ctx.fillText(tile.cityBadge || '💸', 0, -18);
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillText(tile.cityBadge || '💸', 0, -20);
     ctx.fillStyle = '#991b1b';
-    ctx.font = '900 9.5px system-ui, sans-serif';
-    ctx.fillText(tile.shortName.toUpperCase(), 0, 5, usableW - 6);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 10px system-ui, sans-serif';
-    ctx.fillText(`-${formatRupiah(tile.taxAmount || 0, true)}`, 0, 24, usableW - 6);
-  } else if (tile.type === 'railroad') {
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.08)';
-    ctx.beginPath();
-    ctx.arc(0, -21, 17, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '21px system-ui, sans-serif';
-    ctx.fillText('🚂', 0, -21);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 9.5px system-ui, sans-serif';
+    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
     ctx.fillText(tile.shortName.toUpperCase(), 0, 4, usableW - 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(`-${formatRupiah(tile.taxAmount || 0, true)}`, 0, 25, usableW - 6);
+  } else if (tile.type === 'railroad') {
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.09)';
+    ctx.beginPath();
+    ctx.arc(0, -22, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillText('🚂', 0, -22);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+    ctx.fillText(tile.shortName.toUpperCase(), 0, 3, usableW - 6);
     drawTilePricePill(
       ctx,
       0,
-      usableH / 2 - 22,
+      usableH / 2 - 25,
       prop?.isMortgaged ? 'GADAI' : formatRupiah(tile.price || 0, true),
-      Boolean(prop?.isMortgaged)
+      Boolean(prop?.isMortgaged),
+      ownerPalette
     );
   } else if (tile.type === 'utility') {
-    ctx.fillStyle = 'rgba(234, 179, 8, 0.14)';
+    ctx.fillStyle = 'rgba(234, 179, 8, 0.16)';
     ctx.beginPath();
-    ctx.arc(0, -21, 17, 0, Math.PI * 2);
+    ctx.arc(0, -22, 18, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '21px system-ui, sans-serif';
-    ctx.fillText(tile.cityBadge || '⚡', 0, -21);
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillText(tile.cityBadge || '⚡', 0, -22);
     ctx.fillStyle = '#0f172a';
-    ctx.font = '900 10px system-ui, sans-serif';
-    ctx.fillText(tile.shortName.toUpperCase(), 0, 4, usableW - 6);
+    ctx.font = '900 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(tile.shortName.toUpperCase(), 0, 3, usableW - 6);
     drawTilePricePill(
       ctx,
       0,
-      usableH / 2 - 22,
+      usableH / 2 - 25,
       prop?.isMortgaged ? 'GADAI' : formatRupiah(tile.price || 0, true),
-      Boolean(prop?.isMortgaged)
+      Boolean(prop?.isMortgaged),
+      ownerPalette
     );
   } else {
-    // City / Street Property with City Landmark Badge + Crisp Name + Price Pill!
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.06)';
+    // Street Property with Crisp Landmark, Bold City Name & Owner-Colored / Gold Price Pill
+    ctx.fillStyle = ownerPalette ? hexToRgba(ownerPalette.main, 0.16) : 'rgba(15, 23, 42, 0.06)';
     ctx.beginPath();
-    ctx.arc(0, topShift - 14, 14, 0, Math.PI * 2);
+    ctx.arc(0, topShift - 16, 14, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.font = '18px system-ui, sans-serif';
-    ctx.fillText(tile.cityBadge || '🏘️', 0, topShift - 14);
+    ctx.fillText(tile.cityBadge || '🏘️', 0, topShift - 16);
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = '900 10px system-ui, sans-serif';
-    ctx.fillText(tile.shortName.toUpperCase(), 0, topShift + 7, usableW - 6);
+    ctx.font = '900 11px system-ui, -apple-system, sans-serif';
+    ctx.fillText(tile.shortName.toUpperCase(), 0, topShift + 6, usableW - 6);
 
     if (tile.price) {
       drawTilePricePill(
@@ -1025,7 +1067,8 @@ function drawSideTile(
         0,
         topShift + 27,
         prop?.isMortgaged ? 'GADAI' : formatRupiah(tile.price, true),
-        Boolean(prop?.isMortgaged)
+        Boolean(prop?.isMortgaged),
+        ownerPalette
       );
     }
   }
@@ -1037,35 +1080,52 @@ function drawTilePricePill(
   x: number,
   y: number,
   text: string,
-  isMortgaged: boolean
+  isMortgaged: boolean,
+  ownerPalette: { main: string; dark: string; light: string; glow: string } | null
 ) {
   ctx.save();
-  ctx.font = '900 9.5px system-ui, sans-serif';
-  const w = Math.max(48, Math.min(72, ctx.measureText(text).width + 10));
-  const h = 16;
-  ctx.fillStyle = isMortgaged ? '#fee2e2' : '#fef3c7';
-  ctx.strokeStyle = isMortgaged ? '#ef4444' : '#d97706';
-  ctx.lineWidth = 1.2;
+  ctx.font = '900 10.2px system-ui, -apple-system, sans-serif';
+  const w = Math.max(50, Math.min(74, ctx.measureText(text).width + 10));
+  const h = 17;
+
+  if (isMortgaged) {
+    ctx.fillStyle = '#fee2e2';
+    ctx.strokeStyle = '#dc2626';
+  } else if (ownerPalette) {
+    ctx.fillStyle = ownerPalette.main;
+    ctx.strokeStyle = '#ffffff';
+  } else {
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#b45309';
+  }
+
+  ctx.lineWidth = 1.4;
   roundRect(ctx, x - w / 2, y - h / 2, w, h, 6);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isMortgaged ? '#b91c1c' : '#78350f';
+  ctx.fillStyle = isMortgaged ? '#991b1b' : ownerPalette ? '#ffffff' : '#451a03';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x, y + 0.5);
   ctx.restore();
 }
 
-function draw3DBuildingsOnBand(ctx: CanvasRenderingContext2D, r: TileRect, houses: number, bandThickness: number) {
+function draw25DOwnerBuildings(
+  ctx: CanvasRenderingContext2D,
+  r: TileRect,
+  houses: number,
+  bandThickness: number,
+  ownerPalette: { main: string; dark: string; light: string; glow: string }
+) {
   ctx.save();
   const isHotel = houses === 5;
   const count = isHotel ? 1 : houses;
 
   let bx = r.x;
   let by = r.y;
-  if (r.side === 'bottom') by = r.y + bandThickness / 2;
-  else if (r.side === 'top') by = r.y + r.h - bandThickness / 2;
+  if (r.side === 'bottom') by = r.y + bandThickness / 2 + 1;
+  else if (r.side === 'top') by = r.y + r.h - bandThickness / 2 + 1;
   else if (r.side === 'left') bx = r.x + r.w - bandThickness / 2;
   else if (r.side === 'right') bx = r.x + bandThickness / 2;
 
@@ -1073,38 +1133,64 @@ function draw3DBuildingsOnBand(ctx: CanvasRenderingContext2D, r: TileRect, house
     let x = bx;
     let y = by;
     if (r.side === 'bottom' || r.side === 'top') {
-      const span = r.w - 14;
-      x = r.x + 7 + ((i + 0.5) / count) * span;
+      const span = r.w - 10;
+      x = r.x + 5 + ((i + 0.5) / count) * span;
     } else {
-      const span = r.h - 14;
-      y = r.y + 7 + ((i + 0.5) / count) * span;
+      const span = r.h - 10;
+      y = r.y + 5 + ((i + 0.5) / count) * span;
     }
 
-    // 3D House or Hotel miniature with pitched roof!
+    // 2.5D Miniature House or Grand Hotel colored in the OWNER'S COLOR!
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    roundRect(ctx, isHotel ? -9 : -6, isHotel ? -5 : -4, isHotel ? 20 : 14, isHotel ? 14 : 11, 2);
+
+    const w = isHotel ? 21 : 13;
+    const h = isHotel ? 14 : 10;
+    const sideDepth = isHotel ? 5 : 3.5;
+
+    // Ground drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    roundRect(ctx, -w / 2 + 2, -h / 2 + 3, w + sideDepth, h + 3, 2);
     ctx.fill();
 
-    // Wall
-    ctx.fillStyle = isHotel ? '#dc2626' : '#22c55e';
+    // Right 3D shaded wall (owner dark shade)
+    ctx.fillStyle = ownerPalette.dark;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.4;
-    const bw = isHotel ? 18 : 12;
-    const bh = isHotel ? 11 : 8;
-    ctx.fillRect(-bw / 2, -bh / 2 + 2, bw, bh);
-    ctx.strokeRect(-bw / 2, -bh / 2 + 2, bw, bh);
-
-    // Pitched Roof
-    ctx.fillStyle = isHotel ? '#facc15' : '#15803d';
     ctx.beginPath();
-    ctx.moveTo(-bw / 2 - 2, -bh / 2 + 2);
-    ctx.lineTo(0, -bh / 2 - 5);
-    ctx.lineTo(bw / 2 + 2, -bh / 2 + 2);
+    ctx.moveTo(w / 2, -h / 2 + 2);
+    ctx.lineTo(w / 2 + sideDepth, -h / 2);
+    ctx.lineTo(w / 2 + sideDepth, h / 2);
+    ctx.lineTo(w / 2, h / 2 + 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Front wall (owner main color!)
+    ctx.fillStyle = ownerPalette.main;
+    ctx.fillRect(-w / 2, -h / 2 + 2, w, h);
+    ctx.strokeRect(-w / 2, -h / 2 + 2, w, h);
+
+    // Pitched 2.5D Roof (owner light / gold accent for Hotel)
+    ctx.fillStyle = isHotel ? '#facc15' : ownerPalette.light;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 - 2, -h / 2 + 2);
+    ctx.lineTo(0, -h / 2 - (isHotel ? 7 : 5));
+    ctx.lineTo(w / 2 + 2, -h / 2 + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp golden window / door highlight
+    ctx.fillStyle = '#fef08a';
+    if (isHotel) {
+      ctx.fillRect(-6, -1, 4, 4);
+      ctx.fillRect(2, -1, 4, 4);
+      ctx.fillRect(-2, 4, 4, 5);
+    } else {
+      ctx.fillRect(-2, 1, 4, 5);
+    }
+
     ctx.restore();
   }
   ctx.restore();
