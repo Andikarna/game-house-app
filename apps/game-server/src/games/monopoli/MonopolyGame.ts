@@ -670,7 +670,7 @@ export class MonopolyGame implements GameModule {
       this.addLog(`🏁 ${player.nickname} melewati START dan menerima gaji +${formatRupiah(MONOPOLY_PLAYER_LIMITS.goSalary)}!`, 'move');
     }
 
-    const walkDurationMs = 950 + walkPath.length * 220;
+    const walkDurationMs = 1700 + walkPath.length * 230;
     this.moveSeq += 1;
     this.lastMove = {
       seq: this.moveSeq,
@@ -767,8 +767,8 @@ export class MonopolyGame implements GameModule {
     this.addLog(msg, 'jail');
     this.phase = 'turn_end';
     this.recalculatePlayerNetWorth(player);
-    this.resetTurnTimer(900);
-    this.scheduleBotOrTimer(1.2);
+    this.resetTurnTimer(1700);
+    this.scheduleBotOrTimer(2.0);
     this.broadcastState();
   }
 

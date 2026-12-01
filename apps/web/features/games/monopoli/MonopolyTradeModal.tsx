@@ -11,6 +11,7 @@ import {
 import { Modal } from '../../../components/ui/Modal';
 import { Button } from '../../../components/ui/Button';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import { getMonopolyTileMedia } from './monopolyTileMedia';
 import { ArrowLeftRight, Check, X, Scale } from 'lucide-react';
 
 interface MonopolyTradeModalProps {
@@ -217,7 +218,12 @@ export const MonopolyTradeModal: React.FC<MonopolyTradeModalProps> = ({
                       }`}
                     >
                       <span className="flex items-center gap-1.5 truncate">
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: hex }} />
+                        <img
+                          src={getMonopolyTileMedia(p.tileIndex).photo}
+                          alt={t?.name || ''}
+                          className="w-7 h-7 rounded-lg object-cover shrink-0 border"
+                          style={{ borderColor: hex }}
+                        />
                         <span className="truncate">{t?.name}</span>
                       </span>
                       <span className="shrink-0 text-emerald-300">{formatRupiah(t?.price || 0, true)}</span>
@@ -302,7 +308,12 @@ export const MonopolyTradeModal: React.FC<MonopolyTradeModalProps> = ({
                       }`}
                     >
                       <span className="flex items-center gap-1.5 truncate">
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: hex }} />
+                        <img
+                          src={getMonopolyTileMedia(p.tileIndex).photo}
+                          alt={t?.name || ''}
+                          className="w-7 h-7 rounded-lg object-cover shrink-0 border"
+                          style={{ borderColor: hex }}
+                        />
                         <span className="truncate">{t?.name}</span>
                       </span>
                       <span className="shrink-0 text-amber-300">{formatRupiah(t?.price || 0, true)}</span>

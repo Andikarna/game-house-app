@@ -12,7 +12,8 @@ import {
 } from '@gamehouse/shared';
 import { Modal } from '../../../components/ui/Modal';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
-import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles } from 'lucide-react';
+import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles, MapPin, Info } from 'lucide-react';
+import { getMonopolyTileMedia } from './monopolyTileMedia';
 
 interface MonopolyTileInspectorProps {
   tileIndex: number | null;
@@ -91,40 +92,77 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
     Boolean(myPlayer && myPlayer.cash >= unmortgageCost);
 
   const activeTier = prop?.houses ?? 0;
+  const media = getMonopolyTileMedia(tile.index);
 
   return (
-    <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Sertifikat Properti (Title Deed)">
-      <div className="flex flex-col gap-3">
-        {/* Luxury Title Deed Certificate Card */}
+    <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Detail Kota & Sertifikat Properti">
+      <div className="flex flex-col gap-3 max-h-[75vh] overflow-y-auto pr-1">
+        {/* Luxury Title Deed Certificate Card with Real Landmark Photo */}
         <div className="rounded-2xl overflow-hidden border-2 border-amber-400/50 bg-gradient-to-b from-slate-900 to-slate-950 shadow-2xl">
-          {/* Top Colored Deed Banner */}
+          {/* Colored Group Accent Bar */}
           <div
-            className="relative px-4 py-4 text-center border-b-2 border-white/15 overflow-hidden"
+            className="h-2 w-full"
             style={{
               background: groupMeta
-                ? `linear-gradient(135deg, ${groupMeta.hex}, #0f172a 135%)`
+                ? `linear-gradient(90deg, ${groupMeta.hex}, ${groupMeta.border})`
                 : tile.type === 'railroad'
-                ? 'linear-gradient(135deg, #334155, #0f172a)'
+                ? 'linear-gradient(90deg, #64748b, #1e293b)'
                 : tile.type === 'utility'
-                ? 'linear-gradient(135deg, #ca8a04, #0f172a)'
-                : 'linear-gradient(135deg, #059669, #0f172a)',
+                ? 'linear-gradient(90deg, #eab308, #854d0e)'
+                : 'linear-gradient(90deg, #10b981, #047857)',
             }}
-          >
-            <div className="text-3xl mb-1">{tile.cityBadge || '🏛️'}</div>
-            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-white/80">
-              {groupMeta
-                ? `Kompleks ${groupMeta.label}`
-                : tile.type === 'railroad'
-                ? 'Stasiun Kereta Api'
-                : tile.type === 'utility'
-                ? 'Utilitas Publik'
-                : 'Petak Papan'}
+          />
+
+          {/* Top Real City / Tile Hero Photo */}
+          <div className="relative h-44 sm:h-48 w-full overflow-hidden border-b border-white/15 bg-slate-900">
+            <img
+              src={media.photo}
+              alt={tile.name}
+              className="w-full h-full object-cover object-center transition-transform duration-500 hover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-black/25" />
+
+            {/* Top Badges */}
+            <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+              <span
+                className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-white border border-white/25 shadow-lg backdrop-blur-md"
+                style={{
+                  backgroundColor: groupMeta ? `${groupMeta.hex}dd` : 'rgba(15, 23, 42, 0.85)',
+                }}
+              >
+                {groupMeta
+                  ? `Kompleks ${groupMeta.label}`
+                  : tile.type === 'railroad'
+                  ? 'Stasiun Kereta Api'
+                  : tile.type === 'utility'
+                  ? 'Utilitas Publik'
+                  : 'Petak Papan Nusantara'}
+              </span>
+
+              <span className="w-9 h-9 rounded-xl bg-slate-950/80 border border-white/20 backdrop-blur-md flex items-center justify-center text-xl shadow-lg">
+                {tile.cityBadge || '🏛️'}
+              </span>
             </div>
-            <h3 className="text-xl font-black text-white tracking-tight mt-0.5">{tile.name}</h3>
-            {tile.subtitle && <span className="text-[11px] font-semibold text-white/80">{tile.subtitle}</span>}
+
+            {/* Bottom Title Overlay */}
+            <div className="absolute bottom-3 left-3.5 right-3.5">
+              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                {tile.name}
+              </h3>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-200 drop-shadow mt-0.5">
+                <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{media.locationLabel}</span>
+              </div>
+            </div>
           </div>
 
           <div className="p-3.5 space-y-3">
+            {/* Real Location Trivia / Description */}
+            <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-slate-900/75 border border-slate-800/90 text-[11px] text-slate-300 leading-relaxed">
+              <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+              <span>{media.description}</span>
+            </div>
+
             {/* Ownership & Price Header */}
             <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
@@ -227,6 +265,43 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   <span>2 Utilitas (PLN + PDAM)</span>
                   <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
                 </div>
+              </div>
+            )}
+
+            {tile.type !== 'property' && tile.type !== 'railroad' && tile.type !== 'utility' && (
+              <div className="rounded-xl bg-slate-900/65 border border-slate-800 p-3 text-xs flex items-center justify-between gap-2">
+                <span className="text-slate-300 font-semibold">
+                  {tile.type === 'go'
+                    ? '🏁 Gaji Melewati / Berhenti'
+                    : tile.type === 'tax'
+                    ? '💸 Kewajiban Setor Pajak'
+                    : tile.type === 'jail'
+                    ? '🔒 Biaya Jaminan Bebas'
+                    : tile.type === 'free-parking'
+                    ? '🅿️ Pot Parkir Saat Ini'
+                    : tile.type === 'go-to-jail'
+                    ? '🚓 Sanksi Pelanggaran'
+                    : '🎴 Efek Kartu Acak'}
+                </span>
+                <strong
+                  className={
+                    tile.type === 'tax' || tile.type === 'go-to-jail'
+                      ? 'text-rose-400'
+                      : 'text-emerald-400'
+                  }
+                >
+                  {tile.type === 'go'
+                    ? `+${formatRupiah(200_000)}`
+                    : tile.type === 'tax'
+                    ? `-${formatRupiah(tile.taxAmount || 100_000)}`
+                    : tile.type === 'jail'
+                    ? formatRupiah(50_000)
+                    : tile.type === 'free-parking'
+                    ? formatRupiah(gameState.freeParkingPot || 0)
+                    : tile.type === 'go-to-jail'
+                    ? 'Langsung Masuk Penjara'
+                    : '16 Kartu Unik'}
+                </strong>
               </div>
             )}
 
@@ -416,6 +491,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               gameState.phase !== 'debt_resolution' &&
               prop.isMortgaged &&
               Boolean(myPlayer && myPlayer.cash >= unmortgageCost);
+            const tileMedia = getMonopolyTileMedia(prop.tileIndex);
 
             return (
               <div
@@ -424,10 +500,18 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-9 h-10 rounded-xl flex items-center justify-center text-lg border border-white/20 shrink-0 shadow"
-                    style={{ backgroundColor: groupHex }}
+                    className="relative w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 shadow-md bg-slate-900"
+                    style={{ borderColor: groupHex }}
                   >
-                    {tile.cityBadge || '🏘️'}
+                    <img
+                      src={tileMedia.photo}
+                      alt={tile.name}
+                      className="w-full h-full object-cover"
+                    />
+                    <span
+                      className="absolute bottom-0 inset-x-0 h-1.5"
+                      style={{ backgroundColor: groupHex }}
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">

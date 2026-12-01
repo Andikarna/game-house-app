@@ -10,7 +10,8 @@ import {
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
-import { Gavel, Flame } from 'lucide-react';
+import { getMonopolyTileMedia } from './monopolyTileMedia';
+import { Gavel, Flame, MapPin } from 'lucide-react';
 
 interface MonopolyAuctionPanelProps {
   gameState: MonopolyGameState;
@@ -49,20 +50,27 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
   );
   const highestBidder = auction.highestBidderId ? gameState.players[auction.highestBidderId] : null;
   const groupColor = tile?.group ? MONOPOLY_GROUP_META[tile.group].hex : '#f59e0b';
+  const tileMedia = tile ? getMonopolyTileMedia(tile.index) : null;
   const pct = Math.min(100, Math.max(0, (secondsLeft / MONOPOLY_PLAYER_LIMITS.auctionDurationSeconds) * 100));
 
   const bidIncrements = [10_000, 25_000, 50_000, 100_000];
 
   return (
     <div className="w-full rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/60 border-2 border-amber-400/75 p-3.5 shadow-[0_12px_32px_rgba(245,158,11,0.22)]">
-      {/* Top Bar */}
+      {/* Top Bar with Real Photo */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="w-10 h-10 rounded-xl border border-white/25 flex items-center justify-center text-xl shadow-md shrink-0"
-            style={{ backgroundColor: groupColor }}
+            className="relative w-14 h-12 rounded-xl border-2 overflow-hidden shadow-md shrink-0 bg-slate-950"
+            style={{ borderColor: groupColor }}
           >
-            {tile?.cityBadge || <Gavel className="w-5 h-5 text-white" />}
+            {tileMedia ? (
+              <img src={tileMedia.photo} alt={tile?.name || 'Properti'} className="w-full h-full object-cover" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <Gavel className="w-5 h-5 text-white" />
+              </div>
+            )}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -74,6 +82,11 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
               </span>
             </div>
             <h4 className="text-sm font-black text-white truncate mt-0.5">{tile?.name}</h4>
+            {tileMedia && (
+              <span className="flex items-center gap-1 text-[9px] text-slate-400 truncate">
+                <MapPin className="w-2.5 h-2.5 text-amber-400 shrink-0" /> {tileMedia.locationLabel}
+              </span>
+            )}
           </div>
         </div>
 

@@ -509,7 +509,11 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
           </div>
         ) : isBusy ? (
           <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/70 text-xs font-black text-emerald-300 animate-pulse">
-            <span>✨ Karakter Sedang Berjalan...</span>
+            <span>
+              {revealedDice
+                ? `🎯 Dadu ${revealedDice[0]} + ${revealedDice[1]} = ${revealedDice[0] + revealedDice[1]} • Karakter Melangkah...`
+                : '✨ Karakter Sedang Berjalan...'}
+            </span>
           </div>
         ) : (
           <div className="px-3.5 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-[11px] font-medium text-slate-400">

@@ -78,8 +78,8 @@ const BOARD_SIZE = 1000;
 const CORNER_SIZE = 136;
 const SIDE_LEN = BOARD_SIZE - CORNER_SIZE * 2; // 728
 const TILE_W = SIDE_LEN / 9;
-const STEP_DURATION_MS = 220;
-const PAWN_START_DELAY_MS = 550;
+const STEP_DURATION_MS = 230;
+const PAWN_START_DELAY_MS = 1650; // ~920ms dice tumble & settle + ~730ms pause so dice finish showing numbers before character walks
 
 export function getMonopolyTileRect(index: number): TileRect {
   const idx = ((index % 40) + 40) % 40;
@@ -206,34 +206,13 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     });
   }, [gameState.players, gameState.lastMove]);
 
-  // Queue incoming moves so character walks tile-by-tile
+  // Queue incoming moves with a dice-reveal pause so numbers finish settling before walking
   useEffect(() => {
     const move = gameState.lastMove;
     if (!move || move.seq <= lastQueuedSeqRef.current) return;
     lastQueuedSeqRef.current = move.seq;
 
     const nowPerf = performance.now();
-    if (move.sentToJail) {
-      visualPositionsRef.current[move.playerId] = 10;
-      const jailPt = getMonopolyTileCenter(10);
-      soundManager.playJailAlarm();
-      bannersRef.current.push({
-        x: jailPt.x + 35,
-        y: jailPt.y - 45,
-        text: '🔒 MASUK PENJARA!',
-        color: '#fef2f2',
-        bgColor: '#dc2626',
-        life: 0,
-        maxLife: 1.85,
-      });
-      return;
-    }
-
-    if (move.walkPath.length === 0) {
-      visualPositionsRef.current[move.playerId] = move.toTile;
-      return;
-    }
-
     moveQueueRef.current.push({
       move,
       readyAt: nowPerf + PAWN_START_DELAY_MS,
@@ -307,12 +286,24 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       // 1. DRAW 2.5D BOARD SURFACE, SUNKEN FELT PIT & 40 HD CITY TILES
       drawMonopolyBoardSurface(ctx, state, selectedTileRef.current, timeSec);
 
-      // 2. ADVANCE WALKING ANIMATION QUEUE
-      if (!activeAnimRef.current && moveQueueRef.current.length > 0 && nowMs >= moveQueueRef.current[0].readyAt) {
+      // 2. ADVANCE WALKING ANIMATION QUEUE (after dice-reveal pause completes)
+      while (!activeAnimRef.current && moveQueueRef.current.length > 0 && nowMs >= moveQueueRef.current[0].readyAt) {
         const nextItem = moveQueueRef.current.shift()!;
-        visualPositionsRef.current[nextItem.move.playerId] = nextItem.move.fromTile;
+        const nextMove = nextItem.move;
+        if (nextMove.sentToJail) {
+          visualPositionsRef.current[nextMove.playerId] = 10;
+          const jailPt = getMonopolyTileCenter(10);
+          soundManager.playJailAlarm();
+          spawnBanner(jailPt.x + 35, jailPt.y - 45, '🔒 MASUK PENJARA!', '#fef2f2', '#dc2626');
+          continue;
+        }
+        if (nextMove.walkPath.length === 0) {
+          visualPositionsRef.current[nextMove.playerId] = nextMove.toTile;
+          continue;
+        }
+        visualPositionsRef.current[nextMove.playerId] = nextMove.fromTile;
         activeAnimRef.current = {
-          move: nextItem.move,
+          move: nextMove,
           startTime: nowMs,
           stepDuration: STEP_DURATION_MS,
           lastHopIndex: -1,
