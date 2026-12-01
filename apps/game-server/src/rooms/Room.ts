@@ -27,6 +27,16 @@ export class Room {
   private gameLoopTimer: NodeJS.Timeout | null = null;
   private lastTickTime: number = 0;
   private onRoomEmptyCallback?: (roomId: string) => void;
+  // Grace period (ms) sebelum seat player yang disconnect benar-benar dihapus.
+  // Memberi waktu bagi pemain untuk refresh page / reconnect dengan nama yang sama.
+  public static readonly DISCONNECT_GRACE_IN_GAME_MS = 90_000;
+  public static readonly DISCONNECT_GRACE_LOBBY_MS = 30_000;
+  public static readonly AFK_THRESHOLD_MS = 60_000;
+  /** Instance-level overrides (ms) so tests can shorten the grace period. */
+  public disconnectGraceInGameMs = Room.DISCONNECT_GRACE_IN_GAME_MS;
+  public disconnectGraceLobbyMs = Room.DISCONNECT_GRACE_LOBBY_MS;
+  public afkThresholdMs = Room.AFK_THRESHOLD_MS;
+  private disconnectGraceTimers: Map<string, NodeJS.Timeout> = new Map();
   private activeVoteKick: {
     targetPlayerId: string;
     targetNickname: string;
@@ -78,19 +88,34 @@ export class Room {
     return this.gameInstance?.getState() || null;
   }
 
-  public addPlayer(player: Player): { success: boolean; error?: string } {
-    // Check if player is rejoining
+  public addPlayer(player: Player): { success: boolean; rejoined?: boolean; error?: string } {
+    // 0. Rejoin by nickname (page refresh / tab close loses playerId, but nickname stays)
+    if (!this.players.has(player.id)) {
+      const seat = this.findDisconnectedSeatByNickname(player.nickname);
+      if (seat) {
+        player.id = seat.id;
+      }
+    }
+
+    // Check if player is rejoining (same id, or reclaimed seat by nickname)
     const existing = this.players.get(player.id);
     if (existing) {
+      const graceTimer = this.disconnectGraceTimers.get(existing.id);
+      if (graceTimer) {
+        clearTimeout(graceTimer);
+        this.disconnectGraceTimers.delete(existing.id);
+      }
       existing.socketId = player.socketId;
       existing.isConnected = true;
       existing.nickname = player.nickname;
       existing.avatar = player.avatar;
+      existing.lastActiveAt = Date.now();
+      existing.lastSeenAt = Date.now();
       if (existing.id === this.hostId) {
         existing.isHost = true;
         existing.isReady = true;
       }
-      return { success: true };
+      return { success: true, rejoined: true };
     }
 
     if (this.status !== 'lobby') {
@@ -140,6 +165,8 @@ export class Room {
       player.isReady = false;
     }
     player.isConnected = true;
+    player.lastActiveAt = Date.now();
+    player.lastSeenAt = Date.now();
     this.players.set(player.id, player);
 
     return { success: true };
@@ -152,18 +179,32 @@ export class Room {
     }
 
     const wasHost = player.isHost;
+    const graceTimer = this.disconnectGraceTimers.get(playerId);
+    if (graceTimer) {
+      clearTimeout(graceTimer);
+      this.disconnectGraceTimers.delete(playerId);
+    }
     this.players.delete(playerId);
 
-    if (this.activeVoteKick) {
-      if (this.activeVoteKick.targetPlayerId === playerId) {
-        this.endVoteKick(false, 'Target vote kick keluar dari room.');
-      } else if (this.players.size <= 2) {
-        this.endVoteKick(false, 'Vote kick dibatalkan karena jumlah pemain tersisa <= 2.');
-      }
-    }
+    // Adjust (or cancel) an active vote kick after the removal
+    this.handleVoteKickPlayerGone(playerId, 'Pemain keluar dari room.');
 
     if (this.gameInstance) {
-      this.gameInstance.handlePlayerDisconnect(playerId);
+      // Definitive removal: drop the player from the game engine too, then
+      // fall back to flagging them disconnected if the engine cannot remove.
+      const engine = this.gameInstance as any;
+      if (this.status === 'in-game' && typeof engine.removePlayer === 'function') {
+        engine.removePlayer(playerId);
+        if (this.settings.gameId === 'ludo') {
+          this.io.to(this.id).emit('game:ludo_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'snake-ladder') {
+          this.io.to(this.id).emit('game:snake_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'uno') {
+          this.io.to(this.id).emit('game:uno_state', this.gameInstance.getState());
+        }
+      } else {
+        this.gameInstance.handlePlayerDisconnect(playerId);
+      }
     }
 
     let newHostId: string | undefined;
@@ -191,6 +232,148 @@ export class Room {
     }
 
     return { newHostId, wasHost, roomEmpty: false };
+  }
+
+  /**
+   * Socket dropped (page refresh / network lost): keep the seat alive for a
+   * grace period so the player can rejoin (by playerId or the same nickname)
+   * without losing game state.
+   */
+  public markPlayerDisconnected(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    if (!player.isConnected) return; // already marked
+
+    player.isConnected = false;
+    if (this.gameInstance) {
+      this.gameInstance.handlePlayerDisconnect(playerId);
+    }
+
+    // Adjust the active vote kick (target left, or a voter is now gone)
+    this.handleVoteKickPlayerGone(playerId, 'Target vote kick keluar dari room.');
+
+    // Schedule the real removal if they do not come back
+    const graceMs =
+      this.status === 'in-game' || this.status === 'countdown'
+        ? this.disconnectGraceInGameMs
+        : this.disconnectGraceLobbyMs;
+    const existingTimer = this.disconnectGraceTimers.get(playerId);
+    if (existingTimer) clearTimeout(existingTimer);
+    const timer = setTimeout(() => {
+      this.finalizeDisconnect(playerId);
+    }, graceMs);
+    this.disconnectGraceTimers.set(playerId, timer);
+  }
+
+  private finalizeDisconnect(playerId: string): void {
+    this.disconnectGraceTimers.delete(playerId);
+    const player = this.players.get(playerId);
+    if (!player || player.isConnected) return;
+
+    const nickname = player.nickname;
+    const removal = this.removePlayer(playerId);
+    if (removal.roomEmpty) return;
+
+    this.io.to(this.id).emit('room:player-left', {
+      playerId,
+      nickname,
+      newHostId: removal.newHostId,
+    });
+    this.io.to(this.id).emit('room:updated', this.getInfo());
+  }
+
+  /** Update last-activity timestamp (AFK detection). */
+  public touchPlayer(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    const now = Date.now();
+    player.lastActiveAt = now;
+    player.lastSeenAt = now;
+  }
+
+  /** Players that are connected, human, and not AFK. */
+  public getActiveHumanPlayers(): Player[] {
+    const now = Date.now();
+    return Array.from(this.players.values()).filter(
+      (p) =>
+        p.isConnected &&
+        !p.isBot &&
+        now - (p.lastActiveAt || p.joinedAt || now) <= this.afkThresholdMs
+    );
+  }
+
+  public isPlayerAfk(playerId: string): boolean {
+    const p = this.players.get(playerId);
+    if (!p || !p.isConnected || p.isBot) return false;
+    const now = Date.now();
+    return now - (p.lastActiveAt || p.joinedAt || now) > this.afkThresholdMs;
+  }
+
+  private findDisconnectedSeatByNickname(nickname: string): Player | undefined {
+    const target = (nickname || '').trim().toLowerCase();
+    if (!target) return undefined;
+    for (const p of this.players.values()) {
+      if (!p.isBot && !p.isConnected && p.nickname.trim().toLowerCase() === target) {
+        return p;
+      }
+    }
+    return undefined;
+  }
+
+  /** Called when a player leaves (removal) or drops (disconnect) while a vote kick is active. */
+  private handleVoteKickPlayerGone(playerId: string, targetGoneReason: string): void {
+    if (!this.activeVoteKick) return;
+
+    if (this.activeVoteKick.targetPlayerId === playerId) {
+      this.endVoteKick(false, targetGoneReason);
+      return;
+    }
+
+    // A voter disappeared: drop their pending vote and re-evaluate the quorum
+    this.activeVoteKick.votes.delete(playerId);
+    this.recomputeVoteKick('Pemain yang dibutuhkan keluar / offline.');
+  }
+
+  /** Recalculate vote kick quorum from currently eligible voters and resolve early if decided. */
+  private recomputeVoteKick(failReason: string): void {
+    const vk = this.activeVoteKick;
+    if (!vk) return;
+
+    const eligible = this.getActiveHumanPlayers().filter(
+      (p) => p.id !== vk.targetPlayerId
+    );
+    vk.requiredVotes = Math.max(1, Math.floor(eligible.length / 2) + 1);
+
+    // Drop votes cast by players that are no longer eligible (disconnected / AFK)
+    const eligibleIds = new Set(eligible.map((p) => p.id));
+    for (const voterId of Array.from(vk.votes.keys())) {
+      if (!eligibleIds.has(voterId)) vk.votes.delete(voterId);
+    }
+
+    let yesCount = 0;
+    let noCount = 0;
+    for (const v of vk.votes.values()) {
+      if (v === 'yes') yesCount++;
+      if (v === 'no') noCount++;
+    }
+
+    if (yesCount >= vk.requiredVotes) {
+      this.endVoteKick(true, 'Vote kick disetujui oleh mayoritas pemain.');
+      return;
+    }
+
+    const maxPossibleYes = eligible.length - noCount;
+    if (maxPossibleYes < vk.requiredVotes || eligible.length < 1) {
+      this.endVoteKick(false, failReason);
+      return;
+    }
+
+    this.io.to(this.id).emit('game:vote-kick-updated', {
+      targetPlayerId: vk.targetPlayerId,
+      yesCount,
+      noCount,
+      requiredVotes: vk.requiredVotes,
+    });
   }
 
   public setPlayerReady(playerId: string, isReady: boolean): boolean {
@@ -588,16 +771,19 @@ export class Room {
     if (this.status !== 'in-game') {
       return { success: false, error: 'Vote kick hanya bisa dilakukan saat gameplay berlangsung.' };
     }
-    if (this.players.size <= 2) {
-      return { success: false, error: 'Vote kick hanya tersedia jika jumlah pemain lebih dari 2 orang.' };
+
+    // Only connected, non-AFK humans count as players for vote kick purposes
+    const activeHumans = this.getActiveHumanPlayers();
+    if (activeHumans.length < 3) {
+      return { success: false, error: 'Vote kick hanya tersedia jika jumlah pemain aktif lebih dari 2 orang.' };
     }
     if (this.activeVoteKick) {
       return { success: false, error: 'Voting kick pemain lain sedang berjalan.' };
     }
 
     const initiator = this.players.get(initiatorPlayerId);
-    if (!initiator) {
-      return { success: false, error: 'Pemain pembuat vote tidak ditemukan.' };
+    if (!initiator || !initiator.isConnected || initiator.isBot) {
+      return { success: false, error: 'Pemain pembuat vote tidak ditemukan atau sedang offline.' };
     }
 
     const target = this.players.get(targetPlayerId);
@@ -609,9 +795,12 @@ export class Room {
       return { success: false, error: 'Anda tidak dapat melakukan vote kick pada diri sendiri.' };
     }
 
-    // Eligible voters are all players in the room except the target
-    const eligibleCount = this.players.size - 1;
-    const requiredVotes = Math.floor(eligibleCount / 2) + 1;
+    // Eligible voters are active humans except the target
+    const eligibleVoters = activeHumans.filter((p) => p.id !== targetPlayerId);
+    if (eligibleVoters.length < 1) {
+      return { success: false, error: 'Tidak ada pemain aktif yang bisa memberikan vote.' };
+    }
+    const requiredVotes = Math.floor(eligibleVoters.length / 2) + 1;
 
     let targetColor: string | undefined;
     if (this.gameInstance && typeof (this.gameInstance as any).getPlayerColor === 'function') {
@@ -669,10 +858,16 @@ export class Room {
       return { success: false, error: 'Pemain yang menjadi target kick tidak dapat memberikan vote.' };
     }
 
-    if (!this.players.has(voterPlayerId)) {
+    const voter = this.players.get(voterPlayerId);
+    if (!voter) {
       return { success: false, error: 'Pemain tidak ditemukan di dalam room.' };
     }
+    if (!voter.isConnected || voter.isBot) {
+      return { success: false, error: 'Vote tidak dapat diberikan karena pemain sedang offline.' };
+    }
 
+    // Casting a vote proves the player is active
+    this.touchPlayer(voterPlayerId);
     this.activeVoteKick.votes.set(voterPlayerId, vote);
 
     let yesCount = 0;
@@ -682,21 +877,27 @@ export class Room {
       if (v === 'no') noCount++;
     }
 
+    // Recalculate quorum from currently eligible (connected & not AFK) voters
+    const eligible = this.getActiveHumanPlayers().filter(
+      (p) => p.id !== this.activeVoteKick!.targetPlayerId
+    );
+    const requiredVotes = Math.floor(eligible.length / 2) + 1;
+    this.activeVoteKick.requiredVotes = requiredVotes;
+
     this.io.to(this.id).emit('game:vote-kick-updated', {
       targetPlayerId: this.activeVoteKick.targetPlayerId,
       yesCount,
       noCount,
-      requiredVotes: this.activeVoteKick.requiredVotes,
+      requiredVotes,
     });
 
-    if (yesCount >= this.activeVoteKick.requiredVotes) {
+    if (yesCount >= requiredVotes) {
       this.endVoteKick(true, 'Vote kick disetujui oleh mayoritas pemain.');
       return { success: true };
     }
 
-    const eligibleCount = this.players.size - 1;
-    const maxPossibleYes = eligibleCount - noCount;
-    if (maxPossibleYes < this.activeVoteKick.requiredVotes) {
+    const maxPossibleYes = eligible.length - noCount;
+    if (maxPossibleYes < requiredVotes) {
       this.endVoteKick(false, 'Vote kick ditolak (tidak mencapai suara mayoritas).');
       return { success: true };
     }
@@ -743,6 +944,10 @@ export class Room {
       clearTimeout(this.activeVoteKick.timeout);
       this.activeVoteKick = null;
     }
+    for (const timer of this.disconnectGraceTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.disconnectGraceTimers.clear();
     if (this.gameLoopTimer) {
       clearInterval(this.gameLoopTimer);
       this.gameLoopTimer = null;

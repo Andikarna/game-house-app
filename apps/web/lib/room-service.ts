@@ -206,6 +206,7 @@ export async function getRoomByCode(
         isConnected: Boolean(p.is_connected),
         joinedAt: Number(p.joined_at),
         isBot: Boolean(p.is_bot) || String(p.id).startsWith('bot_'),
+        lastSeenAt: Number(p.last_seen_at) || 0,
       }));
 
       // Guard: Never treat a transient empty-players race during room creation as 0 players if memory still holds players

@@ -74,6 +74,37 @@ export async function POST(req: Request) {
       }
     }
 
+    // 1b. Reconnect by unchanged nickname: the seat went offline (page
+    // refresh / disconnect) but the game is still running. Let the player
+    // take their old seat back instead of being blocked by "game started".
+    const RECONNECT_STALE_MS = 30_000;
+    const normalizedNickname = nickname.trim().toLowerCase();
+    const staleSeat = room.players.find((p) => {
+      const isBot = (p as any).isBot || String(p.id).startsWith('bot_');
+      if (isBot) return false;
+      if (p.nickname.trim().toLowerCase() !== normalizedNickname) return false;
+      const lastSeen = Number((p as any).lastSeenAt || p.joinedAt || 0);
+      return p.isConnected === false || now - lastSeen > RECONNECT_STALE_MS;
+    });
+    if (staleSeat) {
+      staleSeat.avatar = avatar;
+      staleSeat.isConnected = true;
+      const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
+      saveMemoryRoom(room, roomData.gameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
+
+      await safeDbQuery(
+        'UPDATE gh_players SET avatar = ?, is_connected = 1, last_seen_at = ? WHERE id = ?',
+        [avatar, now, staleSeat.id]
+      );
+
+      return NextResponse.json({
+        success: true,
+        room,
+        playerId: staleSeat.id,
+        gameState: room.settings.gameId === 'uno' ? sanitizeUnoForClient(roomData.gameState, staleSeat.id) : undefined,
+      });
+    }
+
     // 2. If new player and game is already in progress/finished, block joining
     if (room.status !== 'lobby') {
       return NextResponse.json({ success: false, error: 'Game has already started in this room.' }, { status: 400 });

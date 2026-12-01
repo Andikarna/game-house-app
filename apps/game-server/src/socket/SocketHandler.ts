@@ -18,6 +18,19 @@ export function setupSocketHandlers(
   roomManager: RoomManager
 ): void {
   io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents>) => {
+    // Any incoming packet from an in-room socket proves the player is active
+    // (AFK detection for vote kick eligibility).
+    socket.use((packet: any[], next: (err?: any) => void) => {
+      try {
+        const mapping = roomManager.getPlayerMapping(socket.id);
+        if (mapping) {
+          const room = roomManager.getRoomById(mapping.roomId);
+          room?.touchPlayer(mapping.playerId);
+        }
+      } catch {}
+      next();
+    });
+
     // 1. Room Creation
     socket.on('room:create', ({ nickname, avatar, roomName, gameId, gameMode, maxPlayers, playerId }, callback) => {
       try {
@@ -122,21 +135,45 @@ export function setupSocketHandlers(
         socket.join(room.id);
 
         const roomInfo = room.getInfo();
-        callback({ success: true, room: roomInfo });
+        callback({ success: true, room: roomInfo, rejoined: Boolean(joinResult.rejoined) });
 
         if (room.status === 'in-game') {
-          room.getGameInstance()?.handlePlayerReconnect(joinResult.player);
+          // Player is rejoining a running game: restore their state.
+          const gameInstance = room.getGameInstance();
+          gameInstance?.handlePlayerReconnect(joinResult.player);
+          if (gameInstance) {
+            const personalState =
+              typeof gameInstance.getStateForPlayer === 'function'
+                ? gameInstance.getStateForPlayer(joinResult.player.id)
+                : gameInstance.getState();
+            io.to(socket.id).emit('game:start', personalState);
+            io.to(socket.id).emit('game:started', personalState);
+            io.to(socket.id).emit('game:state', personalState);
+            if (room.settings.gameId === 'uno') {
+              io.to(socket.id).emit('game:uno_state', personalState);
+            } else if (room.settings.gameId === 'ludo') {
+              io.to(socket.id).emit('game:ludo_state', personalState);
+            } else if (room.settings.gameId === 'snake-ladder') {
+              io.to(socket.id).emit('game:snake_state', personalState);
+            }
+          }
+        }
+
+        if (joinResult.rejoined) {
+          // Everyone just sees the refreshed player list (seat is connected again)
         }
 
         // Notify other room members
-        socket.to(room.id).emit('room:player-joined', joinResult.player);
+        if (!joinResult.rejoined) {
+          socket.to(room.id).emit('room:player-joined', joinResult.player);
+        }
         io.to(room.id).emit('room:updated', roomInfo);
       } catch (err: any) {
         callback({ success: false, error: err?.message || 'Error joining room.' });
       }
     });
 
-    // 3. Room Leave
+    // 3. Room Leave (explicit: player closed the game / left via UI)
     socket.on('room:leave', () => {
       handlePlayerLeave(socket, io, roomManager);
     });
@@ -552,11 +589,24 @@ export function setupSocketHandlers(
       }
     });
 
-    // 12. Socket Disconnect
+    // 12. Socket Disconnect (page refresh / network drop)
+    // The seat is kept for a grace period so the player can rejoin the game.
     socket.on('disconnect', () => {
-      handlePlayerLeave(socket, io, roomManager);
+      handlePlayerDisconnect(socket, io, roomManager);
     });
   });
+}
+
+function handlePlayerDisconnect(
+  socket: Socket,
+  io: SocketIOServer,
+  roomManager: RoomManager
+): void {
+  const result = roomManager.handleSocketDisconnect(socket.id);
+  if (result.room) {
+    // Player is marked offline; room:updated carries the new player list
+    io.to(result.room.id).emit('room:updated', result.room.getInfo());
+  }
 }
 
 function handlePlayerLeave(
@@ -564,14 +614,14 @@ function handlePlayerLeave(
   io: SocketIOServer, 
   roomManager: RoomManager
 ): void {
-  const result = roomManager.handleSocketDisconnect(socket.id);
+  const result = roomManager.handleSocketLeave(socket.id);
   if (result.room && result.playerId) {
     socket.leave(result.room.id);
 
     if (result.room.players.size > 0) {
       io.to(result.room.id).emit('room:player-left', {
         playerId: result.playerId,
-        nickname: 'Player',
+        nickname: result.nickname || 'Player',
         newHostId: result.room.hostId,
       });
       io.to(result.room.id).emit('room:updated', result.room.getInfo());
