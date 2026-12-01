@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Dices, Sparkles, Flame, Clock } from 'lucide-react';
 import { MonopolyColor } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
 
 interface MonopolyDiceProps {
   dice: [number, number] | null;
+  moveSeq: number;
   canRoll: boolean;
   isMyTurn: boolean;
   turnColor: MonopolyColor;
@@ -15,46 +18,211 @@ interface MonopolyDiceProps {
   label?: string;
 }
 
-const PIP_LAYOUTS: Record<number, number[]> = {
-  1: [4],
-  2: [0, 8],
-  3: [0, 4, 8],
-  4: [0, 2, 6, 8],
-  5: [0, 2, 4, 6, 8],
-  6: [0, 2, 3, 5, 6, 8],
+const PIP_POSITIONS: Record<number, Array<[number, number]>> = {
+  1: [[50, 50]],
+  2: [
+    [28, 28],
+    [72, 72],
+  ],
+  3: [
+    [26, 26],
+    [50, 50],
+    [74, 74],
+  ],
+  4: [
+    [28, 28],
+    [72, 28],
+    [28, 72],
+    [72, 72],
+  ],
+  5: [
+    [26, 26],
+    [74, 26],
+    [50, 50],
+    [26, 74],
+    [74, 74],
+  ],
+  6: [
+    [28, 24],
+    [72, 24],
+    [28, 50],
+    [72, 50],
+    [28, 76],
+    [72, 76],
+  ],
 };
 
-const DieFace: React.FC<{ value: number; isRolling: boolean; accentBorder?: string }> = ({
-  value,
-  isRolling,
-  accentBorder,
-}) => {
-  const pips = PIP_LAYOUTS[value] || PIP_LAYOUTS[1];
+const FACE_ANGLES: Record<number, { rx: number; ry: number }> = {
+  1: { rx: 0, ry: 0 },
+  2: { rx: 0, ry: -90 },
+  3: { rx: -90, ry: 0 },
+  4: { rx: 90, ry: 0 },
+  5: { rx: 0, ry: 90 },
+  6: { rx: 0, ry: 180 },
+};
+
+const CUBE_FACES: Array<{ num: number; transform: string }> = [
+  { num: 1, transform: 'rotateY(0deg) translateZ(28px)' },
+  { num: 6, transform: 'rotateY(180deg) translateZ(28px)' },
+  { num: 2, transform: 'rotateY(90deg) translateZ(28px)' },
+  { num: 5, transform: 'rotateY(-90deg) translateZ(28px)' },
+  { num: 3, transform: 'rotateX(90deg) translateZ(28px)' },
+  { num: 4, transform: 'rotateX(-90deg) translateZ(28px)' },
+];
+
+const CORE_FACES: string[] = [
+  'rotateY(0deg) translateZ(26px)',
+  'rotateY(180deg) translateZ(26px)',
+  'rotateY(90deg) translateZ(26px)',
+  'rotateY(-90deg) translateZ(26px)',
+  'rotateX(90deg) translateZ(26px)',
+  'rotateX(-90deg) translateZ(26px)',
+];
+
+const DiceFacePips: React.FC<{ face: number }> = ({ face }) => {
+  const coords = PIP_POSITIONS[face] || PIP_POSITIONS[1];
+  const isOne = face === 1;
+  const isSix = face === 6;
+
   return (
-    <div
-      className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-white via-slate-50 to-slate-200 border-2 ${
-        accentBorder || 'border-slate-300'
-      } shadow-lg grid grid-cols-3 grid-rows-3 p-2 gap-0.5 transition-transform duration-150 ${
-        isRolling ? 'animate-bounce scale-105 rotate-6' : ''
-      }`}
-    >
-      {Array.from({ length: 9 }).map((_, idx) => (
-        <div key={idx} className="flex items-center justify-center">
-          {pips.includes(idx) && (
-            <span
-              className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${
-                value === 1 ? 'bg-rose-600' : 'bg-slate-900'
-              } shadow-inner`}
-            />
-          )}
-        </div>
+    <div className="relative w-full h-full">
+      {coords.map(([x, y], idx) => (
+        <span
+          key={idx}
+          style={{
+            left: `${x}%`,
+            top: `${y}%`,
+            transform: 'translate(-50%, -50%)',
+          }}
+          className={
+            isOne
+              ? 'absolute w-[16px] h-[16px] rounded-full bg-gradient-to-br from-rose-400 via-red-600 to-red-900 border-2 border-amber-300 shadow-[0_0_8px_rgba(239,68,68,0.75)]'
+              : isSix
+              ? 'absolute w-[9.5px] h-[9.5px] rounded-full bg-gradient-to-br from-amber-500 via-amber-700 to-amber-950 border border-amber-300/90'
+              : 'absolute w-[10px] h-[10px] rounded-full bg-gradient-to-br from-slate-700 via-slate-900 to-slate-950 border border-amber-300/60'
+          }
+        />
       ))}
     </div>
   );
 };
 
+interface CubeRot {
+  rx: number;
+  ry: number;
+  rz: number;
+}
+
+const Single3DCube: React.FC<{
+  rotation: CubeRot;
+  isRolling: boolean;
+  isLanding: boolean;
+  isClickable: boolean;
+  showShockwave: boolean;
+  tiltSign?: 1 | -1;
+  delayBounce?: number;
+}> = ({
+  rotation,
+  isRolling,
+  isLanding,
+  isClickable,
+  showShockwave,
+  tiltSign = 1,
+  delayBounce = 0,
+}) => (
+  <div className="relative flex items-center justify-center w-20 h-20">
+    {/* Dynamic shadow */}
+    <motion.div
+      animate={{
+        scaleX: isRolling ? 0.45 : isLanding ? 1.25 : 1,
+        scaleY: isRolling ? 0.35 : isLanding ? 1.15 : 1,
+        opacity: isRolling ? 0.25 : isLanding ? 0.8 : 0.55,
+      }}
+      className="absolute bottom-0.5 w-14 h-3.5 rounded-full bg-black/75 blur-sm pointer-events-none"
+    />
+
+    <AnimatePresence>
+      {showShockwave && (
+        <motion.div
+          initial={{ scale: 0.45, opacity: 0.9 }}
+          animate={{ scale: 1.9, opacity: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+          className="absolute bottom-0 w-14 h-3.5 rounded-full border-2 border-amber-300 pointer-events-none"
+        />
+      )}
+    </AnimatePresence>
+
+    <motion.div
+      animate={
+        isRolling
+          ? { y: -32, scale: 1.16 }
+          : isLanding
+          ? { y: [0, 3, -7, 0], scale: [1.05, 0.95, 1.02, 1] }
+          : isClickable
+          ? {
+              y: [0, -4, 0],
+              transition: { repeat: Infinity, duration: 1.8, delay: delayBounce, ease: 'easeInOut' },
+            }
+          : { y: 0, scale: 1 }
+      }
+      style={{ perspective: 720 }}
+      className="relative z-10 w-[56px] h-[56px] flex items-center justify-center"
+    >
+      <div
+        className="w-full h-full flex items-center justify-center transition-transform duration-500 ease-out"
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: isRolling
+            ? `rotateX(${-8 * tiltSign}deg) rotateY(${12 * tiltSign}deg)`
+            : `rotateX(-16deg) rotateY(${20 * tiltSign}deg)`,
+        }}
+      >
+        <motion.div
+          animate={{
+            rotateX: rotation.rx,
+            rotateY: rotation.ry,
+            rotateZ: rotation.rz,
+          }}
+          transition={
+            isRolling
+              ? { duration: 0.012, ease: 'linear' }
+              : { duration: 0.44, ease: [0.18, 1.15, 0.32, 1] }
+          }
+          style={{ transformStyle: 'preserve-3d' }}
+          className="relative w-[56px] h-[56px]"
+        >
+          {CORE_FACES.map((t, i) => (
+            <div
+              key={`core_${i}`}
+              style={{ transform: t }}
+              className="absolute inset-0 rounded-xl bg-gradient-to-br from-amber-600 via-amber-800 to-slate-950"
+            />
+          ))}
+
+          {CUBE_FACES.map(({ num, transform }) => (
+            <div
+              key={`face_${num}`}
+              style={{
+                transform,
+                backfaceVisibility: 'hidden',
+                background: 'linear-gradient(145deg, #ffffff 0%, #fffbeb 65%, #fef3c7 100%)',
+                boxShadow: 'inset 0 0 9px rgba(15,23,42,0.12), inset 0 2px 3px rgba(255,255,255,0.9)',
+              }}
+              className="absolute inset-0 rounded-[12px] border-2 border-amber-600/80 p-1.5"
+            >
+              <DiceFacePips face={num} />
+            </div>
+          ))}
+        </motion.div>
+      </div>
+    </motion.div>
+  </div>
+);
+
 export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   dice,
+  moveSeq,
   canRoll,
   isMyTurn,
   turnTimeRemaining,
@@ -62,72 +230,305 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   onRoll,
   label,
 }) => {
-  const [rolling, setRolling] = useState(false);
-  const [previewDice, setPreviewDice] = useState<[number, number]>([1, 6]);
+  const [isRolling, setIsRolling] = useState(false);
+  const [isLanding, setIsLanding] = useState(false);
+  const [revealedDice, setRevealedDice] = useState<[number, number] | null>(dice);
+  const [showBanner, setShowBanner] = useState(false);
+  const [showShockwave, setShowShockwave] = useState(false);
 
-  useEffect(() => {
-    if (!dice) return;
-    setPreviewDice(dice);
-    setRolling(false);
-  }, [dice]);
+  const d1Init = dice && dice[0] >= 1 && dice[0] <= 6 ? dice[0] : 1;
+  const d2Init = dice && dice[1] >= 1 && dice[1] <= 6 ? dice[1] : 6;
+  const [rot1, setRot1] = useState<CubeRot>({
+    rx: FACE_ANGLES[d1Init].rx,
+    ry: FACE_ANGLES[d1Init].ry,
+    rz: 0,
+  });
+  const [rot2, setRot2] = useState<CubeRot>({
+    rx: FACE_ANGLES[d2Init].rx,
+    ry: FACE_ANGLES[d2Init].ry,
+    rz: 0,
+  });
 
-  const handleClick = () => {
-    if (!canRoll || !isMyTurn || isBusy || rolling) return;
-    soundManager.playDiceRoll?.();
-    setRolling(true);
-    let ticks = 0;
-    const iv = setInterval(() => {
-      ticks++;
-      setPreviewDice([
-        Math.floor(Math.random() * 6) + 1,
-        Math.floor(Math.random() * 6) + 1,
-      ]);
-      if (ticks >= 6) {
-        clearInterval(iv);
-        setRolling(false);
-      }
-    }, 65);
-    onRoll();
+  const rot1Ref = useRef(rot1);
+  rot1Ref.current = rot1;
+  const rot2Ref = useRef(rot2);
+  rot2Ref.current = rot2;
+
+  const isAwaitingServerRef = useRef(false);
+  const rollStartTimeRef = useRef(0);
+  const prevSeqRef = useRef<number>(moveSeq);
+  const landTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const bannerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const safetyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const rollingRafRef = useRef<number | null>(null);
+  const isRollingRef = useRef(false);
+
+  const nextForwardAngle = (current: number, targetDeg: number, extraTurns = 1) => {
+    const mod = ((current % 360) + 360) % 360;
+    const targetMod = ((targetDeg % 360) + 360) % 360;
+    let delta = targetMod - mod;
+    if (delta <= 0) delta += 360;
+    return current + delta + extraTurns * 360;
   };
 
-  const displayDice = dice && !rolling ? dice : previewDice;
-  const isDouble = Boolean(dice && dice[0] === dice[1]);
+  const stopRafSpin = () => {
+    if (rollingRafRef.current !== null) {
+      cancelAnimationFrame(rollingRafRef.current);
+      rollingRafRef.current = null;
+    }
+  };
+
+  const startTumbling = () => {
+    isRollingRef.current = true;
+    setIsRolling(true);
+    setIsLanding(false);
+    setShowBanner(false);
+    setShowShockwave(false);
+    soundManager.playDiceRoll();
+
+    const spin = () => {
+      if (!isRollingRef.current) return;
+      const c1 = rot1Ref.current;
+      const c2 = rot2Ref.current;
+      const n1 = { rx: c1.rx + 5.8, ry: c1.ry + 7.6, rz: c1.rz + 3.4 };
+      const n2 = { rx: c2.rx + 7.1, ry: c2.ry - 6.4, rz: c2.rz + 4.1 };
+      rot1Ref.current = n1;
+      rot2Ref.current = n2;
+      setRot1(n1);
+      setRot2(n2);
+      rollingRafRef.current = requestAnimationFrame(spin);
+    };
+    stopRafSpin();
+    rollingRafRef.current = requestAnimationFrame(spin);
+  };
+
+  const landOnValues = (vals: [number, number]) => {
+    isRollingRef.current = false;
+    stopRafSpin();
+    if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
+    if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
+
+    const v1 = Math.max(1, Math.min(6, Math.floor(vals[0] || 1)));
+    const v2 = Math.max(1, Math.min(6, Math.floor(vals[1] || 1)));
+    const t1 = FACE_ANGLES[v1] || FACE_ANGLES[1];
+    const t2 = FACE_ANGLES[v2] || FACE_ANGLES[1];
+
+    setRot1({
+      rx: nextForwardAngle(rot1Ref.current.rx, t1.rx, 1),
+      ry: nextForwardAngle(rot1Ref.current.ry, t1.ry, 1),
+      rz: nextForwardAngle(rot1Ref.current.rz, 0, 0),
+    });
+    setRot2({
+      rx: nextForwardAngle(rot2Ref.current.rx, t2.rx, 1),
+      ry: nextForwardAngle(rot2Ref.current.ry, t2.ry, 1),
+      rz: nextForwardAngle(rot2Ref.current.rz, 0, 0),
+    });
+
+    setRevealedDice([v1, v2]);
+    setIsRolling(false);
+    setIsLanding(true);
+
+    setTimeout(() => {
+      setShowShockwave(true);
+      setShowBanner(true);
+      soundManager.playDiceImpact();
+      soundManager.playNumberReveal(Math.min(6, Math.max(1, v1 === v2 ? 6 : Math.round((v1 + v2) / 2))));
+      setTimeout(() => {
+        setIsLanding(false);
+        setShowShockwave(false);
+      }, 360);
+    }, 220);
+
+    if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+    bannerTimeoutRef.current = setTimeout(() => {
+      setShowBanner(false);
+    }, 2400);
+  };
+
+  useEffect(() => {
+    if (moveSeq > prevSeqRef.current && dice && dice[0] > 0 && dice[1] > 0) {
+      prevSeqRef.current = moveSeq;
+      if (safetyTimeoutRef.current) {
+        clearTimeout(safetyTimeoutRef.current);
+        safetyTimeoutRef.current = null;
+      }
+
+      if (isAwaitingServerRef.current) {
+        isAwaitingServerRef.current = false;
+        const elapsed = Date.now() - rollStartTimeRef.current;
+        const remaining = Math.max(0, 340 - elapsed);
+        if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
+        landTimeoutRef.current = setTimeout(() => landOnValues(dice), remaining);
+      } else {
+        startTumbling();
+        if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
+        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 340);
+      }
+    }
+  }, [moveSeq, dice]);
+
+  const isClickable = canRoll && isMyTurn && !isRolling && !isLanding && !isBusy;
+
+  const handleRoll = () => {
+    if (!isClickable) return;
+    isAwaitingServerRef.current = true;
+    rollStartTimeRef.current = Date.now();
+    startTumbling();
+    onRoll();
+
+    if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
+    safetyTimeoutRef.current = setTimeout(() => {
+      isAwaitingServerRef.current = false;
+      isRollingRef.current = false;
+      stopRafSpin();
+      setIsRolling(false);
+      setIsLanding(false);
+    }, 4500);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (isClickable) {
+        e.preventDefault();
+        handleRoll();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  useEffect(() => {
+    return () => {
+      isRollingRef.current = false;
+      stopRafSpin();
+      if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
+      if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
+      if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
+    };
+  }, []);
+
+  const isDouble = Boolean(revealedDice && revealedDice[0] === revealedDice[1]);
+  const total = revealedDice ? revealedDice[0] + revealedDice[1] : null;
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center gap-2">
-        <DieFace
-          value={displayDice[0]}
-          isRolling={rolling}
-          accentBorder={isDouble ? 'border-amber-400 ring-2 ring-amber-400/50' : undefined}
+    <div className="relative flex flex-col items-center justify-center select-none pt-7 pb-1">
+      {/* Floating Result Announcement */}
+      <AnimatePresence>
+        {showBanner && revealedDice && total !== null && (
+          <motion.div
+            key={`mono-dice-banner-${moveSeq}`}
+            initial={{ scale: 0.75, y: 12, opacity: 0 }}
+            animate={{ scale: 1, y: 0, opacity: 1 }}
+            exit={{ scale: 0.85, y: -8, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 450, damping: 24 }}
+            className="absolute -top-1 left-1/2 -translate-x-1/2 z-40 pointer-events-none whitespace-nowrap"
+          >
+            <div
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-2xl border shadow-2xl backdrop-blur-md ${
+                isDouble
+                  ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 border-yellow-200'
+                  : 'bg-slate-950/95 border-amber-400/70'
+              }`}
+            >
+              <span className="px-2 py-0.5 rounded-lg bg-amber-300 text-slate-950 font-black text-xs font-mono">
+                {revealedDice[0]} + {revealedDice[1]} = {total}
+              </span>
+              <span className="text-[11px] font-black text-white uppercase tracking-wide font-mono">
+                {isDouble ? 'KEMBAR! BONUS LEMPAR! 🎉' : `MAJU ${total} PETAK`}
+              </span>
+              {isDouble ? (
+                <Flame className="w-4 h-4 text-yellow-200 animate-bounce" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Dual 3D Cube Stage */}
+      <div
+        onClick={isClickable ? handleRoll : undefined}
+        className={`relative flex items-center justify-center gap-2 px-4 py-1.5 rounded-2xl ${
+          isClickable ? 'cursor-pointer' : ''
+        }`}
+        title={isClickable ? 'Klik atau tekan Spasi untuk Melempar 2 Dadu!' : undefined}
+      >
+        {isClickable && (
+          <motion.div
+            animate={{ scale: [0.95, 1.1, 0.95], opacity: [0.35, 0.75, 0.35] }}
+            transition={{ repeat: Infinity, duration: 1.7, ease: 'easeInOut' }}
+            className="absolute inset-0 rounded-2xl bg-amber-400/15 blur-md border border-amber-400/40 pointer-events-none"
+          />
+        )}
+
+        <Single3DCube
+          rotation={rot1}
+          isRolling={isRolling}
+          isLanding={isLanding}
+          isClickable={isClickable}
+          showShockwave={showShockwave}
+          tiltSign={1}
         />
-        <DieFace
-          value={displayDice[1]}
-          isRolling={rolling}
-          accentBorder={isDouble ? 'border-amber-400 ring-2 ring-amber-400/50' : undefined}
+        <Single3DCube
+          rotation={rot2}
+          isRolling={isRolling}
+          isLanding={isLanding}
+          isClickable={isClickable}
+          showShockwave={showShockwave}
+          tiltSign={-1}
+          delayBounce={0.22}
         />
       </div>
 
-      <div className="flex flex-col gap-1">
-        <button
-          type="button"
-          onClick={handleClick}
-          disabled={!canRoll || !isMyTurn || isBusy || rolling}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm transition-all flex items-center gap-2 cursor-pointer ${
-            canRoll && isMyTurn && !isBusy
-              ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 shadow-lg shadow-amber-500/25 active:scale-95'
-              : 'bg-slate-800/80 text-slate-500 border border-slate-700 cursor-not-allowed'
-          }`}
-        >
-          <span>🎲</span>
-          <span>{label || (rolling ? 'Mengocok...' : 'Lempar Dadu')}</span>
-        </button>
-        <div className="flex items-center justify-between text-[10px] font-bold px-1">
-          <span className={isDouble ? 'text-amber-400' : 'text-slate-400'}>
-            {dice ? `Total: ${dice[0] + dice[1]}${isDouble ? ' • KEMBAR!' : ''}` : '2 Dadu (2d6)'}
+      {/* Action CTA + Timer */}
+      <div className="mt-1.5 w-full flex flex-col items-center gap-1.5">
+        {isClickable ? (
+          <motion.button
+            type="button"
+            onClick={handleRoll}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.95, y: 2 }}
+            className="w-full group relative px-6 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-600 border-t-2 border-yellow-100 border-b-[5px] border-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.4)] active:border-b-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Dices className="w-5 h-5 text-slate-950 group-hover:rotate-45 transition-transform duration-300" />
+            <span className="text-sm font-black text-slate-950 uppercase tracking-wider font-mono">
+              {label || 'LEMPAR 2 DADU!'}
+            </span>
+            <span className="hidden sm:inline text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-950/20 text-slate-950">
+              SPACE
+            </span>
+          </motion.button>
+        ) : isRolling || isLanding ? (
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-xs font-black text-amber-300">
+            <Dices className="w-4 h-4 animate-spin" />
+            <span>Melempar 2 Dadu...</span>
+          </div>
+        ) : isBusy ? (
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/70 text-xs font-black text-emerald-300 animate-pulse">
+            <span>✨ Karakter Sedang Berjalan...</span>
+          </div>
+        ) : (
+          <div className="px-3.5 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-[11px] font-medium text-slate-400">
+            {isMyTurn ? 'Selesaikan aksi atau akhiri giliran' : 'Menunggu giliran lawan...'}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between w-full px-1 text-[11px] font-bold">
+          <span className={isDouble ? 'text-amber-300' : 'text-slate-400'}>
+            {dice && dice[0] > 0
+              ? `Dadu: ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}${dice[0] === dice[1] ? ' (KEMBAR!)' : ''}`
+              : 'Siap Lempar 2 Dadu'}
           </span>
-          <span className={`${turnTimeRemaining <= 10 ? 'text-rose-400 animate-pulse' : 'text-slate-400'}`}>
-            ⏱ {turnTimeRemaining}s
+          <span
+            className={`inline-flex items-center gap-1 ${
+              turnTimeRemaining <= 10 ? 'text-rose-400 animate-pulse' : 'text-slate-300'
+            }`}
+          >
+            <Clock className="w-3 h-3" /> {turnTimeRemaining}s
           </span>
         </div>
       </div>

@@ -5,8 +5,12 @@ import {
   MonopolyGameState,
   MONOPOLY_BOARD_TILES,
   MONOPOLY_GROUP_META,
+  MONOPOLY_PLAYER_LIMITS,
+  formatRupiah,
+  normalizeAvatarId,
 } from '@gamehouse/shared';
-import { Gavel } from 'lucide-react';
+import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import { Gavel, Flame } from 'lucide-react';
 
 interface MonopolyAuctionPanelProps {
   gameState: MonopolyGameState;
@@ -22,7 +26,7 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
   onPass,
 }) => {
   const auction = gameState.auction;
-  const [secondsLeft, setSecondsLeft] = useState(12);
+  const [secondsLeft, setSecondsLeft] = useState(MONOPOLY_PLAYER_LIMITS.auctionDurationSeconds);
 
   useEffect(() => {
     if (!auction) return;
@@ -30,7 +34,7 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
       setSecondsLeft(Math.max(0, Math.ceil((auction.expiresAt - Date.now()) / 1000)));
     };
     update();
-    const iv = setInterval(update, 250);
+    const iv = setInterval(update, 200);
     return () => clearInterval(iv);
   }, [auction?.expiresAt, auction]);
 
@@ -43,43 +47,73 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
   const isEligible = Boolean(
     myPlayer && !myPlayer.isBankrupt && auction.activeBidderIds.includes(myPlayerId) && !hasPassed
   );
-  const minNextBid = auction.highestBid === 0 ? 10 : auction.highestBid + 10;
-  const highestName = auction.highestBidderId
-    ? gameState.players[auction.highestBidderId]?.nickname || 'Pemain'
-    : 'Belum ada penawar';
+  const highestBidder = auction.highestBidderId ? gameState.players[auction.highestBidderId] : null;
   const groupColor = tile?.group ? MONOPOLY_GROUP_META[tile.group].hex : '#f59e0b';
+  const pct = Math.min(100, Math.max(0, (secondsLeft / MONOPOLY_PLAYER_LIMITS.auctionDurationSeconds) * 100));
+
+  const bidIncrements = [10_000, 25_000, 50_000, 100_000];
 
   return (
-    <div className="w-full rounded-2xl bg-slate-900/95 border-2 border-amber-500/60 p-3.5 shadow-2xl">
+    <div className="w-full rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/60 border-2 border-amber-400/75 p-3.5 shadow-[0_12px_32px_rgba(245,158,11,0.22)]">
+      {/* Top Bar */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300">
-            <Gavel className="w-4 h-4" />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className="w-10 h-10 rounded-xl border border-white/25 flex items-center justify-center text-xl shadow-md shrink-0"
+            style={{ backgroundColor: groupColor }}
+          >
+            {tile?.cityBadge || <Gavel className="w-5 h-5 text-white" />}
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: groupColor }} />
-              <h4 className="text-xs sm:text-sm font-black text-white">
-                Lelang: {tile?.name}
-              </h4>
+              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40">
+                🔨 Balai Lelang
+              </span>
+              <span className="text-[10px] text-slate-400 truncate">
+                Normal: {formatRupiah(tile?.price || 0, true)}
+              </span>
             </div>
-            <p className="text-[10px] text-slate-400">
-              Harga Normal: ${tile?.price} • Penawar tertinggi: <strong className="text-amber-300">{highestName}</strong>
-            </p>
+            <h4 className="text-sm font-black text-white truncate mt-0.5">{tile?.name}</h4>
           </div>
         </div>
-        <div className="text-right">
-          <span className="text-lg font-black text-emerald-400 block leading-none">${auction.highestBid}</span>
-          <span className={`text-[10px] font-black ${secondsLeft <= 4 ? 'text-rose-400 animate-pulse' : 'text-slate-400'}`}>
+
+        <div className="text-right shrink-0">
+          <span className="text-base sm:text-lg font-black text-emerald-400 block leading-none">
+            {formatRupiah(auction.highestBid, true)}
+          </span>
+          <span className={`text-[10px] font-black ${secondsLeft <= 4 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}>
             ⏱ {secondsLeft}s
           </span>
         </div>
       </div>
 
+      {/* Countdown progress */}
+      <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-2.5">
+        <div
+          className="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-200"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
+      {/* Highest bidder pill */}
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 mb-2.5">
+        <span className="text-[10px] font-bold text-slate-400">Penawar Tertinggi:</span>
+        {highestBidder ? (
+          <div className="flex items-center gap-1.5">
+            <ClimberAvatarIcon avatar={normalizeAvatarId(highestBidder.avatar)} size={20} />
+            <span className="text-xs font-black text-amber-300">{highestBidder.nickname}</span>
+            <Flame className="w-3.5 h-3.5 text-orange-400" />
+          </div>
+        ) : (
+          <span className="text-xs font-bold text-slate-500">Belum ada penawar</span>
+        )}
+      </div>
+
+      {/* Bid Controls */}
       {isEligible ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          {[10, 25, 50, 100].map((inc) => {
-            const targetBid = auction.highestBid === 0 ? Math.max(10, inc) : auction.highestBid + inc;
+          {bidIncrements.map((inc) => {
+            const targetBid = auction.highestBid === 0 ? inc : auction.highestBid + inc;
             const disabled = isHighestBidder || !myPlayer || myPlayer.cash < targetBid;
             return (
               <button
@@ -87,13 +121,13 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => onBid(targetBid)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                   disabled
                     ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md active:scale-95'
+                    : 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-md active:scale-95'
                 }`}
               >
-                {auction.highestBid === 0 ? `Bid $${targetBid}` : `+$${inc} ($${targetBid})`}
+                {auction.highestBid === 0 ? `Tawar ${formatRupiah(targetBid, true)}` : `+${formatRupiah(inc, true)}`}
               </button>
             );
           })}
@@ -101,18 +135,25 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
             type="button"
             disabled={isHighestBidder}
             onClick={onPass}
-            className={`ml-auto px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className={`ml-auto px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
               isHighestBidder
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-default'
-                : 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40'
+                : 'bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-500/40'
             }`}
           >
-            {isHighestBidder ? '👑 Penawar Tertinggi' : 'Mundur (Pass)'}
+            {isHighestBidder ? '👑 Tertinggi' : 'Mundur'}
           </button>
         </div>
       ) : (
-        <p className="text-xs font-bold text-slate-400">
-          {hasPassed ? 'Anda sudah mundur dari lelang ini.' : `Menunggu penawaran (min $${minNextBid})...`}
+        <p className="text-xs font-bold text-slate-400 text-center py-1">
+          {hasPassed
+            ? 'Anda sudah mundur dari lelang ini.'
+            : `Menunggu penawaran (min ${formatRupiah(
+                auction.highestBid === 0
+                  ? MONOPOLY_PLAYER_LIMITS.minAuctionBid
+                  : auction.highestBid + MONOPOLY_PLAYER_LIMITS.auctionStep,
+                true
+              )})...`}
         </p>
       )}
     </div>

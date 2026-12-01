@@ -24,6 +24,7 @@ import {
   MONOPOLY_COMMUNITY_CARDS,
   MONOPOLY_GROUP_META,
   MONOPOLY_PLAYER_LIMITS,
+  formatRupiah,
 } from '@gamehouse/shared';
 import { GameModule } from '../../core/GameModule';
 import { Server as SocketIOServer } from 'socket.io';
@@ -200,8 +201,8 @@ export class MonopolyGame implements GameModule {
     const first = this.players.get(this.playerOrder[0]);
     this.botTimer = first?.isBot ? 1.1 : 0;
     this.lastMoveNotice = isFast
-      ? `⚡ Mode Cepat dimulai! Modal $${startingCash} + 1 properti awal & Jackpot Parkir Bebas!`
-      : `🎩 Monopoli Nusantara dimulai! Modal awal $${startingCash}. Lempar 2 dadu untuk melangkah!`;
+      ? `⚡ Mode Cepat dimulai! Modal ${formatRupiah(startingCash)} + 1 properti awal & Jackpot Parkir Bebas!`
+      : `🎩 Monopoli Nusantara dimulai! Modal awal ${formatRupiah(startingCash)}. Lempar 2 dadu untuk melangkah!`;
     this.addLog(this.lastMoveNotice, 'system');
     this.resetTurnTimer(0);
   }
@@ -577,14 +578,14 @@ export class MonopolyGame implements GameModule {
         player.inJail = false;
         player.jailTurns = 0;
         this.pendingExtraRoll = false;
-        const msg = `💸 Percobaan ke-3 gagal! ${player.nickname} bayar denda $${bail} dan maju ${total} langkah.`;
+        const msg = `💸 Percobaan ke-3 gagal! ${player.nickname} bayar denda ${formatRupiah(bail)} dan maju ${total} langkah.`;
         this.addLog(msg, 'jail');
         this.movePlayerBySteps(player, total, [d1, d2], false, msg);
         return;
       } else {
-        // Must raise $50 to leave jail and move
+        // Must raise bail to leave jail and move
         this.pendingJailEscapeMove = total;
-        this.enterDebtResolution(player, bail, 'bank', `Denda wajib keluar Penjara ($${bail})`, false);
+        this.enterDebtResolution(player, bail, 'bank', `Denda wajib keluar Penjara (${formatRupiah(bail)})`, false);
         return;
       }
     }
@@ -619,7 +620,7 @@ export class MonopolyGame implements GameModule {
     player.jailTurns = 0;
     this.recalculatePlayerNetWorth(player);
 
-    const msg = `💵 ${player.nickname} membayar jaminan $${bail} dan bebas dari Penjara! Silakan lempar dadu.`;
+    const msg = `💵 ${player.nickname} membayar jaminan ${formatRupiah(bail)} dan bebas dari Penjara! Silakan lempar dadu.`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'jail');
     this.resetTurnTimer(0);
@@ -666,7 +667,7 @@ export class MonopolyGame implements GameModule {
 
     if (passedGo) {
       player.cash += MONOPOLY_PLAYER_LIMITS.goSalary;
-      this.addLog(`🏁 ${player.nickname} melewati START dan menerima gaji +$${MONOPOLY_PLAYER_LIMITS.goSalary}!`, 'move');
+      this.addLog(`🏁 ${player.nickname} melewati START dan menerima gaji +${formatRupiah(MONOPOLY_PLAYER_LIMITS.goSalary)}!`, 'move');
     }
 
     const walkDurationMs = 950 + walkPath.length * 220;
@@ -715,7 +716,7 @@ export class MonopolyGame implements GameModule {
     player.position = targetTile;
     if (passedGo) {
       player.cash += MONOPOLY_PLAYER_LIMITS.goSalary;
-      this.addLog(`🏁 ${player.nickname} melewati START dan menerima +$${MONOPOLY_PLAYER_LIMITS.goSalary}!`, 'move');
+      this.addLog(`🏁 ${player.nickname} melewati START dan menerima +${formatRupiah(MONOPOLY_PLAYER_LIMITS.goSalary)}!`, 'move');
     }
 
     this.moveSeq += 1;
@@ -819,7 +820,7 @@ export class MonopolyGame implements GameModule {
           const pot = this.freeParkingPot;
           this.freeParkingPot = 0;
           player.cash += pot;
-          this.lastMoveNotice = `🅿️ JACKPOT! ${player.nickname} mengambil dana Parkir Bebas sebesar +$${pot}!`;
+          this.lastMoveNotice = `🅿️ JACKPOT! ${player.nickname} mengambil dana Parkir Bebas sebesar +${formatRupiah(pot)}!`;
           this.addLog(this.lastMoveNotice, 'card');
         } else {
           this.lastMoveNotice = `🅿️ ${player.nickname} bersantai di Parkir Bebas.`;
@@ -838,8 +839,8 @@ export class MonopolyGame implements GameModule {
       }
 
       case 'tax': {
-        const tax = tile.taxAmount || 100;
-        this.lastMoveNotice = `💸 ${player.nickname} terkena ${tile.name} sebesar $${tax}.`;
+        const tax = tile.taxAmount || 100_000;
+        this.lastMoveNotice = `💸 ${player.nickname} terkena ${tile.name} sebesar ${formatRupiah(tax)}.`;
         this.addLog(this.lastMoveNotice, 'rent');
         this.chargePlayer(player, tax, 'bank', tile.name, extraAnimMs, true);
         return;
@@ -868,7 +869,7 @@ export class MonopolyGame implements GameModule {
         if (!prop.ownerId) {
           this.pendingTileIndex = tile.index;
           this.phase = 'buy_decision';
-          this.lastMoveNotice = `🏠 ${player.nickname} tiba di ${tile.name} ($${tile.price}). Beli atau Lelang?`;
+          this.lastMoveNotice = `🏠 ${player.nickname} tiba di ${tile.name} (${formatRupiah(tile.price || 0)}). Beli atau Lelang?`;
           this.recalculatePlayerNetWorth(player);
           this.resetTurnTimer(extraAnimMs);
           this.scheduleBotOrTimer(Math.max(1.2, extraAnimMs / 1000 + 0.5));
@@ -896,7 +897,7 @@ export class MonopolyGame implements GameModule {
         }
 
         const rent = this.calculateRent(tile, prop, owner, diceSum, options);
-        this.lastMoveNotice = `💰 ${player.nickname} membayar sewa ${tile.name} sebesar $${rent} kepada ${owner.nickname}!`;
+        this.lastMoveNotice = `💰 ${player.nickname} membayar sewa ${tile.name} sebesar ${formatRupiah(rent)} kepada ${owner.nickname}!`;
         this.addLog(this.lastMoveNotice, 'rent');
         this.chargePlayer(player, rent, owner.playerId, `Sewa ${tile.name}`, extraAnimMs, false);
         return;
@@ -935,7 +936,7 @@ export class MonopolyGame implements GameModule {
       const stationsOwned = [5, 15, 25, 35].filter(
         (idx) => this.properties[idx]?.ownerId === owner.playerId && !this.properties[idx]?.isMortgaged
       ).length;
-      const base = tile.rent?.[Math.max(0, stationsOwned - 1)] ?? 25;
+      const base = tile.rent?.[Math.max(0, stationsOwned - 1)] ?? 25_000;
       return base * (options?.railroadMultiplier || 1);
     }
 
@@ -945,13 +946,13 @@ export class MonopolyGame implements GameModule {
       ).length;
       const rollBase = diceSum > 0 ? diceSum : 7;
       if (options?.utilityTenX || utilitiesOwned >= 2) {
-        return rollBase * 10;
+        return rollBase * 10_000;
       }
-      return rollBase * 4;
+      return rollBase * 4_000;
     }
 
     // Street property
-    const rentTable = tile.rent || [10, 50, 150, 450, 625, 750];
+    const rentTable = tile.rent || [10_000, 50_000, 150_000, 450_000, 625_000, 750_000];
     if (prop.houses > 0) {
       return rentTable[Math.min(5, prop.houses)] ?? rentTable[0];
     }
@@ -994,16 +995,16 @@ export class MonopolyGame implements GameModule {
 
     switch (card.effect) {
       case 'gain_cash': {
-        const amt = card.amount || 50;
+        const amt = card.amount || 50_000;
         player.cash += amt;
-        this.lastMoveNotice = `${deckLabel}: ${card.title} (+$${amt})`;
+        this.lastMoveNotice = `${deckLabel}: ${card.title} (+${formatRupiah(amt)})`;
         this.finishPostLanding(player, extraAnimMs);
         return;
       }
 
       case 'pay_cash': {
-        const amt = card.amount || 50;
-        this.lastMoveNotice = `${deckLabel}: ${card.title} (-$${amt})`;
+        const amt = card.amount || 50_000;
+        this.lastMoveNotice = `${deckLabel}: ${card.title} (-${formatRupiah(amt)})`;
         this.chargePlayer(player, amt, 'bank', card.title, extraAnimMs, true);
         return;
       }
@@ -1096,19 +1097,19 @@ export class MonopolyGame implements GameModule {
             else houses += p.houses;
           }
         });
-        const totalCost = houses * (card.perHouse || 25) + hotels * (card.perHotel || 100);
+        const totalCost = houses * (card.perHouse || 25_000) + hotels * (card.perHotel || 100_000);
         if (totalCost <= 0) {
-          this.lastMoveNotice = `${deckLabel}: Tidak ada rumah/hotel untuk diperbaiki ($0).`;
+          this.lastMoveNotice = `${deckLabel}: Tidak ada rumah/hotel untuk diperbaiki (Rp 0).`;
           this.finishPostLanding(player, extraAnimMs);
           return;
         }
-        this.lastMoveNotice = `${deckLabel}: Biaya perbaikan ${houses} rumah & ${hotels} hotel = $${totalCost}.`;
+        this.lastMoveNotice = `${deckLabel}: Biaya perbaikan ${houses} rumah & ${hotels} hotel = ${formatRupiah(totalCost)}.`;
         this.chargePlayer(player, totalCost, 'bank', card.title, extraAnimMs, true);
         return;
       }
 
       case 'pay_each_player': {
-        const perPlayer = card.amount || 50;
+        const perPlayer = card.amount || 50_000;
         const others = this.getActivePlayers().filter((p) => p.playerId !== player.playerId);
         const totalCost = perPlayer * others.length;
         if (player.cash >= totalCost) {
@@ -1116,18 +1117,18 @@ export class MonopolyGame implements GameModule {
           others.forEach((o) => {
             o.cash += perPlayer;
           });
-          this.lastMoveNotice = `${deckLabel}: ${player.nickname} membayar $${perPlayer} ke setiap pemain ($${totalCost}).`;
+          this.lastMoveNotice = `${deckLabel}: ${player.nickname} membayar ${formatRupiah(perPlayer)} ke setiap pemain (${formatRupiah(totalCost)}).`;
           this.finishPostLanding(player, extraAnimMs);
         } else {
           // Charge to bank/pool or handle via debt to bank then distribute? To stay deterministic, charge bank or pay what's possible
-          this.lastMoveNotice = `${deckLabel}: ${player.nickname} harus membayar $${totalCost} ke para pemain!`;
+          this.lastMoveNotice = `${deckLabel}: ${player.nickname} harus membayar ${formatRupiah(totalCost)} ke para pemain!`;
           this.chargePlayer(player, totalCost, 'bank', card.title, extraAnimMs, false);
         }
         return;
       }
 
       case 'collect_each_player': {
-        const perPlayer = card.amount || 10;
+        const perPlayer = card.amount || 10_000;
         const others = this.getActivePlayers().filter((p) => p.playerId !== player.playerId);
         let collected = 0;
         others.forEach((o) => {
@@ -1136,7 +1137,7 @@ export class MonopolyGame implements GameModule {
           collected += paid;
         });
         player.cash += collected;
-        this.lastMoveNotice = `${deckLabel}: ${player.nickname} mengumpulkan hadiah +$${collected} dari pemain lain!`;
+        this.lastMoveNotice = `${deckLabel}: ${player.nickname} mengumpulkan hadiah +${formatRupiah(collected)} dari pemain lain!`;
         this.finishPostLanding(player, extraAnimMs);
         return;
       }
@@ -1158,7 +1159,7 @@ export class MonopolyGame implements GameModule {
     prop.ownerId = player.playerId;
     this.pendingTileIndex = null;
 
-    const msg = `🏡 ${player.nickname} membeli ${tile.name} seharga $${tile.price}!`;
+    const msg = `🏡 ${player.nickname} membeli ${tile.name} seharga ${formatRupiah(tile.price)}!`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'buy');
     this.finishPostLanding(player, 0);
@@ -1183,7 +1184,7 @@ export class MonopolyGame implements GameModule {
     this.pendingTileIndex = null;
     this.botAuctionCooldownMs = 600;
 
-    const msg = `🔨 LELANG DIMULAI untuk ${tile.name} (Harga normal $${tile.price})!`;
+    const msg = `🔨 LELANG DIMULAI untuk ${tile.name} (Harga normal ${formatRupiah(tile.price || 0)})!`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'auction');
     this.broadcastState();
@@ -1197,7 +1198,10 @@ export class MonopolyGame implements GameModule {
     if (this.auction.passedPlayerIds.includes(playerId)) return;
     if (this.auction.highestBidderId === playerId) return;
 
-    const minBid = this.auction.highestBid === 0 ? 10 : this.auction.highestBid + 10;
+    const minBid =
+      this.auction.highestBid === 0
+        ? MONOPOLY_PLAYER_LIMITS.minAuctionBid
+        : this.auction.highestBid + MONOPOLY_PLAYER_LIMITS.auctionStep;
     const cleanAmount = Math.floor(amount);
     if (cleanAmount < minBid || cleanAmount > player.cash) return;
 
@@ -1207,7 +1211,7 @@ export class MonopolyGame implements GameModule {
     this.auction.expiresAt = Date.now() + AUCTION_DURATION_MS;
 
     const tile = MONOPOLY_BOARD_TILES[this.auction.tileIndex];
-    const msg = `🔨 ${player.nickname} menawar $${cleanAmount} untuk ${tile?.name || 'Properti'}!`;
+    const msg = `🔨 ${player.nickname} menawar ${formatRupiah(cleanAmount)} untuk ${tile?.name || 'Properti'}!`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'auction');
 
@@ -1256,7 +1260,7 @@ export class MonopolyGame implements GameModule {
       if (winner && !winner.isBankrupt && winner.cash >= auc.highestBid) {
         winner.cash -= auc.highestBid;
         prop.ownerId = winner.playerId;
-        const msg = `🎉 LELANG SELESAI! ${winner.nickname} memenangkan ${tile.name} seharga $${auc.highestBid}!`;
+        const msg = `🎉 LELANG SELESAI! ${winner.nickname} memenangkan ${tile.name} seharga ${formatRupiah(auc.highestBid)}!`;
         this.lastMoveNotice = msg;
         this.addLog(msg, 'auction');
       }
@@ -1307,7 +1311,7 @@ export class MonopolyGame implements GameModule {
       this.availableHouses -= 1;
       prop.houses += 1;
       player.cash -= tile.houseCost;
-      const msg = `🏠 ${player.nickname} membangun Rumah #${prop.houses} di ${tile.name} (-$${tile.houseCost}).`;
+      const msg = `🏠 ${player.nickname} membangun Rumah #${prop.houses} di ${tile.name} (-${formatRupiah(tile.houseCost)}).`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     } else {
@@ -1317,7 +1321,7 @@ export class MonopolyGame implements GameModule {
       this.availableHouses += 4;
       prop.houses = 5;
       player.cash -= tile.houseCost;
-      const msg = `🏨 ${player.nickname} membangun HOTEL di ${tile.name} (-$${tile.houseCost})!`;
+      const msg = `🏨 ${player.nickname} membangun HOTEL di ${tile.name} (-${formatRupiah(tile.houseCost)})!`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     }
@@ -1345,14 +1349,14 @@ export class MonopolyGame implements GameModule {
       this.availableHouses -= restoreHouses;
       prop.houses = restoreHouses;
       player.cash += refund;
-      const msg = `💸 ${player.nickname} menjual Hotel di ${tile.name} (+$${refund}).`;
+      const msg = `💸 ${player.nickname} menjual Hotel di ${tile.name} (+${formatRupiah(refund)}).`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     } else {
       prop.houses -= 1;
       this.availableHouses += 1;
       player.cash += refund;
-      const msg = `💸 ${player.nickname} menjual 1 Rumah di ${tile.name} (+$${refund}).`;
+      const msg = `💸 ${player.nickname} menjual 1 Rumah di ${tile.name} (+${formatRupiah(refund)}).`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     }
@@ -1373,7 +1377,7 @@ export class MonopolyGame implements GameModule {
 
     prop.isMortgaged = true;
     player.cash += tile.mortgageValue;
-    const msg = `🏦 ${player.nickname} menggadaikan ${tile.name} (+$${tile.mortgageValue}).`;
+    const msg = `🏦 ${player.nickname} menggadaikan ${tile.name} (+${formatRupiah(tile.mortgageValue)}).`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'build');
     this.recalculatePlayerNetWorth(player);
@@ -1390,7 +1394,7 @@ export class MonopolyGame implements GameModule {
 
     player.cash -= cost;
     prop.isMortgaged = false;
-    const msg = `🏦 ${player.nickname} menebus gadai ${tile.name} (-$${cost}).`;
+    const msg = `🏦 ${player.nickname} menebus gadai ${tile.name} (-${formatRupiah(cost)}).`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'build');
     this.recalculatePlayerNetWorth(player);
@@ -1590,7 +1594,7 @@ export class MonopolyGame implements GameModule {
       doublesPendingAfterPay,
     };
     this.pendingExtraRoll = false;
-    this.lastMoveNotice = `⚠️ ${debtor.nickname} kekurangan dana! Butuh $${amount} untuk ${reason}.`;
+    this.lastMoveNotice = `⚠️ ${debtor.nickname} kekurangan dana! Butuh ${formatRupiah(amount)} untuk ${reason}.`;
     this.addLog(this.lastMoveNotice, 'rent');
     this.recalculatePlayerNetWorth(debtor);
     this.resetTurnTimer(extraAnimMs);
@@ -1616,7 +1620,7 @@ export class MonopolyGame implements GameModule {
     }
 
     this.debt = null;
-    this.addLog(`✅ ${player.nickname} berhasil melunasi hutang $${amount} (${reason})!`, 'rent');
+    this.addLog(`✅ ${player.nickname} berhasil melunasi hutang ${formatRupiah(amount)} (${reason})!`, 'rent');
 
     // If this was the mandatory 3rd-turn jail fine, release and walk now!
     if (this.pendingJailEscapeMove !== null) {
@@ -1828,7 +1832,7 @@ export class MonopolyGame implements GameModule {
     });
 
     if (winner) {
-      this.lastMoveNotice = `🏆 ${winner.nickname} MENANG MONOPOLI! Total Kekayaan: $${winner.netWorth}!`;
+      this.lastMoveNotice = `🏆 ${winner.nickname} MENANG MONOPOLI! Total Kekayaan: ${formatRupiah(winner.netWorth)}!`;
       this.addLog(this.lastMoveNotice, 'system');
     }
 
@@ -1849,7 +1853,7 @@ export class MonopolyGame implements GameModule {
           this.handleUseJailCard(bot);
           return;
         }
-        if (bot.cash >= 250 && this.countOwnedProperties(bot.playerId) >= 2) {
+        if (bot.cash >= 250_000 && this.countOwnedProperties(bot.playerId) >= 2) {
           this.handlePayJailBail(bot);
           return;
         }
@@ -1860,7 +1864,7 @@ export class MonopolyGame implements GameModule {
 
     if (this.phase === 'buy_decision' && this.pendingTileIndex !== null) {
       const tile = MONOPOLY_BOARD_TILES[this.pendingTileIndex];
-      const reserve = 120;
+      const reserve = 120_000;
       const completesGroup =
         tile?.group &&
         MONOPOLY_GROUP_META[tile.group].tileIndices.filter((idx) => this.properties[idx]?.ownerId === bot.playerId).length >=
@@ -1892,15 +1896,15 @@ export class MonopolyGame implements GameModule {
   }
 
   private botManageProperties(bot: MonopolyPlayerState): void {
-    // 1. Unmortgage if cash > $400
-    if (bot.cash > 400) {
+    // 1. Unmortgage if cash > Rp 400.000
+    if (bot.cash > 400_000) {
       const mortgaged = Object.values(this.properties).filter(
         (p) => p.ownerId === bot.playerId && p.isMortgaged
       );
       for (const prop of mortgaged) {
         const tile = MONOPOLY_BOARD_TILES[prop.tileIndex];
-        const cost = tile?.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 9999;
-        if (bot.cash - cost >= 250) {
+        const cost = tile?.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 9_999_999;
+        if (bot.cash - cost >= 250_000) {
           this.handleUnmortgageProperty(bot, prop.tileIndex);
         }
       }
@@ -1911,9 +1915,9 @@ export class MonopolyGame implements GameModule {
       this.tryBotSwapWithOtherBot(bot);
     }
 
-    // 3. Build houses evenly on owned color monopolies while keeping a $220 safety buffer
+    // 3. Build houses evenly on owned color monopolies while keeping a Rp 200.000 safety buffer
     let buildGuard = 0;
-    while (bot.cash > 260 && buildGuard < 4) {
+    while (bot.cash > 260_000 && buildGuard < 4) {
       buildGuard++;
       let built = false;
       for (const group of Object.keys(MONOPOLY_GROUP_META) as MonopolyColorGroup[]) {
@@ -1925,7 +1929,7 @@ export class MonopolyGame implements GameModule {
         const candidateIdx = groupIndices.find((idx) => (this.properties[idx]?.houses ?? 0) === minH);
         if (candidateIdx === undefined) continue;
         const tile = MONOPOLY_BOARD_TILES[candidateIdx];
-        if (!tile?.houseCost || bot.cash - tile.houseCost < 200) continue;
+        if (!tile?.houseCost || bot.cash - tile.houseCost < 200_000) continue;
         const beforeHouses = this.properties[candidateIdx].houses;
         this.handleBuildHouse(bot, candidateIdx);
         if (this.properties[candidateIdx].houses > beforeHouses) {
@@ -1981,11 +1985,11 @@ export class MonopolyGame implements GameModule {
         });
 
       const giveProp = offerable[0];
-      const givePrice = giveProp ? MONOPOLY_BOARD_TILES[giveProp.tileIndex]?.price || 100 : 0;
+      const givePrice = giveProp ? MONOPOLY_BOARD_TILES[giveProp.tileIndex]?.price || 100_000 : 0;
       const desiredOfferValue = Math.ceil(targetTile.price * 1.15);
       const extraCashNeeded = Math.max(0, desiredOfferValue - givePrice);
 
-      if (bot.cash - extraCashNeeded >= 180 && (giveProp || extraCashNeeded >= targetTile.price)) {
+      if (bot.cash - extraCashNeeded >= 180_000 && (giveProp || extraCashNeeded >= targetTile.price)) {
         this.handleProposeTrade(bot, {
           toPlayerId: targetOwnerId,
           offerCash: extraCashNeeded,
@@ -2005,7 +2009,10 @@ export class MonopolyGame implements GameModule {
     const tile = MONOPOLY_BOARD_TILES[this.auction.tileIndex];
     if (!tile || !tile.price) return false;
 
-    const minBid = this.auction.highestBid === 0 ? 10 : this.auction.highestBid + 10;
+    const minBid =
+      this.auction.highestBid === 0
+        ? MONOPOLY_PLAYER_LIMITS.minAuctionBid
+        : this.auction.highestBid + MONOPOLY_PLAYER_LIMITS.auctionStep;
 
     for (const bidderId of this.auction.activeBidderIds) {
       if (this.auction.passedPlayerIds.includes(bidderId)) continue;
@@ -2018,7 +2025,7 @@ export class MonopolyGame implements GameModule {
         MONOPOLY_GROUP_META[tile.group].tileIndices.filter((idx) => this.properties[idx]?.ownerId === bot.playerId).length >=
           MONOPOLY_GROUP_META[tile.group].tileIndices.length - 1;
       const maxWilling = Math.min(
-        bot.cash - 80,
+        bot.cash - 80_000,
         Math.floor(tile.price * (completesSet ? 1.25 : 0.85))
       );
 
@@ -2034,13 +2041,13 @@ export class MonopolyGame implements GameModule {
   }
 
   private evaluateBotTrade(trade: MonopolyTradeOffer, bot: MonopolyPlayerState): boolean {
-    let incomingValue = trade.offerCash + trade.offerJailCards * 40;
-    let outgoingValue = trade.requestCash + trade.requestJailCards * 40;
+    let incomingValue = trade.offerCash + trade.offerJailCards * 40_000;
+    let outgoingValue = trade.requestCash + trade.requestJailCards * 40_000;
 
     trade.offerProperties.forEach((idx) => {
       const t = MONOPOLY_BOARD_TILES[idx];
       const p = this.properties[idx];
-      const base = t?.price || 100;
+      const base = t?.price || 100_000;
       incomingValue += p?.isMortgaged ? Math.floor(base * 0.5) : base;
       // Bonus if it helps bot complete a monopoly!
       if (t?.group) {
@@ -2048,7 +2055,7 @@ export class MonopolyGame implements GameModule {
           (gIdx) => this.properties[gIdx]?.ownerId === bot.playerId
         ).length;
         if (ownedCount >= MONOPOLY_GROUP_META[t.group].tileIndices.length - 1) {
-          incomingValue += 120;
+          incomingValue += 120_000;
         }
       }
     });
@@ -2056,10 +2063,10 @@ export class MonopolyGame implements GameModule {
     trade.requestProperties.forEach((idx) => {
       const t = MONOPOLY_BOARD_TILES[idx];
       const p = this.properties[idx];
-      const base = t?.price || 100;
+      const base = t?.price || 100_000;
       outgoingValue += p?.isMortgaged ? Math.floor(base * 0.5) : base;
       if (t?.group && this.playerOwnsGroup(bot.playerId, t.group)) {
-        outgoingValue += 250; // Never give away a completed monopoly cheaply
+        outgoingValue += 250_000; // Never give away a completed monopoly cheaply
       }
     });
 

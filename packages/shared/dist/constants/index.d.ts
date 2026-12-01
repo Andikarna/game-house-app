@@ -113,6 +113,7 @@ export declare const UNO_COLOR_META: Record<'red' | 'blue' | 'green' | 'yellow',
     gradient: string;
     ring: string;
 }>;
+export declare function formatRupiah(amount: number, compact?: boolean): string;
 export declare const MONOPOLY_PLAYER_LIMITS: {
     minPlayers: number;
     maxPlayers: number;
@@ -121,6 +122,8 @@ export declare const MONOPOLY_PLAYER_LIMITS: {
     startingCashFast: number;
     goSalary: number;
     jailBail: number;
+    minAuctionBid: number;
+    auctionStep: number;
     turnDurationSeconds: number;
     auctionDurationSeconds: number;
     totalHouses: number;

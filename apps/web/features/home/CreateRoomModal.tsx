@@ -437,7 +437,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               ))
             ) : selectedGame === 'monopoli' ? (
               [
-                { id: 'monopoli-klasik', title: 'Klasik ($1,500)' },
+                { id: 'monopoli-klasik', title: 'Klasik (Rp 1,5 Jt)' },
                 { id: 'monopoli-cepat', title: 'Mode Cepat ⚡' },
               ].map((m) => (
                 <button

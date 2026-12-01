@@ -6,9 +6,13 @@ import {
   MonopolyColorGroup,
   MONOPOLY_BOARD_TILES,
   MONOPOLY_GROUP_META,
+  MONOPOLY_PLAYER_COLOR_META,
+  formatRupiah,
+  normalizeAvatarId,
 } from '@gamehouse/shared';
 import { Modal } from '../../../components/ui/Modal';
-import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles } from 'lucide-react';
 
 interface MonopolyTileInspectorProps {
   tileIndex: number | null;
@@ -35,9 +39,17 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
   const owner = prop?.ownerId ? gameState.players[prop.ownerId] : null;
   const myPlayer = gameState.players[myPlayerId];
   const isOwner = Boolean(prop && prop.ownerId === myPlayerId);
-  const canManage = isOwner && isMyTurn && (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
+  const canManage =
+    isOwner &&
+    isMyTurn &&
+    (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
   const groupMeta = tile.group ? MONOPOLY_GROUP_META[tile.group] : null;
 
+  const ownerOwnsFullGroup = Boolean(
+    owner &&
+      tile.group &&
+      MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === owner.playerId)
+  );
   const ownsFullGroup = Boolean(
     tile.group &&
       MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === myPlayerId)
@@ -78,119 +90,200 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
     prop.isMortgaged &&
     Boolean(myPlayer && myPlayer.cash >= unmortgageCost);
 
-  return (
-    <Modal isOpen={tileIndex !== null} onClose={onClose} title={tile.name}>
-      <div className="flex flex-col gap-3">
-        {groupMeta && (
-          <div
-            className="w-full h-7 rounded-xl border border-white/20 flex items-center justify-center text-xs font-black text-white uppercase tracking-wider shadow"
-            style={{ backgroundColor: groupMeta.hex }}
-          >
-            Kompleks {groupMeta.label}
-          </div>
-        )}
+  const activeTier = prop?.houses ?? 0;
 
-        <div className="p-3 rounded-xl bg-surface-elevated border border-slate-700/70 text-xs flex flex-col gap-1.5">
-          <div className="flex justify-between">
-            <span className="text-slate-400">Status Kepemilikan</span>
-            <span className="font-black text-white">
-              {owner ? `${owner.nickname}${prop?.isMortgaged ? ' (DIGADAI)' : ''}` : tile.price ? 'Belum Dimiliki' : 'Petak Khusus'}
-            </span>
+  return (
+    <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Sertifikat Properti (Title Deed)">
+      <div className="flex flex-col gap-3">
+        {/* Luxury Title Deed Certificate Card */}
+        <div className="rounded-2xl overflow-hidden border-2 border-amber-400/50 bg-gradient-to-b from-slate-900 to-slate-950 shadow-2xl">
+          {/* Top Colored Deed Banner */}
+          <div
+            className="relative px-4 py-4 text-center border-b-2 border-white/15 overflow-hidden"
+            style={{
+              background: groupMeta
+                ? `linear-gradient(135deg, ${groupMeta.hex}, #0f172a 135%)`
+                : tile.type === 'railroad'
+                ? 'linear-gradient(135deg, #334155, #0f172a)'
+                : tile.type === 'utility'
+                ? 'linear-gradient(135deg, #ca8a04, #0f172a)'
+                : 'linear-gradient(135deg, #059669, #0f172a)',
+            }}
+          >
+            <div className="text-3xl mb-1">{tile.cityBadge || '🏛️'}</div>
+            <div className="text-[10px] font-black uppercase tracking-[0.2em] text-white/80">
+              {groupMeta
+                ? `Kompleks ${groupMeta.label}`
+                : tile.type === 'railroad'
+                ? 'Stasiun Kereta Api'
+                : tile.type === 'utility'
+                ? 'Utilitas Publik'
+                : 'Petak Papan'}
+            </div>
+            <h3 className="text-xl font-black text-white tracking-tight mt-0.5">{tile.name}</h3>
+            {tile.subtitle && <span className="text-[11px] font-semibold text-white/80">{tile.subtitle}</span>}
           </div>
-          {tile.price && (
-            <div className="flex justify-between">
-              <span className="text-slate-400">Harga Beli</span>
-              <span className="font-black text-emerald-400">${tile.price}</span>
+
+          <div className="p-3.5 space-y-3">
+            {/* Ownership & Price Header */}
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                {owner ? (
+                  <>
+                    <ClimberAvatarIcon avatar={normalizeAvatarId(owner.avatar)} size={28} />
+                    <div className="min-w-0">
+                      <span className="text-[9px] font-bold uppercase text-slate-400 block">Pemilik Sah</span>
+                      <span className="text-xs font-black text-white truncate block">
+                        {owner.nickname}{' '}
+                        {prop?.isMortgaged && <span className="text-rose-400">(DIGADAI)</span>}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <span className="text-[9px] font-bold uppercase text-slate-400 block">Status Lahan</span>
+                    <span className="text-xs font-black text-emerald-300">
+                      {tile.price ? 'Tersedia untuk Dibeli' : 'Petak Umum'}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {tile.price && (
+                <div className="text-right shrink-0">
+                  <span className="text-[9px] font-bold uppercase text-slate-400 block">Harga Sertifikat</span>
+                  <span className="text-sm font-black text-amber-300">{formatRupiah(tile.price)}</span>
+                </div>
+              )}
             </div>
-          )}
-          {tile.mortgageValue && (
-            <div className="flex justify-between">
-              <span className="text-slate-400">Nilai Gadai / Tebus (+10%)</span>
-              <span className="font-bold text-amber-300">
-                ${tile.mortgageValue} / ${unmortgageCost}
-              </span>
-            </div>
-          )}
-          {tile.houseCost && (
-            <div className="flex justify-between">
-              <span className="text-slate-400">Harga Bangun 1 Rumah / Hotel</span>
-              <span className="font-bold text-sky-300">${tile.houseCost}</span>
-            </div>
-          )}
+
+            {/* Rent Breakdown Table */}
+            {tile.type === 'property' && tile.rent && (
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden text-xs">
+                <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
+                  <span>Tingkat Bangunan</span>
+                  <span>Tarif Sewa</span>
+                </div>
+                <div className="divide-y divide-slate-800/70">
+                  <div
+                    className={`px-3 py-1.5 flex justify-between items-center ${
+                      owner && activeTier === 0 && !ownerOwnsFullGroup ? 'bg-emerald-500/15 text-emerald-300 font-black' : 'text-slate-300'
+                    }`}
+                  >
+                    <span>Tanah Kosong</span>
+                    <strong>{formatRupiah(tile.rent[0])}</strong>
+                  </div>
+                  <div
+                    className={`px-3 py-1.5 flex justify-between items-center ${
+                      owner && activeTier === 0 && ownerOwnsFullGroup ? 'bg-emerald-500/15 text-emerald-300 font-black' : 'text-slate-300'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1">
+                      <Crown className="w-3 h-3 text-amber-400" /> 1 Set Warna Lengkap (2×)
+                    </span>
+                    <strong>{formatRupiah(tile.rent[0] * 2)}</strong>
+                  </div>
+                  {[1, 2, 3, 4].map((h) => (
+                    <div
+                      key={h}
+                      className={`px-3 py-1.5 flex justify-between items-center ${
+                        owner && activeTier === h ? 'bg-emerald-500/20 text-emerald-300 font-black' : 'text-slate-300'
+                      }`}
+                    >
+                      <span>{'🏠'.repeat(h)} {h} Rumah</span>
+                      <strong>{formatRupiah(tile.rent![h])}</strong>
+                    </div>
+                  ))}
+                  <div
+                    className={`px-3 py-2 flex justify-between items-center ${
+                      owner && activeTier === 5 ? 'bg-amber-500/25 text-amber-200 font-black' : 'text-amber-300 font-bold'
+                    }`}
+                  >
+                    <span>🏨 HOTEL MEWAH</span>
+                    <strong>{formatRupiah(tile.rent[5])}</strong>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {tile.type === 'railroad' && (
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
+                {[1, 2, 3, 4].map((cnt) => (
+                  <div key={cnt} className="px-3 py-2 flex justify-between text-slate-300">
+                    <span>{'🚂'.repeat(cnt)} Jika punya {cnt} Stasiun</span>
+                    <strong className="text-emerald-400">{formatRupiah(25_000 * Math.pow(2, cnt - 1))}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {tile.type === 'utility' && (
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
+                <div className="px-3 py-2 flex justify-between text-slate-300">
+                  <span>1 Utilitas dimiliki</span>
+                  <strong className="text-emerald-400">4 × Dadu (× Rp 1.000)</strong>
+                </div>
+                <div className="px-3 py-2 flex justify-between text-slate-300">
+                  <span>2 Utilitas (PLN + PDAM)</span>
+                  <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
+                </div>
+              </div>
+            )}
+
+            {/* Mortgage & Build Cost Footer */}
+            {(tile.mortgageValue || tile.houseCost) && (
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                {tile.mortgageValue && (
+                  <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+                    <span className="text-slate-400 block text-[9px] uppercase font-bold">Nilai Gadai / Tebus</span>
+                    <strong className="text-amber-300">
+                      {formatRupiah(tile.mortgageValue, true)} / {formatRupiah(unmortgageCost, true)}
+                    </strong>
+                  </div>
+                )}
+                {tile.houseCost && (
+                  <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
+                    <span className="text-slate-400 block text-[9px] uppercase font-bold">Biaya Bangun 1 Unit</span>
+                    <strong className="text-sky-300">{formatRupiah(tile.houseCost)}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        {tile.type === 'property' && tile.rent && (
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs space-y-1">
-            <div className="flex justify-between text-slate-300">
-              <span>Sewa Tanah Kosong (2x jika 1 set)</span>
-              <strong className="text-white">${tile.rent[0]} (${tile.rent[0] * 2})</strong>
-            </div>
-            {[1, 2, 3, 4].map((h) => (
-              <div key={h} className="flex justify-between text-slate-300">
-                <span>Dengan {h} Rumah</span>
-                <strong className="text-emerald-400">${tile.rent![h]}</strong>
-              </div>
-            ))}
-            <div className="flex justify-between text-amber-300 font-bold pt-1 border-t border-slate-800">
-              <span>Dengan HOTEL 🏨</span>
-              <strong>${tile.rent[5]}</strong>
-            </div>
-          </div>
-        )}
-
-        {tile.type === 'railroad' && (
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs space-y-1">
-            {[1, 2, 3, 4].map((cnt) => (
-              <div key={cnt} className="flex justify-between text-slate-300">
-                <span>Jika punya {cnt} Stasiun</span>
-                <strong className="text-emerald-400">${25 * Math.pow(2, cnt - 1)}</strong>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tile.type === 'utility' && (
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 text-xs space-y-1">
-            <div className="flex justify-between text-slate-300">
-              <span>1 Utilitas dimiliki</span>
-              <strong className="text-emerald-400">4 × Angka Dadu</strong>
-            </div>
-            <div className="flex justify-between text-slate-300">
-              <span>2 Utilitas dimiliki (PLN + PDAM)</span>
-              <strong className="text-emerald-400">10 × Angka Dadu</strong>
-            </div>
-          </div>
-        )}
-
+        {/* Owner Quick Actions */}
         {isOwner && (
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2">
             {tile.type === 'property' && (
               <>
                 <button
                   type="button"
                   disabled={!canBuild}
                   onClick={() => onAction({ action: 'build-house', tileIndex })}
-                  className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                     canBuild
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-lg'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <ArrowUpCircle className="w-3.5 h-3.5" />
-                  {prop?.houses === 4 ? `Hotel ($${tile.houseCost})` : `Rumah ($${tile.houseCost})`}
+                  <ArrowUpCircle className="w-4 h-4" />
+                  {prop?.houses === 4
+                    ? `Bangun Hotel (${formatRupiah(tile.houseCost || 0, true)})`
+                    : `Bangun Rumah (${formatRupiah(tile.houseCost || 0, true)})`}
                 </button>
                 <button
                   type="button"
                   disabled={!canSell}
                   onClick={() => onAction({ action: 'sell-house', tileIndex })}
-                  className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                     canSell
-                      ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                      ? 'bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-lg'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <ArrowDownCircle className="w-3.5 h-3.5" />
-                  Jual (+${Math.floor((tile.houseCost || 0) / 2)})
+                  <ArrowDownCircle className="w-4 h-4" />
+                  Jual (+{formatRupiah(Math.floor((tile.houseCost || 0) / 2), true)})
                 </button>
               </>
             )}
@@ -199,28 +292,28 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                 type="button"
                 disabled={!canMortgage}
                 onClick={() => onAction({ action: 'mortgage-property', tileIndex })}
-                className={`col-span-2 py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                   canMortgage
                     ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
                     : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                 }`}
               >
-                <Landmark className="w-3.5 h-3.5" />
-                Gadaikan (+${tile.mortgageValue})
+                <Landmark className="w-4 h-4" />
+                Gadaikan (+{formatRupiah(tile.mortgageValue || 0)})
               </button>
             ) : (
               <button
                 type="button"
                 disabled={!canUnmortgage}
                 onClick={() => onAction({ action: 'unmortgage-property', tileIndex })}
-                className={`col-span-2 py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                   canUnmortgage
-                    ? 'bg-sky-600 hover:bg-sky-500 text-white'
+                    ? 'bg-sky-600 hover:bg-sky-500 text-white shadow-lg'
                     : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                 }`}
               >
-                <Landmark className="w-3.5 h-3.5" />
-                Tebus Gadai (-${unmortgageCost})
+                <Landmark className="w-4 h-4" />
+                Tebus Gadai (-{formatRupiah(unmortgageCost)})
               </button>
             )}
           </div>
@@ -254,45 +347,55 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
     .sort((a, b) => a.tileIndex - b.tileIndex);
 
   const myPlayer = gameState.players[myPlayerId];
-  const canManage = isMyTurn && (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
+  const canManage =
+    isMyTurn &&
+    (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="🏘️ Kelola Properti & Bangunan">
-      <div className="flex flex-col gap-3 max-h-[65vh] overflow-y-auto pr-1">
-        <div className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-slate-900 border border-slate-800">
-          <span className="text-slate-300">
-            Uang Tunai: <strong className="text-emerald-400">${myPlayer?.cash || 0}</strong>
-          </span>
-          <span className="text-slate-400">
-            🏠 {gameState.availableHouses} • 🏨 {gameState.availableHotels}
-          </span>
+    <Modal isOpen={isOpen} onClose={onClose} title="🏘️ Portofolio Properti & Bangunan">
+      <div className="flex flex-col gap-3 max-h-[68vh] overflow-y-auto pr-1">
+        {/* Top Summary Strip */}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="px-3 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+            <span className="text-[10px] text-slate-400 font-bold block">Uang Tunai Anda</span>
+            <strong className="text-sm text-emerald-400">{formatRupiah(myPlayer?.cash || 0)}</strong>
+          </div>
+          <div className="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] text-slate-400 font-bold block">Stok Bank</span>
+              <strong className="text-xs text-amber-300">
+                🏠 {gameState.availableHouses} • 🏨 {gameState.availableHotels}
+              </strong>
+            </div>
+            <Sparkles className="w-4 h-4 text-amber-400/60" />
+          </div>
         </div>
 
         {myProps.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-400">
-            Anda belum memiliki properti apa pun.
+          <div className="p-8 text-center rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+            Anda belum memiliki sertifikat properti apa pun.
           </div>
         ) : (
           myProps.map((prop) => {
             const tile = MONOPOLY_BOARD_TILES[prop.tileIndex];
             if (!tile) return null;
-            const groupHex = tile.group ? MONOPOLY_GROUP_META[tile.group].hex : '#475569';
-            const ownsFull =
-              tile.group &&
-              MONOPOLY_GROUP_META[tile.group].tileIndices.every(
-                (idx) => gameState.properties[idx]?.ownerId === myPlayerId
-              );
-            const groupMortgaged =
-              tile.group &&
-              MONOPOLY_GROUP_META[tile.group].tileIndices.some((idx) => gameState.properties[idx]?.isMortgaged);
-            const groupHouses =
-              tile.group &&
-              MONOPOLY_GROUP_META[tile.group].tileIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
-            const minH = tile.group
-              ? Math.min(...MONOPOLY_GROUP_META[tile.group].tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+            const groupMeta = tile.group ? MONOPOLY_GROUP_META[tile.group] : null;
+            const groupHex = groupMeta ? groupMeta.hex : '#475569';
+            const ownedInGroup = groupMeta
+              ? groupMeta.tileIndices.filter((idx) => gameState.properties[idx]?.ownerId === myPlayerId).length
               : 0;
-            const maxH = tile.group
-              ? Math.max(...MONOPOLY_GROUP_META[tile.group].tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+            const ownsFull = Boolean(groupMeta && ownedInGroup === groupMeta.tileIndices.length);
+            const groupMortgaged = Boolean(
+              groupMeta && groupMeta.tileIndices.some((idx) => gameState.properties[idx]?.isMortgaged)
+            );
+            const groupHouses = Boolean(
+              groupMeta && groupMeta.tileIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0)
+            );
+            const minH = groupMeta
+              ? Math.min(...groupMeta.tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+              : 0;
+            const maxH = groupMeta
+              ? Math.max(...groupMeta.tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
               : 0;
 
             const canBuild =
@@ -317,16 +420,27 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
             return (
               <div
                 key={prop.tileIndex}
-                className="p-2.5 rounded-xl bg-surface-elevated border border-slate-700/80 flex items-center justify-between gap-2"
+                className="p-3 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center justify-between gap-2.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-3 h-9 rounded-md shrink-0" style={{ backgroundColor: groupHex }} />
+                  <div
+                    className="w-9 h-10 rounded-xl flex items-center justify-center text-lg border border-white/20 shrink-0 shadow"
+                    style={{ backgroundColor: groupHex }}
+                  >
+                    {tile.cityBadge || '🏘️'}
+                  </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-black text-white truncate">{tile.name}</span>
-                      {ownsFull && (
-                        <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                          1 SET
+                      {groupMeta && (
+                        <span
+                          className={`text-[8px] font-black px-1.5 py-0.5 rounded border ${
+                            ownsFull
+                              ? 'bg-amber-500/25 text-amber-200 border-amber-400/50'
+                              : 'bg-slate-800 text-slate-400 border-slate-700'
+                          }`}
+                        >
+                          {ownsFull ? '👑 1 SET' : `${ownedInGroup}/${groupMeta.tileIndices.length}`}
                         </span>
                       )}
                       {prop.isMortgaged && (
@@ -335,19 +449,21 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-400 flex items-center gap-2">
+                    <div className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
                       <span>
                         {prop.houses === 5
                           ? '🏨 1 Hotel'
                           : prop.houses > 0
-                          ? `🏠 ${prop.houses} Rumah`
+                          ? `${'🏠'.repeat(prop.houses)} (${prop.houses})`
                           : tile.type === 'property'
                           ? 'Tanah kosong'
                           : tile.type === 'railroad'
                           ? '🚂 Stasiun'
                           : '⚡ Utilitas'}
                       </span>
-                      {tile.houseCost && <span>• Bangun: ${tile.houseCost}</span>}
+                      {tile.houseCost && (
+                        <span className="text-sky-300 font-bold">• Bangun: {formatRupiah(tile.houseCost, true)}</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -360,9 +476,9 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         disabled={!canBuild}
                         onClick={() => onAction({ action: 'build-house', tileIndex: prop.tileIndex })}
                         title={prop.houses === 4 ? 'Upgrade Hotel' : 'Tambah Rumah'}
-                        className={`px-2 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                           canBuild
-                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
                             : 'bg-slate-800 text-slate-600 cursor-not-allowed'
                         }`}
                       >
@@ -373,9 +489,9 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         disabled={!canSell}
                         onClick={() => onAction({ action: 'sell-house', tileIndex: prop.tileIndex })}
                         title="Jual 1 Bangunan"
-                        className={`px-2 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                        className={`px-2 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                           canSell
-                            ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow'
                             : 'bg-slate-800 text-slate-600 cursor-not-allowed'
                         }`}
                       >
@@ -388,7 +504,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       type="button"
                       disabled={!canMortgage}
                       onClick={() => onAction({ action: 'mortgage-property', tileIndex: prop.tileIndex })}
-                      className={`px-2 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                         canMortgage
                           ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
                           : 'bg-slate-800 text-slate-600 cursor-not-allowed'
@@ -401,13 +517,13 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       type="button"
                       disabled={!canUnmortgage}
                       onClick={() => onAction({ action: 'unmortgage-property', tileIndex: prop.tileIndex })}
-                      className={`px-2 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                         canUnmortgage
                           ? 'bg-sky-600 hover:bg-sky-500 text-white'
                           : 'bg-slate-800 text-slate-600 cursor-not-allowed'
                       }`}
                     >
-                      Tebus ${unmortgageCost}
+                      Tebus {formatRupiah(unmortgageCost, true)}
                     </button>
                   )}
                 </div>

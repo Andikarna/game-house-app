@@ -9,6 +9,7 @@ import {
   MONOPOLY_CHANCE_CARDS,
   MONOPOLY_COMMUNITY_CARDS,
   MONOPOLY_PLAYER_LIMITS,
+  formatRupiah,
 } from '@gamehouse/shared';
 
 function makePlayer(id: string, idx: number, isBot = false): Player {
@@ -48,6 +49,9 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     MONOPOLY_BOARD_TILES.forEach((tile, idx) => {
       assert.strictEqual(tile.index, idx);
     });
+    assert.strictEqual(formatRupiah(1_500_000, true), 'Rp 1,5jt');
+    assert.strictEqual(formatRupiah(60_000, true), 'Rp 60rb');
+    assert.strictEqual(formatRupiah(200_000), 'Rp 200.000');
   });
 
   it('should enforce 4-6 players in Room.canStartGame and fillBots', () => {
@@ -127,11 +131,11 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     const cashBeforeMortgage = game.getState().players['p1'].cash;
     game.handleInput('p1', { action: 'mortgage-property', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].isMortgaged, true);
-    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage + 30);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage + 30_000);
 
     game.handleInput('p1', { action: 'unmortgage-property', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].isMortgaged, false);
-    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3); // 30 - 33 = -3
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3_000); // 30rb - 33rb = -3rb
   });
 
   it('should run live auction when player declines to buy and award to highest bidder', () => {
@@ -141,20 +145,20 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
 
     const st = game.getState();
     st.phase = 'buy_decision';
-    st.pendingTileIndex = 6; // Kemang ($100)
+    st.pendingTileIndex = 6; // Kemang (Rp 100.000)
     game.restoreState(st);
 
     game.handleInput('p1', { action: 'start-auction' });
     assert.strictEqual(game.getState().phase, 'auction');
 
-    game.handleInput('p2', { action: 'auction-bid', amount: 60 });
+    game.handleInput('p2', { action: 'auction-bid', amount: 60_000 });
     game.handleInput('p1', { action: 'auction-pass' });
     game.handleInput('p3', { action: 'auction-pass' });
     game.handleInput('p4', { action: 'auction-pass' });
 
     const after = game.getState();
     assert.strictEqual(after.properties[6].ownerId, 'p2');
-    assert.strictEqual(after.players['p2'].cash, 1500 - 60);
+    assert.strictEqual(after.players['p2'].cash, 1_500_000 - 60_000);
     assert.strictEqual(after.phase, 'turn_end');
   });
 
@@ -173,7 +177,7 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.handleInput('p1', {
       action: 'propose-trade',
       toPlayerId: 'p2',
-      offerCash: 100,
+      offerCash: 100_000,
       offerProperties: [1],
       offerJailCards: 1,
       requestCash: 0,
@@ -188,8 +192,8 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(after.pendingTrade, null);
     assert.strictEqual(after.properties[6].ownerId, 'p1');
     assert.strictEqual(after.properties[1].ownerId, 'p2');
-    assert.strictEqual(after.players['p1'].cash, 1400);
-    assert.strictEqual(after.players['p2'].cash, 1600);
+    assert.strictEqual(after.players['p1'].cash, 1_400_000);
+    assert.strictEqual(after.players['p2'].cash, 1_600_000);
     assert.strictEqual(after.players['p2'].jailFreeCards, 1);
   });
 
@@ -219,7 +223,7 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     st2.debt = {
       debtorId: 'p1',
       creditorId: 'p2',
-      amount: 2000,
+      amount: 2_000_000,
       reason: 'Sewa Bundaran HI',
       doublesPendingAfterPay: false,
     };

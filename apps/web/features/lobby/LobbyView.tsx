@@ -333,13 +333,13 @@ export const LobbyView: React.FC = () => {
   const monopolyModes: { id: GameMode; title: string; desc: string; icon: string }[] = [
     {
       id: 'monopoli-klasik',
-      title: 'Monopoli Klasik ($1,500)',
+      title: 'Monopoli Klasik (Rp 1,5 Jt)',
       desc: 'Aturan resmi 4–6 pemain! Lelang, gadai, bangun rumah & hotel sampai 1 taipan tersisa.',
       icon: '🎩',
     },
     {
       id: 'monopoli-cepat',
-      title: 'Mode Cepat ($1,800 + Jackpot)',
+      title: 'Mode Cepat (Rp 1,8 Jt + Jackpot)',
       desc: 'Mulai dengan 1 properti acak & dana Jackpot Parkir Bebas!',
       icon: '⚡',
     },
@@ -432,9 +432,9 @@ export const LobbyView: React.FC = () => {
     },
     monopoli: {
       title: 'Monopoli Nusantara',
-      subtitle: 'Papan 40 Petak 4–6 Pemain • Lelang, Rumah/Hotel & Trade Aset',
+      subtitle: 'Papan 2.5D 40 Petak (4–6 Pemain) • Ekonomi Rupiah, Lelang & Trade',
       icon: '🎩',
-      banner: '/assets/gameplay/ludo_party_banner.jpg',
+      banner: '/assets/gameplay/monopoli_party_banner.jpg',
       unitLabel: 'Taipan',
       orbTop: 'bg-amber-500/20',
       orbBottom: 'bg-emerald-500/15',

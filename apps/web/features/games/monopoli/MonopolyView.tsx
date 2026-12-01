@@ -6,6 +6,8 @@ import {
   MonopolyGameState,
   MONOPOLY_BOARD_TILES,
   MONOPOLY_GROUP_META,
+  MONOPOLY_PLAYER_LIMITS,
+  formatRupiah,
 } from '@gamehouse/shared';
 import { MonopolyBoard25D } from './MonopolyBoard25D';
 import { MonopolyDice } from './MonopolyDice';
@@ -30,6 +32,9 @@ import {
   ArrowLeftRight,
   ScrollText,
   AlertTriangle,
+  Sparkles,
+  Gavel,
+  Eye,
 } from 'lucide-react';
 
 export const MonopolyView: React.FC = () => {
@@ -100,7 +105,7 @@ export const MonopolyView: React.FC = () => {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-950 text-slate-400 gap-3">
         <span className="text-4xl animate-bounce">🎩</span>
-        <span className="font-bold text-sm">Menyiapkan Papan Monopoli Nusantara...</span>
+        <span className="font-bold text-sm">Menyiapkan Papan Monopoli 2.5D...</span>
       </div>
     );
   }
@@ -111,22 +116,25 @@ export const MonopolyView: React.FC = () => {
   const currentTurnPlayer = monoState.players[monoState.currentTurnPlayerId];
   const pendingTile =
     monoState.pendingTileIndex !== null ? MONOPOLY_BOARD_TILES[monoState.pendingTileIndex] : null;
-  const pendingGroupColor = pendingTile?.group ? MONOPOLY_GROUP_META[pendingTile.group].hex : '#0ea5e9';
+  const pendingGroupMeta = pendingTile?.group ? MONOPOLY_GROUP_META[pendingTile.group] : null;
   const canAffordPending = Boolean(pendingTile?.price && myPlayer && myPlayer.cash >= pendingTile.price);
 
   return (
     <div className="min-h-screen w-full bg-slate-950 text-white flex flex-col items-center justify-between p-2 sm:p-4 pb-6 overflow-x-hidden relative select-none">
-      {/* Ambient Emerald & Gold Glow */}
-      <div className="absolute top-1/4 -left-32 w-80 h-80 bg-emerald-600/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute top-1/4 -right-32 w-80 h-80 bg-amber-500/12 rounded-full blur-3xl pointer-events-none" />
+      {/* Ambient Luxury Tabletop Glow */}
+      <div className="absolute top-1/4 -left-32 w-96 h-96 bg-emerald-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 -right-32 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-96 h-96 bg-teal-600/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* 1. TOP HEADER */}
-      <header className="w-full max-w-6xl flex items-center justify-between px-3 py-2 rounded-2xl bg-surface/85 backdrop-blur-md border border-slate-700/60 shadow-lg z-20 mb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xl sm:text-2xl">🎩</span>
+      <header className="w-full max-w-6xl flex items-center justify-between px-3.5 py-2 rounded-2xl bg-surface/85 backdrop-blur-md border border-amber-500/25 shadow-lg z-20 mb-2">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-xl">
+            🎩
+          </div>
           <div>
             <h3 className="text-xs sm:text-sm font-black text-white leading-tight">
-              Monopoli Nusantara
+              Monopoli Nusantara 2.5D
             </h3>
             <span className="text-[10px] text-slate-400 font-mono">
               Room: <strong className="text-amber-400 font-black">{room?.code}</strong> •{' '}
@@ -139,7 +147,8 @@ export const MonopolyView: React.FC = () => {
           <button
             type="button"
             onClick={() => setIs25D((v) => !v)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-black transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-black transition-colors cursor-pointer"
+            title={is25D ? 'Ubah ke Tampilan Datar (2D)' : 'Ubah ke Tampilan 2.5D'}
           >
             {is25D ? <Box className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
             <span className="hidden sm:inline">{is25D ? '2.5D' : '2D'}</span>
@@ -177,9 +186,9 @@ export const MonopolyView: React.FC = () => {
         <ActiveVoteKickBanner />
       </div>
 
-      {/* 3. MAIN ARENA (BOARD + CONTROL SIDEBAR) */}
+      {/* 3. MAIN ARENA (2.5D BOARD + LUXURY COMMAND SIDEBAR) */}
       <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-4 items-start z-10 flex-1">
-        {/* Left/Center: 2.5D Monopoly Board */}
+        {/* Left: 2.5D Board */}
         <div className="lg:col-span-7 flex flex-col items-center gap-2">
           <MonopolyBoard25D
             gameState={monoState}
@@ -190,21 +199,22 @@ export const MonopolyView: React.FC = () => {
             onAnimationBusyChange={setIsAnimatingBoard}
           />
           <p className="text-[11px] text-slate-400 text-center">
-            💡 Klik petak di papan untuk melihat detail harga sewa, rumah, dan gadai.
+            💡 Klik petak kota mana saja di papan untuk melihat <strong className="text-amber-300">Sertifikat Properti & Tarif Sewa</strong>.
           </p>
         </div>
 
-        {/* Right: Turn Action Dock, Cards, Auction, Logs */}
+        {/* Right: Command Dock */}
         <div className="lg:col-span-5 flex flex-col gap-3">
-          {/* Status Banner */}
-          <div className="p-3 rounded-2xl bg-surface/90 border border-slate-700/70 shadow-lg">
+          {/* Active Turn & Wallet Card */}
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900/95 to-slate-900 border border-amber-500/30 shadow-xl">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-400">
-                {isMyTurn ? '🔥 Giliran Anda!' : `⏳ Giliran ${currentTurnPlayer?.nickname || 'Pemain'}`}
+              <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-400">
+                <Sparkles className="w-3.5 h-3.5" />
+                {isMyTurn ? 'Giliran Anda!' : `Giliran ${currentTurnPlayer?.nickname || 'Pemain'}`}
               </span>
               {myPlayer && !myPlayer.isBankrupt && (
                 <span className="text-[11px] font-bold text-slate-300">
-                  Kekayaan: <strong className="text-emerald-400">${myPlayer.netWorth}</strong>
+                  Aset: <strong className="text-emerald-400">{formatRupiah(myPlayer.netWorth, true)}</strong>
                 </span>
               )}
             </div>
@@ -229,56 +239,58 @@ export const MonopolyView: React.FC = () => {
             onPass={() => sendAction({ action: 'auction-pass' })}
           />
 
-          {/* Last Drawn Card Highlight */}
+          {/* Drawn Chance / Community Chest Card */}
           {monoState.lastCard && (
             <div
-              className={`p-3 rounded-2xl border shadow-lg ${
+              className={`p-3.5 rounded-2xl border-2 shadow-lg ${
                 monoState.lastCard.deck === 'chance'
-                  ? 'bg-orange-950/50 border-orange-500/50'
-                  : 'bg-sky-950/50 border-sky-500/50'
+                  ? 'bg-gradient-to-br from-orange-950/75 to-slate-950 border-orange-400/60'
+                  : 'bg-gradient-to-br from-sky-950/75 to-slate-950 border-sky-400/60'
               }`}
             >
-              <div className="flex items-center gap-2 text-xs font-black text-white mb-0.5">
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-white/85 mb-1">
                 <span>{monoState.lastCard.deck === 'chance' ? '❓ KARTU KESEMPATAN' : '📦 KARTU DANA UMUM'}</span>
+                <span className="px-1.5 py-0.5 rounded bg-white/10">BARU DITARIK</span>
               </div>
               <h4 className="text-sm font-black text-amber-300">{monoState.lastCard.title}</h4>
-              <p className="text-xs text-slate-200 mt-0.5">{monoState.lastCard.description}</p>
+              <p className="text-xs text-slate-200 mt-0.5 leading-snug">{monoState.lastCard.description}</p>
             </div>
           )}
 
-          {/* Turn Action Controls */}
-          <div className="p-3.5 rounded-2xl bg-surface/90 border border-slate-700/70 shadow-xl flex flex-col gap-3">
+          {/* Dual 3D Cube Dice + Turn Action Controls */}
+          <div className="p-3.5 rounded-2xl bg-surface/90 border border-slate-700/75 shadow-xl flex flex-col gap-3">
             <MonopolyDice
               dice={monoState.dice}
+              moveSeq={monoState.lastMove?.seq || 0}
               canRoll={monoState.phase === 'roll'}
               isMyTurn={isMyTurn}
               turnColor={monoState.currentTurnColor}
               turnTimeRemaining={monoState.turnTimeRemaining}
               isBusy={isAnimatingBoard}
               onRoll={() => sendAction({ action: 'roll-dice' })}
-              label={myPlayer?.inJail && monoState.phase === 'roll' ? 'Lempar (Cari Kembar)' : undefined}
+              label={myPlayer?.inJail && monoState.phase === 'roll' ? 'LEMPAR (CARI KEMBAR)' : undefined}
             />
 
             {/* Jail Quick Actions */}
             {isMyTurn && monoState.phase === 'roll' && myPlayer?.inJail && !isAnimatingBoard && (
-              <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-800">
+              <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
                 <button
                   type="button"
-                  disabled={myPlayer.cash < 50}
+                  disabled={myPlayer.cash < MONOPOLY_PLAYER_LIMITS.jailBail}
                   onClick={() => sendAction({ action: 'pay-jail-bail' })}
                   className={`flex-1 py-2 px-3 rounded-xl text-xs font-black cursor-pointer ${
-                    myPlayer.cash >= 50
-                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                    myPlayer.cash >= MONOPOLY_PLAYER_LIMITS.jailBail
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  💵 Bayar Jaminan $50
+                  💵 Bayar Jaminan ({formatRupiah(MONOPOLY_PLAYER_LIMITS.jailBail, true)})
                 </button>
                 {myPlayer.jailFreeCards > 0 && (
                   <button
                     type="button"
                     onClick={() => sendAction({ action: 'use-jail-card' })}
-                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer shadow"
                   >
                     🎫 Pakai Kartu Bebas
                   </button>
@@ -286,62 +298,88 @@ export const MonopolyView: React.FC = () => {
               </div>
             )}
 
-            {/* Buy or Auction Prompt */}
+            {/* Luxury Title Deed Buy / Auction Card */}
             {isMyTurn && monoState.phase === 'buy_decision' && pendingTile && !isAnimatingBoard && (
-              <div className="p-3 rounded-xl bg-slate-900 border border-amber-500/40 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-3 h-7 rounded"
-                      style={{ backgroundColor: pendingGroupColor }}
-                    />
-                    <div>
-                      <h4 className="text-xs sm:text-sm font-black text-white">{pendingTile.name}</h4>
-                      <span className="text-[11px] text-emerald-400 font-bold">Harga: ${pendingTile.price}</span>
+              <div className="rounded-2xl overflow-hidden border-2 border-amber-400/60 bg-slate-900 shadow-2xl">
+                <div
+                  className="px-3.5 py-2.5 flex items-center justify-between text-white"
+                  style={{
+                    background: pendingGroupMeta
+                      ? `linear-gradient(135deg, ${pendingGroupMeta.hex}, #0f172a 140%)`
+                      : 'linear-gradient(135deg, #334155, #0f172a)',
+                  }}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xl">{pendingTile.cityBadge || '🏠'}</span>
+                    <div className="min-w-0">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-white/80 block">
+                        {pendingGroupMeta ? `Kompleks ${pendingGroupMeta.label}` : 'Properti Tersedia'}
+                      </span>
+                      <h4 className="text-sm font-black truncate">{pendingTile.name}</h4>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedTileIndex(pendingTile.index)}
-                    className="text-[10px] font-bold text-sky-400 hover:underline cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-black/35 hover:bg-black/55 text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
                   >
-                    Detail Sewa
+                    <Eye className="w-3 h-3" /> Detail Sewa
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={!canAffordPending}
-                    onClick={() => sendAction({ action: 'buy-property' })}
-                    className={`py-2 px-3 rounded-xl text-xs font-black cursor-pointer ${
-                      canAffordPending
-                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                    }`}
-                  >
-                    💰 Beli (${pendingTile.price})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendAction({ action: 'start-auction' })}
-                    className="py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black cursor-pointer"
-                  >
-                    🔨 Lelang
-                  </button>
+                <div className="p-3 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400 font-bold">Harga Beli:</span>
+                    <strong className="text-base text-emerald-400 font-black">
+                      {formatRupiah(pendingTile.price || 0)}
+                    </strong>
+                  </div>
+                  {pendingTile.rent && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-300 bg-slate-950/70 px-2.5 py-1.5 rounded-xl border border-slate-800">
+                      <span>Sewa Dasar / Hotel:</span>
+                      <strong className="text-amber-300">
+                        {formatRupiah(pendingTile.rent[0], true)} /{' '}
+                        {formatRupiah(pendingTile.rent[pendingTile.rent.length - 1], true)}
+                      </strong>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={!canAffordPending}
+                      onClick={() => sendAction({ action: 'buy-property' })}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-black cursor-pointer ${
+                        canAffordPending
+                          ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-lg'
+                          : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      💰 Beli ({formatRupiah(pendingTile.price || 0, true)})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendAction({ action: 'start-auction' })}
+                      className="py-2.5 px-3 rounded-xl bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-xs font-black flex items-center justify-center gap-1 cursor-pointer shadow-lg"
+                    >
+                      <Gavel className="w-3.5 h-3.5" /> Lelang
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
 
             {/* Debt Resolution Panel */}
             {isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !isAnimatingBoard && (
-              <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/60 flex flex-col gap-2">
+              <div className="p-3.5 rounded-2xl bg-rose-950/55 border-2 border-rose-500/70 flex flex-col gap-2.5 shadow-xl">
                 <div className="flex items-center gap-2 text-rose-300 text-xs font-black">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>Hutang Wajib: ${monoState.debt.amount} ({monoState.debt.reason})</span>
+                  <span>
+                    Hutang Wajib: {formatRupiah(monoState.debt.amount)} ({monoState.debt.reason})
+                  </span>
                 </div>
-                <p className="text-[11px] text-slate-300">
-                  Uang tunai Anda (${myPlayer?.cash || 0}) belum cukup. Jual rumah atau gadaikan properti dulu, lalu lunasi!
+                <p className="text-[11px] text-slate-200 leading-snug">
+                  Tunai Anda ({formatRupiah(myPlayer?.cash || 0)}) belum mencukupi. Jual bangunan atau gadaikan properti Anda melalui tombol <strong className="text-emerald-300">Properti</strong>, lalu klik Bayar!
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -350,26 +388,26 @@ export const MonopolyView: React.FC = () => {
                     onClick={() => sendAction({ action: 'pay-debt' })}
                     className={`py-2 px-3 rounded-xl text-xs font-black cursor-pointer ${
                       myPlayer && myPlayer.cash >= monoState.debt.amount
-                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
                         : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                     }`}
                   >
-                    💸 Bayar ${monoState.debt.amount}
+                    💸 Bayar {formatRupiah(monoState.debt.amount, true)}
                   </button>
                   <button
                     type="button"
                     onClick={() => sendAction({ action: 'declare-bankruptcy' })}
-                    className="py-2 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-black cursor-pointer"
+                    className="py-2 px-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-black cursor-pointer shadow"
                   >
-                    🏳️ Nyatakan Bangkrut
+                    🏳️ Bangkrut
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Management, Trade & End Turn Buttons */}
+            {/* Management, Trade & End Turn Controls */}
             {myPlayer && !myPlayer.isBankrupt && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsPortfolioOpen(true)}
@@ -395,7 +433,7 @@ export const MonopolyView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => sendAction({ action: 'end-turn' })}
-                    className="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-lg shadow-indigo-500/20 cursor-pointer"
+                    className="col-span-2 sm:col-span-1 py-2 px-3 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 hover:from-indigo-400 hover:to-indigo-600 text-white text-xs font-black shadow-lg shadow-indigo-500/25 cursor-pointer"
                   >
                     ✅ Akhiri Giliran
                   </button>

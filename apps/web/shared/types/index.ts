@@ -613,6 +613,8 @@ export interface MonopolyTileDef {
   index: number;
   name: string;
   shortName: string;
+  cityBadge?: string;
+  subtitle?: string;
   type: MonopolyTileType;
   group?: MonopolyColorGroup;
   price?: number;

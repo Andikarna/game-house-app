@@ -625,12 +625,16 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
             <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 z-20" />
 
             <div className="flex flex-col flex-1">
-              <div className="relative w-full aspect-[16/9] sm:h-64 bg-gradient-to-br from-emerald-950 via-slate-900 to-amber-950 overflow-hidden flex items-center justify-center">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(250,204,21,0.2),transparent_65%)]" />
-                <div className="text-7xl sm:text-8xl select-none group-hover:scale-110 transition-transform duration-500 drop-shadow-2xl">
-                  🎩🏠
-                </div>
+              {/* Visual Banner Area */}
+              <div className="relative w-full aspect-[16/9] sm:h-64 bg-slate-950 overflow-hidden">
+                <img
+                  src="/assets/gameplay/monopoli_party_banner.jpg"
+                  alt="Monopoli Nusantara"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out opacity-95"
+                />
+                {/* Vignette Gradients */}
                 <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/35 to-transparent z-10" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent z-10 pointer-events-none" />
 
                 <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-wrap gap-1.5 sm:gap-2 z-20">
                   <span className="px-3 py-1 rounded-full bg-emerald-500/90 text-white text-[11px] font-black uppercase tracking-wider backdrop-blur-md shadow-md flex items-center gap-1.5">
@@ -638,7 +642,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                     Baru &amp; Siap
                   </span>
                   <span className="px-2.5 py-1 rounded-full bg-amber-500/90 text-slate-950 text-[11px] font-black tracking-wider backdrop-blur-md border border-white/20">
-                    ✨ Karakter 3D Berjalan
+                    ✨ Papan 2.5D &amp; Karakter 3D
                   </span>
                 </div>
 
@@ -656,14 +660,14 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                     </h3>
                   </div>
                   <p className="text-xs sm:text-sm font-semibold text-amber-300 drop-shadow">
-                    Beli Kota, Lelang, Bangun Hotel &amp; Negosiasi Trade!
+                    Beli Kota Rupiah, Lelang, Bangun Hotel &amp; Negosiasi Trade!
                   </p>
                 </div>
               </div>
 
               <div className="p-5 sm:p-7 space-y-4 sm:space-y-5 flex-1 flex flex-col justify-between">
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed min-h-[48px]">
-                  Permainan Monopoli klasik 40 petak lengkap untuk 4–6 pemain! Karakter 3D berjalan keliling papan, lengkap dengan Lelang, Rumah &amp; Hotel, Gadai, Penjara, Kartu Kesempatan/Dana Umum, Trade, dan Kebangkrutan.
+                  Permainan Monopoli klasik 40 petak kota Nusantara lengkap untuk 4–6 pemain dengan mata uang Rupiah! Karakter 3D berjalan keliling papan 2.5D, 2 Dadu 3D, Lelang, Rumah &amp; Hotel, Gadai, Penjara, dan Trade!
                 </p>
 
                 <div className="grid grid-cols-3 gap-2 text-xs">
@@ -678,7 +682,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                     <Repeat className="w-4 h-4 text-emerald-400 shrink-0" />
                     <div>
                       <div className="font-bold text-white text-[11px] sm:text-xs">Lelang &amp; Trade</div>
-                      <div className="text-[10px] text-slate-400">Negosiasi Aset</div>
+                      <div className="text-[10px] text-slate-400">Ekonomi Rupiah</div>
                     </div>
                   </div>
                   <div className="p-2.5 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center gap-2">
@@ -693,7 +697,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGa
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   <span className="text-[11px] font-bold text-slate-400 mr-1">Mode:</span>
                   <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold">
-                    Klasik ($1,500)
+                    Klasik (Rp 1,5 Jt)
                   </span>
                   <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold">
                     Mode Cepat (Jackpot Parkir ⚡)
