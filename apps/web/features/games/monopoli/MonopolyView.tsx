@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../../../stores/useGameStore';
 import {
   MonopolyGameState,
@@ -16,6 +17,7 @@ import { MonopolyAuctionPanel } from './MonopolyAuctionPanel';
 import { MonopolyTileInspectorModal, MonopolyPortfolioModal } from './MonopolyPropertyModal';
 import { MonopolyTradeModal, IncomingTradeBanner } from './MonopolyTradeModal';
 import { MonopolyResultModal } from './MonopolyResultModal';
+import { MonopolyEventPopup } from './MonopolyEventPopup';
 import { LudoChatBox } from '../ludo/LudoChatBox';
 import { VoteKickModal, ActiveVoteKickBanner } from '../ludo/VoteKickModal';
 import { EmotePicker } from '../../../components/emotes/EmotePicker';
@@ -70,13 +72,7 @@ export const MonopolyView: React.FC = () => {
     if (!newestLog || newestLog.id === lastLogIdRef.current) return;
     lastLogIdRef.current = newestLog.id;
 
-    if (newestLog.type === 'buy' || newestLog.type === 'build') {
-      soundManager.playBuildHouse();
-    } else if (newestLog.type === 'card') {
-      soundManager.playCardDraw();
-    } else if (newestLog.type === 'bankrupt') {
-      addToast(newestLog.text, 'warning');
-    } else if (newestLog.type === 'trade' && mono.pendingTrade?.toPlayerId === playerId) {
+    if (newestLog.type === 'trade' && mono.pendingTrade?.toPlayerId === playerId) {
       addToast(newestLog.text, 'info');
     }
   }, [gameState, addToast, playerId]);
@@ -185,7 +181,18 @@ export const MonopolyView: React.FC = () => {
       </header>
 
       {/* 2. PLAYER STRIP (4-6 PLAYERS) */}
-      <MonopolyTurnHUD gameState={monoState} myPlayerId={playerId} />
+      <MonopolyTurnHUD
+        gameState={monoState}
+        myPlayerId={playerId}
+        isAnimatingBoard={isAnimatingBoard}
+      />
+
+      {/* Animated Money, Rent, Property & 3D Card Popups */}
+      <MonopolyEventPopup
+        gameState={monoState}
+        myPlayerId={playerId}
+        isAnimatingBoard={isAnimatingBoard}
+      />
 
       <div className="w-full max-w-6xl z-20 mb-2">
         <ActiveVoteKickBanner />
@@ -264,22 +271,30 @@ export const MonopolyView: React.FC = () => {
           />
 
           {/* Drawn Chance / Community Chest Card */}
-          {monoState.lastCard && (
-            <div
-              className={`p-3.5 rounded-2xl border-2 shadow-lg ${
-                monoState.lastCard.deck === 'chance'
-                  ? 'bg-gradient-to-br from-orange-950/75 to-slate-950 border-orange-400/60'
-                  : 'bg-gradient-to-br from-sky-950/75 to-slate-950 border-sky-400/60'
-              }`}
-            >
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-white/85 mb-1">
-                <span>{monoState.lastCard.deck === 'chance' ? '❓ KARTU KESEMPATAN' : '📦 KARTU DANA UMUM'}</span>
-                <span className="px-1.5 py-0.5 rounded bg-white/10">BARU DITARIK</span>
-              </div>
-              <h4 className="text-sm font-black text-amber-300">{monoState.lastCard.title}</h4>
-              <p className="text-xs text-slate-200 mt-0.5 leading-snug">{monoState.lastCard.description}</p>
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {monoState.lastCard && !isAnimatingBoard && (
+              <motion.div
+                key={`sidebar-card-${monoState.lastCard.id}-${monoState.lastMove?.seq || 0}`}
+                initial={{ opacity: 0, rotateY: 75, scale: 0.9 }}
+                animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+                style={{ perspective: 900 }}
+                className={`p-3.5 rounded-2xl border-2 shadow-lg relative overflow-hidden ${
+                  monoState.lastCard.deck === 'chance'
+                    ? 'bg-gradient-to-br from-orange-950/75 to-slate-950 border-orange-400/60'
+                    : 'bg-gradient-to-br from-sky-950/75 to-slate-950 border-sky-400/60'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-white/85 mb-1">
+                  <span>{monoState.lastCard.deck === 'chance' ? '❓ KARTU KESEMPATAN' : '📦 KARTU DANA UMUM'}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/15 animate-pulse">BARU DITARIK</span>
+                </div>
+                <h4 className="text-sm font-black text-amber-300">{monoState.lastCard.title}</h4>
+                <p className="text-xs text-slate-200 mt-0.5 leading-snug">{monoState.lastCard.description}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Dual 3D Cube Dice + Turn Action Controls */}
           <div className="p-3.5 rounded-2xl bg-surface/90 border border-slate-700/75 shadow-xl flex flex-col gap-3">

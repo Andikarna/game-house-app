@@ -182,6 +182,8 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   const activeAnimRef = useRef<ActivePawnAnim | null>(null);
   const lastQueuedSeqRef = useRef<number>(gameState.lastMove?.seq || 0);
   const visualPositionsRef = useRef<Record<string, number>>({});
+  const settledCashRef = useRef<Record<string, number>>({});
+  const pendingGoAdjustedPlayerRef = useRef<string | null>(null);
   const particlesRef = useRef<ParticleFX[]>([]);
   const bannersRef = useRef<FloatingBannerFX[]>([]);
   const wasBusyRef = useRef(false);
@@ -193,8 +195,10 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       moveQueueRef.current = [];
       activeAnimRef.current = null;
       wasBusyRef.current = false;
+      pendingGoAdjustedPlayerRef.current = null;
       Object.values(gameState.players).forEach((p) => {
         visualPositionsRef.current[p.playerId] = p.position;
+        settledCashRef.current[p.playerId] = p.cash;
       });
       onAnimationBusyChangeRef.current?.(false);
       return;
@@ -202,6 +206,9 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     Object.values(gameState.players).forEach((p) => {
       if (visualPositionsRef.current[p.playerId] === undefined) {
         visualPositionsRef.current[p.playerId] = p.position;
+      }
+      if (settledCashRef.current[p.playerId] === undefined) {
+        settledCashRef.current[p.playerId] = p.cash;
       }
     });
   }, [gameState.players, gameState.lastMove]);
@@ -343,6 +350,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
             spawnBurst(pt.x, pt.y, ['#fde68a', '#ffffff'], 4, 'circle', 0.4);
             if (nextTile === 0 && !anim.goBannerShown) {
               anim.goBannerShown = true;
+              pendingGoAdjustedPlayerRef.current = move.playerId;
               soundManager.playCashGain();
               spawnBurst(pt.x, pt.y, ['#34d399', '#facc15', '#ffffff'], 18, 'star', 1.3);
               spawnBanner(pt.x - 45, pt.y - 52, '🏁 +Rp 200rb START!', '#ecfdf5', '#059669');
@@ -375,6 +383,37 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       if (isBusyNow !== wasBusyRef.current) {
         wasBusyRef.current = isBusyNow;
         onAnimationBusyChangeRef.current?.(isBusyNow);
+      }
+
+      // Spawn floating canvas Rupiah bursts above pawns once board animations settle
+      if (!isBusyNow && lastQueuedSeqRef.current === (state.lastMove?.seq || 0)) {
+        Object.values(state.players).forEach((p) => {
+          const prevCash = settledCashRef.current[p.playerId];
+          if (prevCash === undefined) {
+            settledCashRef.current[p.playerId] = p.cash;
+            return;
+          }
+          if (p.cash !== prevCash) {
+            const rawDelta = p.cash - prevCash;
+            settledCashRef.current[p.playerId] = p.cash;
+            let delta = rawDelta;
+            if (pendingGoAdjustedPlayerRef.current === p.playerId) {
+              pendingGoAdjustedPlayerRef.current = null;
+              delta -= 200_000;
+            }
+            if (delta !== 0) {
+              const pos = visualPositionsRef.current[p.playerId] ?? p.position;
+              const pt = getMonopolyTileCenter(pos);
+              if (delta > 0) {
+                spawnBurst(pt.x, pt.y - 16, ['#34d399', '#fde047', '#ffffff'], 16, 'star', 1.15);
+                spawnBanner(pt.x, pt.y - 44, `💰 +${formatRupiah(delta, true)}`, '#ecfdf5', '#059669');
+              } else {
+                spawnBurst(pt.x, pt.y - 16, ['#fb7185', '#f59e0b'], 10, 'circle', 0.8);
+                spawnBanner(pt.x, pt.y - 44, `💸 -${formatRupiah(Math.abs(delta), true)}`, '#fff1f2', '#e11d48');
+              }
+            }
+          }
+        });
       }
 
       // 3. DRAW 3D SCULPTED CHARACTER PAWNS (SAME AS SNAKE-LADDER!)
