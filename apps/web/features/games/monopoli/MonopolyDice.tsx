@@ -486,13 +486,9 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Center Felt Toss Mat */}
+      {/* Center Felt Toss Mat (non-clickable — strictly roll via the button!) */}
       <div
-        onClick={isClickable ? handleRoll : undefined}
-        className={`relative flex items-center justify-center gap-3 px-4 py-2 rounded-3xl border border-[#20B982]/50 bg-[#087B58]/80 backdrop-blur-sm shadow-[inset_0_2px_18px_rgba(16,26,53,0.45),0_8px_24px_rgba(8,123,88,0.35)] ${
-          isClickable ? 'cursor-pointer hover:border-[#FBBF24]/75' : ''
-        }`}
-        title={isClickable ? 'Klik atau tekan Spasi untuk Melempar 2 Dadu!' : undefined}
+        className="relative flex items-center justify-center gap-3 px-4 py-2 rounded-3xl border border-[#20B982]/50 bg-[#087B58]/80 backdrop-blur-sm shadow-[inset_0_2px_18px_rgba(16,26,53,0.45),0_8px_24px_rgba(8,123,88,0.35)]"
       >
         {isClickable && (
           <motion.div

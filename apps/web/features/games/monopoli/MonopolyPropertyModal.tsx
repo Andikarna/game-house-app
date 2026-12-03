@@ -184,9 +184,10 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                     <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
                       Bangunan Ikonik Lv.5
                     </span>
-                    {activeTier === 5 && (
+                    {(activeTier === 5 || tile.type === 'railroad' || tile.type === 'utility') && (
                       <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center gap-0.5">
-                        <ShieldCheck className="w-2.5 h-2.5" /> Kebal Akuisisi
+                        <ShieldCheck className="w-2.5 h-2.5" />{' '}
+                        {tile.type !== 'property' ? 'Non-Kota: Kebal Akuisisi' : 'Kebal Akuisisi'}
                       </span>
                     )}
                   </div>

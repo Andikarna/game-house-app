@@ -281,6 +281,23 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     );
     assert.strictEqual(game.getState().phase, 'turn_end');
     assert.strictEqual(game.getState().properties[8].ownerId, 'p2');
+
+    // 3. Stations (tile 5) and Utilities (tile 12) CANNOT be taken over by opponents!
+    const stInfra = game.getState();
+    stInfra.properties[5].ownerId = 'p2'; // Stasiun Gambir
+    stInfra.properties[5].houses = 0;
+    stInfra.properties[12].ownerId = 'p2'; // PLN
+    stInfra.properties[12].houses = 0;
+    stInfra.phase = 'roll';
+    game.restoreState(stInfra);
+
+    (game as any).resolveLandingTile((game as any).players.get('p1'), 5, 6, 0);
+    assert.strictEqual(game.getState().phase, 'turn_end');
+    assert.strictEqual(game.getState().properties[5].ownerId, 'p2');
+
+    (game as any).resolveLandingTile((game as any).players.get('p1'), 12, 6, 0);
+    assert.strictEqual(game.getState().phase, 'turn_end');
+    assert.strictEqual(game.getState().properties[12].ownerId, 'p2');
   });
 
   it('should handle jail bail, jail card, debt resolution, and bankruptcy to win', () => {

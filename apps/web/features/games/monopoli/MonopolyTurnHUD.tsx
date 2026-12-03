@@ -284,7 +284,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                     className="text-xs font-black text-[#16B981] truncate"
                     title={formatRupiah(visibleCash)}
                   >
-                    {formatRupiah(visibleCash, true)}
+                    {formatRupiah(visibleCash)}
                   </motion.span>
                   <span className="text-[9px] text-[#AFC0D8] font-bold shrink-0">
                     🏠 {ownedProps.length}

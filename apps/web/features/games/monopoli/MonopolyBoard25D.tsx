@@ -774,7 +774,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
 
       // 1. ULTRA-FAST BLIT OF CACHED 2D BOARD + LIGHTWEIGHT DYNAMIC TILE PULSE
       ctx.drawImage(boardCacheCanvasRef.current, 0, 0, BOARD_SIZE, BOARD_SIZE);
-      drawDynamicTileHighlights(ctx, state, selectedTileRef.current, timeSec);
+      drawDynamicTileHighlights(ctx, state, selectedTileRef.current, timeSec, myPlayerId);
 
       // 2. DRAW CHARACTER PAWNS
       const activePlayers = state.playerOrder
@@ -1030,9 +1030,17 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     const boardX = (screenX - BOARD_SIZE / 2) / cam.zoom + cam.x;
     const boardY = (screenY - BOARD_SIZE / 2) / cam.zoom + cam.y;
 
-    // Allow clicking directly on the Kesempatan / Dana Umum deck stack during draw_card_decision!
+    // Allow clicking directly on the Kesempatan / Dana Umum deck stack ONLY when it is this player's turn on that deck tile!
     const st = gameStateRef.current;
-    if (st.phase === 'draw_card_decision' && st.pendingCardDeck && onClickDeck) {
+    const mySt = st.players[myPlayerId];
+    if (
+      st.currentTurnPlayerId === myPlayerId &&
+      st.phase === 'draw_card_decision' &&
+      st.pendingCardDeck &&
+      mySt &&
+      MONOPOLY_BOARD_TILES[mySt.position]?.type === st.pendingCardDeck &&
+      onClickDeck
+    ) {
       const deckPt = st.pendingCardDeck === 'chance' ? { x: 218, y: 214 } : { x: 782, y: 786 };
       if (Math.hypot(boardX - deckPt.x, boardY - deckPt.y) <= 82) {
         onClickDeck(st.pendingCardDeck);
@@ -1092,7 +1100,8 @@ function drawDynamicTileHighlights(
   ctx: CanvasRenderingContext2D,
   state: MonopolyGameState,
   selectedTileIndex: number | null,
-  timeSec: number
+  timeSec: number,
+  myPlayerId: string
 ) {
   const pulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
   for (let i = 0; i < 40; i++) {
@@ -1112,8 +1121,15 @@ function drawDynamicTileHighlights(
     ctx.restore();
   }
 
-  // Interactive glowing ring on active Card Deck when player must click Kesempatan / Dana Umum
-  if (state.phase === 'draw_card_decision' && state.pendingCardDeck) {
+  // Interactive glowing ring on active Card Deck ONLY for the player whose turn it is & who landed on that deck tile
+  const myTurnPlayer = state.players[myPlayerId];
+  const isMyDrawDeck =
+    state.currentTurnPlayerId === myPlayerId &&
+    state.phase === 'draw_card_decision' &&
+    Boolean(state.pendingCardDeck) &&
+    Boolean(myTurnPlayer && MONOPOLY_BOARD_TILES[myTurnPlayer.position]?.type === state.pendingCardDeck);
+
+  if (isMyDrawDeck && state.pendingCardDeck) {
     const isChance = state.pendingCardDeck === 'chance';
     const cx = isChance ? 218 : 782;
     const cy = isChance ? 214 : 786;

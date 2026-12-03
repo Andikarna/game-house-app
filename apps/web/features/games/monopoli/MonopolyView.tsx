@@ -148,8 +148,14 @@ export const MonopolyView: React.FC = () => {
   const showCenterTakeover = Boolean(
     isMyTurn && monoState.phase === 'takeover_decision' && takeoverTile && takeoverProp && !isAnimatingBoard
   );
+  const myStandTile = myPlayer ? MONOPOLY_BOARD_TILES[myPlayer.position] : null;
   const showCenterDrawCard = Boolean(
-    isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck && !isAnimatingBoard
+    isMyTurn &&
+      monoState.phase === 'draw_card_decision' &&
+      monoState.pendingCardDeck &&
+      myStandTile &&
+      myStandTile.type === monoState.pendingCardDeck &&
+      !isAnimatingBoard
   );
   const showCenterCardSwap = Boolean(
     isMyTurn && monoState.phase === 'card_swap_decision' && monoState.pendingHeldCard && !isAnimatingBoard
@@ -803,7 +809,7 @@ export const MonopolyView: React.FC = () => {
           <div className="flex items-center gap-2 ml-auto">
             {myPlayer && !myPlayer.isBankrupt && (
               <span className="text-[11px] font-bold text-[#AFC0D8] px-2.5 py-1 rounded-xl bg-[#17243D]/90 border border-[#385276]">
-                Total Aset: <strong className="text-[#16B981]">{formatRupiah(myPlayer.netWorth, true)}</strong>
+                Total Aset: <strong className="text-[#16B981]">{formatRupiah(myPlayer.netWorth)}</strong>
               </span>
             )}
             <EmotePicker />

@@ -132,6 +132,9 @@ export class MonopolyGame implements GameModule {
     this.hasRolledThisTurn = false;
     this.pendingExtraRoll = false;
     this.pendingTileIndex = null;
+    this.pendingCardDeck = null;
+    this.pendingHeldCard = null;
+    this.pendingFine = null;
     this.takeoverCost = null;
     this.buildableTileIndex = null;
     this.pendingJailEscapeMove = null;
@@ -540,6 +543,9 @@ export class MonopolyGame implements GameModule {
     this.dice = [d1, d2];
     this.hasRolledThisTurn = true;
     this.lastCard = null;
+    this.pendingCardDeck = null;
+    this.pendingHeldCard = null;
+    this.pendingFine = null;
 
     // JAIL LOGIC
     if (player.inJail) {
@@ -765,6 +771,9 @@ export class MonopolyGame implements GameModule {
     player.consecutiveDoubles = 0;
     this.pendingExtraRoll = false;
     this.pendingTileIndex = null;
+    this.pendingCardDeck = null;
+    this.pendingHeldCard = null;
+    this.pendingFine = null;
 
     this.moveSeq += 1;
     this.lastMove = {
@@ -945,9 +954,11 @@ export class MonopolyGame implements GameModule {
         this.lastMoveNotice = `💰 ${player.nickname} membayar sewa ${tile.name} sebesar ${formatRupiah(rent)} kepada ${owner.nickname}!`;
         this.addLog(this.lastMoveNotice, 'rent');
         this.chargePlayer(player, rent, owner.playerId, `Sewa ${tile.name}`, extraAnimMs, false, () => {
-          // Rule #3: After paying rent on opponent's land (not yet a Hotel), player may acquire the land + all houses!
+          // Rule #3 + Fix #4: Only city/region land (tile.type === 'property', where houses can be built) can be acquired!
+          // Non-city infrastructure (Stasiun / PLN / PDAM) CANNOT be taken over!
           const takeoverCost = (tile.price || 0) + prop.houses * (tile.houseCost || 0);
           if (
+            tile.type === 'property' &&
             prop.houses < 5 &&
             !prop.isMortgaged &&
             tile.price &&
@@ -1414,8 +1425,8 @@ export class MonopolyGame implements GameModule {
     const tile = MONOPOLY_BOARD_TILES[this.pendingTileIndex];
     const prop = this.properties[this.pendingTileIndex];
     if (!tile || !prop || !prop.ownerId || prop.ownerId === player.playerId || prop.isMortgaged) return;
-    // Rule #3: Land that is already a Hotel (houses === 5) CANNOT be acquired!
-    if (prop.houses >= 5) {
+    // Non-city properties (Stasiun / PLN / PDAM) and Hotels (houses === 5) CANNOT be acquired!
+    if (tile.type !== 'property' || prop.houses >= 5) {
       this.handleSkipTakeover(player);
       return;
     }
@@ -1886,6 +1897,9 @@ export class MonopolyGame implements GameModule {
     this.hasRolledThisTurn = false;
     this.pendingExtraRoll = false;
     this.pendingTileIndex = null;
+    this.pendingCardDeck = null;
+    this.pendingHeldCard = null;
+    this.pendingFine = null;
     this.takeoverCost = null;
     this.buildableTileIndex = null;
     this.pendingJailEscapeMove = null;
