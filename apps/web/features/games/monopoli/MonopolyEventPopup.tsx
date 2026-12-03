@@ -436,7 +436,21 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
     }
 
     if (!isAnimatingBoard && awaitingMoveSeqRef.current === null) {
-      flushBatch(gameState);
+      const hasCashSpend = Object.values(pendingBatchRef.current.cashDeltas).some((v) => v < 0);
+      const isMoneyThrowLog = pendingBatchRef.current.logs.some(
+        (l) =>
+          l.type === 'rent' ||
+          l.type === 'jail' ||
+          /akuisisi|denda|pajak|jaminan|bayar/i.test(l.text)
+      );
+      if (hasCashSpend && isMoneyThrowLog) {
+        if (fallbackFlushRef.current) clearTimeout(fallbackFlushRef.current);
+        fallbackFlushRef.current = setTimeout(() => {
+          flushBatch(latestStateRef.current);
+        }, 800);
+      } else {
+        flushBatch(gameState);
+      }
     }
   }, [gameState]);
 

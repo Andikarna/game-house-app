@@ -155,7 +155,11 @@ export const MonopolyView: React.FC = () => {
     showCenterBuy || showCenterBuild || showCenterTakeover || showCenterAuction || showCenterDebt;
 
   const centerFeltOverlay = (
-    <div className="w-full h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 p-2 sm:p-4 overflow-y-auto scrollbar-none">
+    <div
+      className={`w-full h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 p-2 sm:p-4 ${
+        hasBlockingDecisionCard ? 'overflow-y-auto scrollbar-none' : 'overflow-visible'
+      }`}
+    >
       {/* Top Felt Banner: Active Turn & Last Move Notice */}
       <div className="w-full max-w-[340px] shrink-0 rounded-xl bg-[#17243D]/90 backdrop-blur-md border border-[#385276] px-3 py-1.5 shadow-[0_8px_22px_rgba(16,26,53,0.45)] text-center">
         <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">

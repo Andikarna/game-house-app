@@ -133,50 +133,59 @@ const Tossed3DCube: React.FC<{
   tiltSign = 1,
   delayBounce = 0,
 }) => (
-  <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20">
-    {/* Board Felt Shadow beneath tossed die */}
+  <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 overflow-visible">
+    {/* Board Felt Shadow beneath tossed die (shrinks as die flies high above board) */}
     <motion.div
       animate={{
-        scaleX: isRolling ? 0.55 : isLanding ? 1.35 : 1,
-        scaleY: isRolling ? 0.45 : isLanding ? 1.2 : 1,
-        x: isRolling ? tossOffsetX * 0.6 : 0,
-        opacity: isRolling ? 0.25 : isLanding ? 0.85 : 0.6,
+        scaleX: isRolling ? 0.38 : isLanding ? [0.42, 1.38, 0.85, 1.15, 1] : 1,
+        scaleY: isRolling ? 0.32 : isLanding ? [0.35, 1.25, 0.78, 1.08, 1] : 1,
+        x: isRolling ? [0, tossOffsetX * 0.9, tossOffsetX * 0.65] : 0,
+        opacity: isRolling ? 0.2 : isLanding ? [0.22, 0.85, 0.45, 0.75, 0.6] : 0.6,
       }}
-      transition={{ duration: 0.2 }}
-      className="absolute bottom-0 w-12 h-3 rounded-full bg-black/80 blur-sm pointer-events-none"
+      transition={{ duration: isRolling ? 0.45 : 0.62 }}
+      className="absolute bottom-0 w-12 h-3 rounded-full bg-[#042F21]/85 blur-sm pointer-events-none"
     />
 
     <AnimatePresence>
       {showShockwave && (
-        <motion.div
-          initial={{ scale: 0.45, opacity: 0.95 }}
-          animate={{ scale: 2.1, opacity: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.44, ease: 'easeOut' }}
-          className="absolute bottom-0 w-14 h-3.5 rounded-full border-2 border-amber-300 pointer-events-none"
-        />
+        <>
+          <motion.div
+            initial={{ scale: 0.4, opacity: 0.95 }}
+            animate={{ scale: 2.35, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.48, ease: 'easeOut' }}
+            className="absolute bottom-0 w-14 h-3.5 rounded-full border-2 border-[#FBBF24] pointer-events-none"
+          />
+          <motion.div
+            initial={{ scale: 0.35, opacity: 0.75 }}
+            animate={{ scale: 1.75, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.36, delay: 0.08, ease: 'easeOut' }}
+            className="absolute bottom-0 w-12 h-3 rounded-full border-2 border-[#FFF4D6] pointer-events-none"
+          />
+        </>
       )}
     </AnimatePresence>
 
-    {/* Tossed Ballistic Arc onto Center Board */}
+    {/* Tossed High-Arc Ballistic Throw Upward Above Board & Multi-Bounce Settle */}
     <motion.div
       animate={
         isRolling
           ? {
-              x: [tossOffsetX * 1.4, -tossOffsetX * 0.6, tossOffsetX * 0.4],
-              y: [28, -56, -34],
-              scale: [0.85, 1.32, 1.22],
+              x: [0, tossOffsetX * 1.45, -tossOffsetX * 0.45, tossOffsetX * 0.75],
+              y: [34, -118, -104, -88],
+              scale: [0.86, 1.62, 1.54, 1.44],
             }
           : isLanding
           ? {
-              x: [tossOffsetX * 0.25, 0],
-              y: [-22, 4, -8, 0],
-              scale: [1.18, 0.94, 1.04, 1],
+              x: [tossOffsetX * 0.55, -tossOffsetX * 0.14, tossOffsetX * 0.06, 0],
+              y: [-88, 7, -28, 3, -9, 0],
+              scale: [1.44, 0.92, 1.12, 0.96, 1.03, 1],
             }
           : isClickable
           ? {
               x: 0,
-              y: [0, -4, 0],
+              y: [0, -5, 0],
               scale: 1,
               transition: { repeat: Infinity, duration: 1.75, delay: delayBounce, ease: 'easeInOut' },
             }
@@ -184,9 +193,14 @@ const Tossed3DCube: React.FC<{
       }
       transition={
         isRolling
-          ? { duration: 0.34, ease: 'easeOut' }
+          ? { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
           : isLanding
-          ? { duration: 0.44, ease: [0.22, 1, 0.36, 1] }
+          ? {
+              duration: 0.62,
+              delay: delayBounce * 0.35,
+              times: [0, 0.36, 0.56, 0.74, 0.88, 1],
+              ease: 'easeOut',
+            }
           : undefined
       }
       style={{ perspective: 720 }}
@@ -359,8 +373,8 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
       setTimeout(() => {
         setIsLanding(false);
         setShowShockwave(false);
-      }, 360);
-    }, 220);
+      }, 480);
+    }, 240);
 
     if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
     bannerTimeoutRef.current = setTimeout(() => {
@@ -379,13 +393,13 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
       if (isAwaitingServerRef.current) {
         isAwaitingServerRef.current = false;
         const elapsed = Date.now() - rollStartTimeRef.current;
-        const remaining = Math.max(0, 380 - elapsed);
+        const remaining = Math.max(0, 480 - elapsed);
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
         landTimeoutRef.current = setTimeout(() => landOnValues(dice), remaining);
       } else {
         startTumbling();
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
-        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 380);
+        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 480);
       }
     }
   }, [moveSeq, dice]);
@@ -437,7 +451,7 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   const total = revealedDice ? revealedDice[0] + revealedDice[1] : null;
 
   return (
-    <div className="relative flex flex-col items-center justify-center select-none w-full max-w-[270px] mx-auto">
+    <div className="relative flex flex-col items-center justify-center select-none w-full max-w-[270px] mx-auto overflow-visible">
       {/* Floating Result Announcement right over board felt */}
       <AnimatePresence>
         {showBanner && revealedDice && total !== null && (
