@@ -12,8 +12,8 @@ import {
 } from '@gamehouse/shared';
 import { Modal } from '../../../components/ui/Modal';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
-import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles, MapPin, Info } from 'lucide-react';
-import { getMonopolyTileMedia } from './monopolyTileMedia';
+import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles, MapPin, Info, ShieldCheck } from 'lucide-react';
+import { getMonopolyTileMedia, getMonopolyBuildingArt } from './monopolyTileMedia';
 
 interface MonopolyTileInspectorProps {
   tileIndex: number | null;
@@ -43,7 +43,10 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
   const canManage =
     isOwner &&
     isMyTurn &&
-    (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
+    (gameState.phase === 'build_decision' ||
+      gameState.phase === 'turn_end' ||
+      gameState.phase === 'roll' ||
+      gameState.phase === 'debt_resolution');
   const groupMeta = tile.group ? MONOPOLY_GROUP_META[tile.group] : null;
 
   const ownerOwnsFullGroup = Boolean(
@@ -51,32 +54,31 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
       tile.group &&
       MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === owner.playerId)
   );
-  const myGroupIndices = tile.group
-    ? MONOPOLY_GROUP_META[tile.group].tileIndices.filter((idx) => gameState.properties[idx]?.ownerId === myPlayerId)
-    : [];
-  const groupHasMortgage = myGroupIndices.some((idx) => gameState.properties[idx]?.isMortgaged);
-  const groupHasHouses = myGroupIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
-  const minGroupHouses =
-    myGroupIndices.length > 0
-      ? Math.min(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-      : 0;
-  const maxGroupHouses =
-    myGroupIndices.length > 0
-      ? Math.max(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-      : 0;
+  const isOwnableWithBuild = Boolean(
+    tile.houseCost && (tile.type === 'property' || tile.type === 'railroad' || tile.type === 'utility')
+  );
+  const canBuildHere = Boolean(
+    isOwner &&
+      isMyTurn &&
+      (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') &&
+      myPlayer?.hasPassedStart &&
+      myPlayer?.position === tileIndex
+  );
 
-  const canBuild =
-    canManage &&
-    tile.type === 'property' &&
-    !groupHasMortgage &&
-    prop &&
-    prop.houses < 5 &&
-    prop.houses <= minGroupHouses &&
-    Boolean(tile.houseCost && myPlayer && myPlayer.cash >= tile.houseCost) &&
-    (prop.houses < 4 ? gameState.availableHouses > 0 : gameState.availableHotels > 0);
+  const canBuild = Boolean(
+    canBuildHere &&
+      isOwnableWithBuild &&
+      prop &&
+      !prop.isMortgaged &&
+      prop.houses < 5 &&
+      tile.houseCost &&
+      myPlayer &&
+      myPlayer.cash >= tile.houseCost &&
+      (prop.houses < 4 ? gameState.availableHouses > 0 : gameState.availableHotels > 0)
+  );
 
-  const canSell = canManage && tile.type === 'property' && prop && prop.houses > 0 && prop.houses >= maxGroupHouses;
-  const canMortgage = canManage && prop && !prop.isMortgaged && !groupHasHouses;
+  const canSell = Boolean(canManage && isOwnableWithBuild && prop && prop.houses > 0);
+  const canMortgage = Boolean(canManage && prop && !prop.isMortgaged && prop.houses === 0);
   const unmortgageCost = tile.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 0;
   const canUnmortgage =
     canManage &&
@@ -87,6 +89,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
 
   const activeTier = prop?.houses ?? 0;
   const media = getMonopolyTileMedia(tile.index);
+  const buildingArt = getMonopolyBuildingArt(tile.index);
 
   return (
     <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Detail Kota & Sertifikat Properti">
@@ -156,6 +159,37 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
               <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
               <span>{media.description}</span>
             </div>
+
+            {/* Bespoke Level-5 Landmark / Station / Utility Artwork Preview */}
+            {buildingArt && (
+              <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-amber-950/35 via-slate-900/90 to-slate-900/90 border border-amber-500/30">
+                <div className="w-14 h-14 rounded-xl bg-slate-950/90 border border-amber-400/30 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                  <img
+                    src={buildingArt.src}
+                    alt={buildingArt.label}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                      Bangunan Ikonik Lv.5
+                    </span>
+                    {activeTier === 5 && (
+                      <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center gap-0.5">
+                        <ShieldCheck className="w-2.5 h-2.5" /> Kebal Akuisisi
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs font-black text-white truncate mt-1">{buildingArt.label}</p>
+                  <p className="text-[10px] text-slate-400">
+                    {activeTier === 5
+                      ? 'Sudah berdiri megah! Tidak bisa diambil alih lawan.'
+                      : `Bangun 4 unit terlebih dahulu lalu upgrade (${activeTier}/4).`}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Ownership & Price Header */}
             <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
@@ -240,10 +274,35 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
 
             {tile.type === 'railroad' && (
               <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
+                <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
+                  <span>Tingkat Stasiun</span>
+                  <span>Tarif Sewa</span>
+                </div>
                 {[1, 2, 3, 4].map((cnt) => (
-                  <div key={cnt} className="px-3 py-2 flex justify-between text-slate-300">
-                    <span>{'🚂'.repeat(cnt)} Jika punya {cnt} Stasiun</span>
+                  <div key={cnt} className="px-3 py-1.5 flex justify-between text-slate-300">
+                    <span>{'🚂'.repeat(cnt)} Dasar ({cnt} Stasiun)</span>
                     <strong className="text-emerald-400">{formatRupiah(25_000 * Math.pow(2, cnt - 1))}</strong>
+                  </div>
+                ))}
+                {[
+                  { tier: 1, rent: 120_000, label: '🏠 1 Unit Peron' },
+                  { tier: 2, rent: 240_000, label: '🏠🏠 2 Unit Peron' },
+                  { tier: 3, rent: 380_000, label: '🏠🏠🏠 3 Unit Peron' },
+                  { tier: 4, rent: 550_000, label: '🏠🏠🏠🏠 4 Unit Peron' },
+                  { tier: 5, rent: 800_000, label: `🏛️ ${buildingArt?.label || 'Terminal Stasiun Megah'}` },
+                ].map((row) => (
+                  <div
+                    key={row.tier}
+                    className={`px-3 py-1.5 flex justify-between items-center ${
+                      owner && activeTier === row.tier
+                        ? 'bg-amber-500/20 text-amber-200 font-black'
+                        : row.tier === 5
+                        ? 'text-amber-300 font-bold'
+                        : 'text-slate-300'
+                    }`}
+                  >
+                    <span>{row.label}</span>
+                    <strong>{formatRupiah(row.rent)}</strong>
                   </div>
                 ))}
               </div>
@@ -251,14 +310,39 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
 
             {tile.type === 'utility' && (
               <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
-                <div className="px-3 py-2 flex justify-between text-slate-300">
-                  <span>1 Utilitas dimiliki</span>
+                <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
+                  <span>Tingkat Utilitas</span>
+                  <span>Tarif Sewa</span>
+                </div>
+                <div className="px-3 py-1.5 flex justify-between text-slate-300">
+                  <span>1 Utilitas dimiliki (kosong)</span>
                   <strong className="text-emerald-400">4 × Dadu (× Rp 1.000)</strong>
                 </div>
-                <div className="px-3 py-2 flex justify-between text-slate-300">
+                <div className="px-3 py-1.5 flex justify-between text-slate-300">
                   <span>2 Utilitas (PLN + PDAM)</span>
                   <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
                 </div>
+                {[
+                  { tier: 1, rent: 100_000, label: '🏠 1 Unit Gardu/Instalasi' },
+                  { tier: 2, rent: 200_000, label: '🏠🏠 2 Unit Instalasi' },
+                  { tier: 3, rent: 320_000, label: '🏠🏠🏠 3 Unit Instalasi' },
+                  { tier: 4, rent: 480_000, label: '🏠🏠🏠🏠 4 Unit Instalasi' },
+                  { tier: 5, rent: 700_000, label: `⚡ ${buildingArt?.label || 'Pembangkit Utama Megah'}` },
+                ].map((row) => (
+                  <div
+                    key={row.tier}
+                    className={`px-3 py-1.5 flex justify-between items-center ${
+                      owner && activeTier === row.tier
+                        ? 'bg-amber-500/20 text-amber-200 font-black'
+                        : row.tier === 5
+                        ? 'text-amber-300 font-bold'
+                        : 'text-slate-300'
+                    }`}
+                  >
+                    <span>{row.label}</span>
+                    <strong>{formatRupiah(row.rent)}</strong>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -323,68 +407,77 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
 
         {/* Owner Quick Actions */}
         {isOwner && (
-          <div className="grid grid-cols-2 gap-2">
-            {tile.type === 'property' && (
-              <>
+          <div className="space-y-2">
+            {isOwnableWithBuild && !canBuildHere && isMyTurn && (prop?.houses ?? 0) < 5 && (
+              <div className="px-3 py-2 rounded-xl bg-slate-900/80 border border-amber-500/30 text-[11px] font-semibold text-amber-200">
+                {!myPlayer?.hasPassedStart
+                  ? 'Putaran #1: Lewati START 1× dulu sebelum membangun rumah/gedung.'
+                  : 'Aturan Bangun: Bidak Anda harus berada tepat di petak ini untuk membangun.'}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              {isOwnableWithBuild && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!canBuild}
+                    onClick={() => onAction({ action: 'build-house', tileIndex })}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      canBuild
+                        ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-lg'
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <ArrowUpCircle className="w-4 h-4" />
+                    {prop?.houses === 4
+                      ? `Upgrade Ikonik (${formatRupiah(tile.houseCost || 0, true)})`
+                      : `Bangun Unit (${formatRupiah(tile.houseCost || 0, true)})`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canSell}
+                    onClick={() => onAction({ action: 'sell-house', tileIndex })}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      canSell
+                        ? 'bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-lg'
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <ArrowDownCircle className="w-4 h-4" />
+                    Jual (+{formatRupiah(Math.floor((tile.houseCost || 0) / 2), true)})
+                  </button>
+                </>
+              )}
+              {!prop?.isMortgaged ? (
                 <button
                   type="button"
-                  disabled={!canBuild}
-                  onClick={() => onAction({ action: 'build-house', tileIndex })}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                    canBuild
-                      ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-lg'
+                  disabled={!canMortgage}
+                  onClick={() => onAction({ action: 'mortgage-property', tileIndex })}
+                  className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    canMortgage
+                      ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <ArrowUpCircle className="w-4 h-4" />
-                  {prop?.houses === 4
-                    ? `Bangun Hotel (${formatRupiah(tile.houseCost || 0, true)})`
-                    : `Bangun Rumah (${formatRupiah(tile.houseCost || 0, true)})`}
+                  <Landmark className="w-4 h-4" />
+                  Gadaikan (+{formatRupiah(tile.mortgageValue || 0)})
                 </button>
+              ) : (
                 <button
                   type="button"
-                  disabled={!canSell}
-                  onClick={() => onAction({ action: 'sell-house', tileIndex })}
-                  className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                    canSell
-                      ? 'bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-lg'
+                  disabled={!canUnmortgage}
+                  onClick={() => onAction({ action: 'unmortgage-property', tileIndex })}
+                  className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    canUnmortgage
+                      ? 'bg-sky-600 hover:bg-sky-500 text-white shadow-lg'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <ArrowDownCircle className="w-4 h-4" />
-                  Jual (+{formatRupiah(Math.floor((tile.houseCost || 0) / 2), true)})
+                  <Landmark className="w-4 h-4" />
+                  Tebus Gadai (-{formatRupiah(unmortgageCost)})
                 </button>
-              </>
-            )}
-            {!prop?.isMortgaged ? (
-              <button
-                type="button"
-                disabled={!canMortgage}
-                onClick={() => onAction({ action: 'mortgage-property', tileIndex })}
-                className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                  canMortgage
-                    ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                <Landmark className="w-4 h-4" />
-                Gadaikan (+{formatRupiah(tile.mortgageValue || 0)})
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={!canUnmortgage}
-                onClick={() => onAction({ action: 'unmortgage-property', tileIndex })}
-                className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
-                  canUnmortgage
-                    ? 'bg-sky-600 hover:bg-sky-500 text-white shadow-lg'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                }`}
-              >
-                <Landmark className="w-4 h-4" />
-                Tebus Gadai (-{formatRupiah(unmortgageCost)})
-              </button>
-            )}
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -418,7 +511,10 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
   const myPlayer = gameState.players[myPlayerId];
   const canManage =
     isMyTurn &&
-    (gameState.phase === 'turn_end' || gameState.phase === 'roll' || gameState.phase === 'debt_resolution');
+    (gameState.phase === 'build_decision' ||
+      gameState.phase === 'turn_end' ||
+      gameState.phase === 'roll' ||
+      gameState.phase === 'debt_resolution');
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="🏘️ Portofolio Properti & Bangunan">
@@ -455,28 +551,28 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               : [];
             const ownedInGroup = myGroupIndices.length;
             const ownsFull = Boolean(groupMeta && ownedInGroup === groupMeta.tileIndices.length);
-            const groupMortgaged = myGroupIndices.some((idx) => gameState.properties[idx]?.isMortgaged);
-            const groupHouses = myGroupIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
-            const minH =
-              myGroupIndices.length > 0
-                ? Math.min(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-                : 0;
-            const maxH =
-              myGroupIndices.length > 0
-                ? Math.max(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-                : 0;
+            const isOwnableWithBuild = Boolean(
+              tile.houseCost && (tile.type === 'property' || tile.type === 'railroad' || tile.type === 'utility')
+            );
+            const canBuildHere = Boolean(
+              isMyTurn &&
+                (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') &&
+                myPlayer?.hasPassedStart &&
+                myPlayer?.position === prop.tileIndex
+            );
+            const canBuild = Boolean(
+              canBuildHere &&
+                isOwnableWithBuild &&
+                !prop.isMortgaged &&
+                prop.houses < 5 &&
+                tile.houseCost &&
+                myPlayer &&
+                myPlayer.cash >= tile.houseCost &&
+                (prop.houses < 4 ? gameState.availableHouses > 0 : gameState.availableHotels > 0)
+            );
 
-            const canBuild =
-              canManage &&
-              tile.type === 'property' &&
-              !groupMortgaged &&
-              prop.houses < 5 &&
-              prop.houses <= minH &&
-              Boolean(tile.houseCost && myPlayer && myPlayer.cash >= tile.houseCost) &&
-              (prop.houses < 4 ? gameState.availableHouses > 0 : gameState.availableHotels > 0);
-
-            const canSell = canManage && tile.type === 'property' && prop.houses > 0 && prop.houses >= maxH;
-            const canMortgage = canManage && !prop.isMortgaged && !groupHouses;
+            const canSell = Boolean(canManage && isOwnableWithBuild && prop.houses > 0);
+            const canMortgage = Boolean(canManage && !prop.isMortgaged && prop.houses === 0);
             const unmortgageCost = tile.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 0;
             const canUnmortgage =
               canManage &&
@@ -484,6 +580,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               prop.isMortgaged &&
               Boolean(myPlayer && myPlayer.cash >= unmortgageCost);
             const tileMedia = getMonopolyTileMedia(prop.tileIndex);
+            const buildingArt = getMonopolyBuildingArt(prop.tileIndex);
 
             return (
               <div
@@ -525,12 +622,12 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5">
+                    <div className="text-[10px] text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
                       <span>
                         {prop.houses === 5
-                          ? '🏨 1 Hotel'
+                          ? `🏨 ${buildingArt?.label || 'Hotel / Landmark'}`
                           : prop.houses > 0
-                          ? `${'🏠'.repeat(prop.houses)} (${prop.houses})`
+                          ? `${'🏠'.repeat(prop.houses)} (${prop.houses}/4)`
                           : tile.type === 'property'
                           ? 'Tanah kosong'
                           : tile.type === 'railroad'
@@ -540,18 +637,27 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       {tile.houseCost && (
                         <span className="text-sky-300 font-bold">• Bangun: {formatRupiah(tile.houseCost, true)}</span>
                       )}
+                      {prop.houses === 5 && (
+                        <span className="text-emerald-300 font-bold">• Kebal Akuisisi</span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {tile.type === 'property' && (
+                  {isOwnableWithBuild && (
                     <>
                       <button
                         type="button"
                         disabled={!canBuild}
                         onClick={() => onAction({ action: 'build-house', tileIndex: prop.tileIndex })}
-                        title={prop.houses === 4 ? 'Upgrade Hotel' : 'Tambah Rumah'}
+                        title={
+                          !canBuildHere
+                            ? 'Hanya bisa dibangun saat bidak berada di petak ini (setelah lewat START 1x)'
+                            : prop.houses === 4
+                            ? `Upgrade ke ${buildingArt?.label || 'Hotel'}`
+                            : 'Tambah Unit Bangunan'
+                        }
                         className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                           canBuild
                             ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'

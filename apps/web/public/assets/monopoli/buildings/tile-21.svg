@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,144 218,186 128,228 38,186" fill="#e2e8f0"/>
+    <!-- Main Left Wing & Right Wing -->
+    <polygon points="48,110 128,74 128,182 48,186" fill="#fffbeb"/>
+    <polygon points="128,74 208,110 208,186 128,182" fill="#fef3c7"/>
+    <!-- Red Colonial Mansard Roof -->
+    <polygon points="42,108 128,62 214,108 128,136" fill="#dc2626"/>
+    <polygon points="128,62 214,108 128,136" fill="#991b1b" opacity="0.4" stroke="none"/>
+    <!-- Arched Veranda Windows -->
+    <rect x="64" y="128" width="14" height="24" rx="7" fill="url(#glassBlue)"/>
+    <rect x="86" y="138" width="14" height="24" rx="7" fill="url(#glassBlue)"/>
+    <rect x="156" y="138" width="14" height="24" rx="7" fill="url(#glassBlue)"/>
+    <rect x="178" y="128" width="14" height="24" rx="7" fill="url(#glassBlue)"/>
+    <!-- Front Clock Tower Cupola -->
+    <polygon points="110,98 128,88 146,98 146,198 128,208 110,198" fill="#ffffff"/>
+    <polygon points="128,44 150,74 128,84 106,74" fill="#b91c1c"/>
+    <circle cx="128" cy="106" r="10" fill="#fef08a"/>
+    <rect x="118" y="154" width="20" height="44" rx="10" fill="#92400e"/>
+    <!-- Flagpole on Cupola -->
+    <line x1="128" y1="22" x2="128" y2="46" stroke="#1e293b" stroke-width="3.5"/>
+    <polygon points="128,22 146,27 128,33" fill="#ef4444"/>
+  
+  </g>
+</svg>

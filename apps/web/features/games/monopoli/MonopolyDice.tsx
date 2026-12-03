@@ -16,6 +16,7 @@ interface MonopolyDiceProps {
   isBusy: boolean;
   onRoll: () => void;
   label?: string;
+  compact?: boolean;
 }
 
 const PIP_POSITIONS: Record<number, Array<[number, number]>> = {
@@ -62,21 +63,21 @@ const FACE_ANGLES: Record<number, { rx: number; ry: number }> = {
 };
 
 const CUBE_FACES: Array<{ num: number; transform: string }> = [
-  { num: 1, transform: 'rotateY(0deg) translateZ(28px)' },
-  { num: 6, transform: 'rotateY(180deg) translateZ(28px)' },
-  { num: 2, transform: 'rotateY(90deg) translateZ(28px)' },
-  { num: 5, transform: 'rotateY(-90deg) translateZ(28px)' },
-  { num: 3, transform: 'rotateX(90deg) translateZ(28px)' },
-  { num: 4, transform: 'rotateX(-90deg) translateZ(28px)' },
+  { num: 1, transform: 'rotateY(0deg) translateZ(26px)' },
+  { num: 6, transform: 'rotateY(180deg) translateZ(26px)' },
+  { num: 2, transform: 'rotateY(90deg) translateZ(26px)' },
+  { num: 5, transform: 'rotateY(-90deg) translateZ(26px)' },
+  { num: 3, transform: 'rotateX(90deg) translateZ(26px)' },
+  { num: 4, transform: 'rotateX(-90deg) translateZ(26px)' },
 ];
 
 const CORE_FACES: string[] = [
-  'rotateY(0deg) translateZ(26px)',
-  'rotateY(180deg) translateZ(26px)',
-  'rotateY(90deg) translateZ(26px)',
-  'rotateY(-90deg) translateZ(26px)',
-  'rotateX(90deg) translateZ(26px)',
-  'rotateX(-90deg) translateZ(26px)',
+  'rotateY(0deg) translateZ(24px)',
+  'rotateY(180deg) translateZ(24px)',
+  'rotateY(90deg) translateZ(24px)',
+  'rotateY(-90deg) translateZ(24px)',
+  'rotateX(90deg) translateZ(24px)',
+  'rotateX(-90deg) translateZ(24px)',
 ];
 
 const DiceFacePips: React.FC<{ face: number }> = ({ face }) => {
@@ -96,10 +97,10 @@ const DiceFacePips: React.FC<{ face: number }> = ({ face }) => {
           }}
           className={
             isOne
-              ? 'absolute w-[16px] h-[16px] rounded-full bg-gradient-to-br from-rose-400 via-red-600 to-red-900 border-2 border-amber-300 shadow-[0_0_8px_rgba(239,68,68,0.75)]'
+              ? 'absolute w-[15px] h-[15px] rounded-full bg-gradient-to-br from-rose-400 via-red-600 to-red-900 border-2 border-amber-300 shadow-[0_0_8px_rgba(239,68,68,0.75)]'
               : isSix
-              ? 'absolute w-[9.5px] h-[9.5px] rounded-full bg-gradient-to-br from-amber-500 via-amber-700 to-amber-950 border border-amber-300/90'
-              : 'absolute w-[10px] h-[10px] rounded-full bg-gradient-to-br from-slate-700 via-slate-900 to-slate-950 border border-amber-300/60'
+              ? 'absolute w-[9px] h-[9px] rounded-full bg-gradient-to-br from-amber-500 via-amber-700 to-amber-950 border border-amber-300/90'
+              : 'absolute w-[9.5px] h-[9.5px] rounded-full bg-gradient-to-br from-slate-700 via-slate-900 to-slate-950 border border-amber-300/60'
           }
         />
       ))}
@@ -113,12 +114,13 @@ interface CubeRot {
   rz: number;
 }
 
-const Single3DCube: React.FC<{
+const Tossed3DCube: React.FC<{
   rotation: CubeRot;
   isRolling: boolean;
   isLanding: boolean;
   isClickable: boolean;
   showShockwave: boolean;
+  tossOffsetX: number;
   tiltSign?: 1 | -1;
   delayBounce?: number;
 }> = ({
@@ -127,55 +129,76 @@ const Single3DCube: React.FC<{
   isLanding,
   isClickable,
   showShockwave,
+  tossOffsetX,
   tiltSign = 1,
   delayBounce = 0,
 }) => (
-  <div className="relative flex items-center justify-center w-20 h-20">
-    {/* Dynamic shadow */}
+  <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20">
+    {/* Board Felt Shadow beneath tossed die */}
     <motion.div
       animate={{
-        scaleX: isRolling ? 0.45 : isLanding ? 1.25 : 1,
-        scaleY: isRolling ? 0.35 : isLanding ? 1.15 : 1,
-        opacity: isRolling ? 0.25 : isLanding ? 0.8 : 0.55,
+        scaleX: isRolling ? 0.55 : isLanding ? 1.35 : 1,
+        scaleY: isRolling ? 0.45 : isLanding ? 1.2 : 1,
+        x: isRolling ? tossOffsetX * 0.6 : 0,
+        opacity: isRolling ? 0.25 : isLanding ? 0.85 : 0.6,
       }}
-      className="absolute bottom-0.5 w-14 h-3.5 rounded-full bg-black/75 blur-sm pointer-events-none"
+      transition={{ duration: 0.2 }}
+      className="absolute bottom-0 w-12 h-3 rounded-full bg-black/80 blur-sm pointer-events-none"
     />
 
     <AnimatePresence>
       {showShockwave && (
         <motion.div
-          initial={{ scale: 0.45, opacity: 0.9 }}
-          animate={{ scale: 1.9, opacity: 0 }}
+          initial={{ scale: 0.45, opacity: 0.95 }}
+          animate={{ scale: 2.1, opacity: 0 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
+          transition={{ duration: 0.44, ease: 'easeOut' }}
           className="absolute bottom-0 w-14 h-3.5 rounded-full border-2 border-amber-300 pointer-events-none"
         />
       )}
     </AnimatePresence>
 
+    {/* Tossed Ballistic Arc onto Center Board */}
     <motion.div
       animate={
         isRolling
-          ? { y: -32, scale: 1.16 }
+          ? {
+              x: [tossOffsetX * 1.4, -tossOffsetX * 0.6, tossOffsetX * 0.4],
+              y: [28, -56, -34],
+              scale: [0.85, 1.32, 1.22],
+            }
           : isLanding
-          ? { y: [0, 3, -7, 0], scale: [1.05, 0.95, 1.02, 1] }
+          ? {
+              x: [tossOffsetX * 0.25, 0],
+              y: [-22, 4, -8, 0],
+              scale: [1.18, 0.94, 1.04, 1],
+            }
           : isClickable
           ? {
+              x: 0,
               y: [0, -4, 0],
-              transition: { repeat: Infinity, duration: 1.8, delay: delayBounce, ease: 'easeInOut' },
+              scale: 1,
+              transition: { repeat: Infinity, duration: 1.75, delay: delayBounce, ease: 'easeInOut' },
             }
-          : { y: 0, scale: 1 }
+          : { x: 0, y: 0, scale: 1 }
+      }
+      transition={
+        isRolling
+          ? { duration: 0.34, ease: 'easeOut' }
+          : isLanding
+          ? { duration: 0.44, ease: [0.22, 1, 0.36, 1] }
+          : undefined
       }
       style={{ perspective: 720 }}
-      className="relative z-10 w-[56px] h-[56px] flex items-center justify-center"
+      className="relative z-10 w-[52px] h-[52px] flex items-center justify-center"
     >
       <div
         className="w-full h-full flex items-center justify-center transition-transform duration-500 ease-out"
         style={{
           transformStyle: 'preserve-3d',
           transform: isRolling
-            ? `rotateX(${-8 * tiltSign}deg) rotateY(${12 * tiltSign}deg)`
-            : `rotateX(-16deg) rotateY(${20 * tiltSign}deg)`,
+            ? `rotateX(${-12 * tiltSign}deg) rotateY(${14 * tiltSign}deg)`
+            : `rotateX(-16deg) rotateY(${18 * tiltSign}deg)`,
         }}
       >
         <motion.div
@@ -187,10 +210,10 @@ const Single3DCube: React.FC<{
           transition={
             isRolling
               ? { duration: 0.012, ease: 'linear' }
-              : { duration: 0.44, ease: [0.18, 1.15, 0.32, 1] }
+              : { duration: 0.46, ease: [0.18, 1.15, 0.32, 1] }
           }
           style={{ transformStyle: 'preserve-3d' }}
-          className="relative w-[56px] h-[56px]"
+          className="relative w-[52px] h-[52px]"
         >
           {CORE_FACES.map((t, i) => (
             <div
@@ -209,7 +232,7 @@ const Single3DCube: React.FC<{
                 background: 'linear-gradient(145deg, #ffffff 0%, #fffbeb 65%, #fef3c7 100%)',
                 boxShadow: 'inset 0 0 9px rgba(15,23,42,0.12), inset 0 2px 3px rgba(255,255,255,0.9)',
               }}
-              className="absolute inset-0 rounded-[12px] border-2 border-amber-600/80 p-1.5"
+              className="absolute inset-0 rounded-[11px] border-2 border-amber-600/85 p-1.5"
             >
               <DiceFacePips face={num} />
             </div>
@@ -290,8 +313,8 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
       if (!isRollingRef.current) return;
       const c1 = rot1Ref.current;
       const c2 = rot2Ref.current;
-      const n1 = { rx: c1.rx + 5.8, ry: c1.ry + 7.6, rz: c1.rz + 3.4 };
-      const n2 = { rx: c2.rx + 7.1, ry: c2.ry - 6.4, rz: c2.rz + 4.1 };
+      const n1 = { rx: c1.rx + 6.4, ry: c1.ry + 8.1, rz: c1.rz + 3.8 };
+      const n2 = { rx: c2.rx + 7.5, ry: c2.ry - 6.8, rz: c2.rz + 4.4 };
       rot1Ref.current = n1;
       rot2Ref.current = n2;
       setRot1(n1);
@@ -356,13 +379,13 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
       if (isAwaitingServerRef.current) {
         isAwaitingServerRef.current = false;
         const elapsed = Date.now() - rollStartTimeRef.current;
-        const remaining = Math.max(0, 340 - elapsed);
+        const remaining = Math.max(0, 380 - elapsed);
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
         landTimeoutRef.current = setTimeout(() => landOnValues(dice), remaining);
       } else {
         startTumbling();
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
-        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 340);
+        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 380);
       }
     }
   }, [moveSeq, dice]);
@@ -414,33 +437,33 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   const total = revealedDice ? revealedDice[0] + revealedDice[1] : null;
 
   return (
-    <div className="relative flex flex-col items-center justify-center select-none pt-7 pb-1">
-      {/* Floating Result Announcement */}
+    <div className="relative flex flex-col items-center justify-center select-none w-full max-w-[270px] mx-auto">
+      {/* Floating Result Announcement right over board felt */}
       <AnimatePresence>
         {showBanner && revealedDice && total !== null && (
           <motion.div
             key={`mono-dice-banner-${moveSeq}`}
-            initial={{ scale: 0.75, y: 12, opacity: 0 }}
+            initial={{ scale: 0.72, y: 14, opacity: 0 }}
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.85, y: -8, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 450, damping: 24 }}
-            className="absolute -top-1 left-1/2 -translate-x-1/2 z-40 pointer-events-none whitespace-nowrap"
+            className="mb-1.5 z-40 pointer-events-none whitespace-nowrap"
           >
             <div
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-2xl border shadow-2xl backdrop-blur-md ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-2xl border shadow-2xl backdrop-blur-md ${
                 isDouble
                   ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 border-yellow-200'
-                  : 'bg-slate-950/95 border-amber-400/70'
+                  : 'bg-slate-950/95 border-amber-400/80'
               }`}
             >
               <span className="px-2 py-0.5 rounded-lg bg-amber-300 text-slate-950 font-black text-xs font-mono">
                 {revealedDice[0]} + {revealedDice[1]} = {total}
               </span>
-              <span className="text-[11px] font-black text-white uppercase tracking-wide font-mono">
-                {isDouble ? 'KEMBAR! BONUS LEMPAR! 🎉' : `MAJU ${total} PETAK`}
+              <span className="text-[10px] sm:text-[11px] font-black text-white uppercase tracking-wide font-mono">
+                {isDouble ? 'KEMBAR! 🎉' : `MAJU ${total} PETAK`}
               </span>
               {isDouble ? (
-                <Flame className="w-4 h-4 text-yellow-200 animate-bounce" />
+                <Flame className="w-3.5 h-3.5 text-yellow-200 animate-bounce" />
               ) : (
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               )}
@@ -449,87 +472,89 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Dual 3D Cube Stage */}
+      {/* Center Felt Toss Mat */}
       <div
         onClick={isClickable ? handleRoll : undefined}
-        className={`relative flex items-center justify-center gap-2 px-4 py-1.5 rounded-2xl ${
-          isClickable ? 'cursor-pointer' : ''
+        className={`relative flex items-center justify-center gap-3 px-4 py-2 rounded-3xl border border-amber-400/30 bg-emerald-950/75 backdrop-blur-sm shadow-[inset_0_2px_18px_rgba(0,0,0,0.65)] ${
+          isClickable ? 'cursor-pointer hover:border-amber-300/70' : ''
         }`}
         title={isClickable ? 'Klik atau tekan Spasi untuk Melempar 2 Dadu!' : undefined}
       >
         {isClickable && (
           <motion.div
-            animate={{ scale: [0.95, 1.1, 0.95], opacity: [0.35, 0.75, 0.35] }}
+            animate={{ scale: [0.95, 1.08, 0.95], opacity: [0.35, 0.75, 0.35] }}
             transition={{ repeat: Infinity, duration: 1.7, ease: 'easeInOut' }}
-            className="absolute inset-0 rounded-2xl bg-amber-400/15 blur-md border border-amber-400/40 pointer-events-none"
+            className="absolute inset-0 rounded-3xl bg-amber-400/15 blur-md border border-amber-400/40 pointer-events-none"
           />
         )}
 
-        <Single3DCube
+        <Tossed3DCube
           rotation={rot1}
           isRolling={isRolling}
           isLanding={isLanding}
           isClickable={isClickable}
           showShockwave={showShockwave}
+          tossOffsetX={-24}
           tiltSign={1}
         />
-        <Single3DCube
+        <Tossed3DCube
           rotation={rot2}
           isRolling={isRolling}
           isLanding={isLanding}
           isClickable={isClickable}
           showShockwave={showShockwave}
+          tossOffsetX={24}
           tiltSign={-1}
           delayBounce={0.22}
         />
       </div>
 
       {/* Action CTA + Timer */}
-      <div className="mt-1.5 w-full flex flex-col items-center gap-1.5">
+      <div className="mt-2 w-full flex flex-col items-center gap-1">
         {isClickable ? (
           <motion.button
             type="button"
             onClick={handleRoll}
-            whileHover={{ scale: 1.03 }}
+            whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.95, y: 2 }}
-            className="w-full group relative px-6 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-600 border-t-2 border-yellow-100 border-b-[5px] border-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.4)] active:border-b-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full group relative px-5 py-2 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-500 to-orange-600 border-t-2 border-yellow-100 border-b-[4px] border-amber-950 shadow-[0_8px_22px_rgba(245,158,11,0.45)] active:border-b-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Dices className="w-5 h-5 text-slate-950 group-hover:rotate-45 transition-transform duration-300" />
-            <span className="text-sm font-black text-slate-950 uppercase tracking-wider font-mono">
-              {label || 'LEMPAR 2 DADU!'}
+            <Dices className="w-4 h-4 sm:w-5 sm:h-5 text-slate-950 group-hover:rotate-45 transition-transform duration-300" />
+            <span className="text-xs sm:text-sm font-black text-slate-950 uppercase tracking-wider font-mono">
+              {label || 'LEMPAR DADU!'}
             </span>
-            <span className="hidden sm:inline text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-950/20 text-slate-950">
+            <span className="hidden sm:inline text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-950/20 text-slate-950">
               SPACE
             </span>
           </motion.button>
         ) : isRolling || isLanding ? (
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-xs font-black text-amber-300">
-            <Dices className="w-4 h-4 animate-spin" />
-            <span>Melempar 2 Dadu...</span>
+          <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-amber-500/25 border border-amber-400 text-[11px] font-black text-amber-200 backdrop-blur-sm">
+            <Dices className="w-3.5 h-3.5 animate-spin" />
+            <span>Melempar ke Board...</span>
           </div>
         ) : isBusy ? (
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/70 text-xs font-black text-emerald-300 animate-pulse">
+          <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-emerald-500/25 border border-emerald-400/80 text-[11px] font-black text-emerald-200 backdrop-blur-sm animate-pulse">
             <span>
               {revealedDice
-                ? `🎯 Dadu ${revealedDice[0]} + ${revealedDice[1]} = ${revealedDice[0] + revealedDice[1]} • Karakter Melangkah...`
-                : '✨ Karakter Sedang Berjalan...'}
+                ? `🎯 ${revealedDice[0]} + ${revealedDice[1]} = ${revealedDice[0] + revealedDice[1]} • Berjalan...`
+                : '✨ Karakter Berjalan...'}
             </span>
           </div>
         ) : (
-          <div className="px-3.5 py-1 rounded-full bg-slate-900/80 border border-slate-800 text-[11px] font-medium text-slate-400">
-            {isMyTurn ? 'Selesaikan aksi atau akhiri giliran' : 'Menunggu giliran lawan...'}
+          <div className="px-3 py-1 rounded-full bg-slate-950/80 border border-slate-700/80 text-[10px] font-bold text-slate-300 backdrop-blur-sm">
+            {isMyTurn ? 'Selesaikan aksi di papan' : 'Menunggu giliran lawan...'}
           </div>
         )}
 
-        <div className="flex items-center justify-between w-full px-1 text-[11px] font-bold">
-          <span className={isDouble ? 'text-amber-300' : 'text-slate-400'}>
+        <div className="flex items-center justify-between w-full px-2 text-[10px] font-bold bg-slate-950/65 rounded-full py-0.5 border border-white/10">
+          <span className={isDouble ? 'text-amber-300' : 'text-slate-300'}>
             {dice && dice[0] > 0
               ? `Dadu: ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}${dice[0] === dice[1] ? ' (KEMBAR!)' : ''}`
               : 'Siap Lempar 2 Dadu'}
           </span>
           <span
             className={`inline-flex items-center gap-1 ${
-              turnTimeRemaining <= 10 ? 'text-rose-400 animate-pulse' : 'text-slate-300'
+              turnTimeRemaining <= 10 ? 'text-rose-400 animate-pulse' : 'text-slate-200'
             }`}
           >
             <Clock className="w-3 h-3" /> {turnTimeRemaining}s

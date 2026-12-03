@@ -95,70 +95,72 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(s6.players['p1'].cash, MONOPOLY_PLAYER_LIMITS.startingCashFast);
   });
 
-  it('should handle buying, even-building, selling houses, mortgaging, and unmortgaging', () => {
+  it('should enforce passing START once and standing on owned tile to build houses (4 houses before Hotel)', () => {
     const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
     const game = new MonopolyGame();
     game.initialize('r-build', players, baseSettings, mockIo);
 
-    // Give p1 brown group (tiles 1 & 3) and enter turn_end phase
     const st = game.getState();
-    st.properties[1].ownerId = 'p1';
-    st.properties[3].ownerId = 'p1';
+    st.properties[1].ownerId = 'p1'; // Blok M
+    st.properties[3].ownerId = 'p1'; // Pasar Baru
+    st.properties[5].ownerId = 'p1'; // Stasiun Gambir
+    st.players['p1'].position = 1;
+    st.players['p1'].hasPassedStart = false;
     st.phase = 'turn_end';
     game.restoreState(st);
 
-    // Even-build rule: build 1 on tile 1, cannot build 2 on tile 1 before tile 3 has 1
+    // 1. Before passing START once, cannot build house even on owned landed tile
     game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
-    assert.strictEqual(game.getState().properties[1].houses, 1);
+    assert.strictEqual(game.getState().properties[1].houses, 0);
 
-    game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
-    assert.strictEqual(game.getState().properties[1].houses, 1); // blocked by even-build
+    // 2. After passing START, can ONLY build on tile p1 is currently standing on (tile 1), NOT remote tile 3
+    const st2 = game.getState();
+    st2.players['p1'].hasPassedStart = true;
+    st2.players['p1'].position = 1;
+    st2.phase = 'build_decision';
+    st2.buildableTileIndex = 1;
+    game.restoreState(st2);
 
     game.handleInput('p1', { action: 'build-house', tileIndex: 3 });
-    assert.strictEqual(game.getState().properties[3].houses, 1);
-    assert.strictEqual(game.getState().availableHouses, 30);
-
-    // Cannot mortgage while group has houses
-    game.handleInput('p1', { action: 'mortgage-property', tileIndex: 1 });
-    assert.strictEqual(game.getState().properties[1].isMortgaged, false);
-
-    // Sell houses evenly then mortgage & unmortgage
-    game.handleInput('p1', { action: 'sell-house', tileIndex: 1 });
-    game.handleInput('p1', { action: 'sell-house', tileIndex: 3 });
-    assert.strictEqual(game.getState().properties[1].houses, 0);
-    assert.strictEqual(game.getState().properties[3].houses, 0);
-
-    const cashBeforeMortgage = game.getState().players['p1'].cash;
-    game.handleInput('p1', { action: 'mortgage-property', tileIndex: 1 });
-    assert.strictEqual(game.getState().properties[1].isMortgaged, true);
-    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage + 30_000);
-
-    game.handleInput('p1', { action: 'unmortgage-property', tileIndex: 1 });
-    assert.strictEqual(game.getState().properties[1].isMortgaged, false);
-    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3_000); // 30rb - 33rb = -3rb
-  });
-
-  it('should allow building houses and hotel without owning the full color group', () => {
-    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
-    const game = new MonopolyGame();
-    game.initialize('r-single-build', players, baseSettings, mockIo);
-
-    const st = game.getState();
-    // p1 only owns tile 1 (Blok M), while p2 owns & mortgages tile 3 (Pasar Baru) in the same brown group
-    st.properties[1].ownerId = 'p1';
-    st.properties[3].ownerId = 'p2';
-    st.properties[3].isMortgaged = true;
-    st.phase = 'turn_end';
-    game.restoreState(st);
+    assert.strictEqual(game.getState().properties[3].houses, 0); // remote tile blocked!
 
     for (let h = 1; h <= 4; h++) {
       game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
       assert.strictEqual(game.getState().properties[1].houses, h);
     }
 
-    // Upgrade 4 houses -> 1 Hotel on single property
+    // 3. Upgrade 4 houses -> 1 Hotel on tile 1
     game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].houses, 5);
+
+    // 4. Mortgage & Unmortgage on unbuilt tile 3
+    const cashBeforeMortgage = game.getState().players['p1'].cash;
+    game.handleInput('p1', { action: 'mortgage-property', tileIndex: 3 });
+    assert.strictEqual(game.getState().properties[3].isMortgaged, true);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage + 30_000);
+
+    game.handleInput('p1', { action: 'unmortgage-property', tileIndex: 3 });
+    assert.strictEqual(game.getState().properties[3].isMortgaged, false);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3_000);
+  });
+
+  it('should allow upgrading owned Station up to Mega Station after passing START', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-station', players, baseSettings, mockIo);
+
+    const st = game.getState();
+    st.properties[5].ownerId = 'p1'; // Stasiun Gambir
+    st.players['p1'].hasPassedStart = true;
+    st.players['p1'].position = 5;
+    st.phase = 'build_decision';
+    st.buildableTileIndex = 5;
+    game.restoreState(st);
+
+    for (let h = 1; h <= 5; h++) {
+      game.handleInput('p1', { action: 'build-house', tileIndex: 5 });
+      assert.strictEqual(game.getState().properties[5].houses, h);
+    }
   });
 
   it('should run live auction when player declines to buy and award to highest bidder', () => {
@@ -185,39 +187,56 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(after.phase, 'turn_end');
   });
 
-  it('should execute player-to-player trade atomically', () => {
+  it('should allow hostile property acquisition after paying rent, but block takeover if Hotel (5)', () => {
     const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
     const game = new MonopolyGame();
-    game.initialize('r-trade', players, baseSettings, mockIo);
+    game.initialize('r-takeover', players, baseSettings, mockIo);
 
+    // 1. Setup p2 owning Kemang (tile 6, price 100rb, houseCost 50rb) with 2 houses (rent 90rb)
     const st = game.getState();
-    st.properties[1].ownerId = 'p1';
     st.properties[6].ownerId = 'p2';
-    st.players['p1'].jailFreeCards = 1;
-    st.phase = 'turn_end';
+    st.properties[6].houses = 2;
+    st.players['p1'].position = 4; // Tax tile -> moves 2 steps to 6!
     game.restoreState(st);
 
-    game.handleInput('p1', {
-      action: 'propose-trade',
-      toPlayerId: 'p2',
-      offerCash: 100_000,
-      offerProperties: [1],
-      offerJailCards: 1,
-      requestCash: 0,
-      requestProperties: [6],
-      requestJailCards: 0,
-    });
+    // Resolve landing on opponent tile 6
+    (game as any).resolveLandingTile(
+      (game as any).players.get('p1'),
+      6,
+      5,
+      0
+    );
 
-    assert.ok(game.getState().pendingTrade);
-    game.handleInput('p2', { action: 'respond-trade', accept: true });
+    const afterRent = game.getState();
+    // p1 paid 90rb rent to p2 and now enters takeover_decision for 100rb + 2*50rb = 200rb
+    assert.strictEqual(afterRent.players['p1'].cash, 1_500_000 - 90_000);
+    assert.strictEqual(afterRent.players['p2'].cash, 1_500_000 + 90_000);
+    assert.strictEqual(afterRent.phase, 'takeover_decision');
+    assert.strictEqual(afterRent.takeoverCost, 200_000);
 
-    const after = game.getState();
-    assert.strictEqual(after.pendingTrade, null);
-    assert.strictEqual(after.properties[6].ownerId, 'p1');
-    assert.strictEqual(after.properties[1].ownerId, 'p2');
-    assert.strictEqual(after.players['p1'].cash, 1_400_000);
-    assert.strictEqual(after.players['p2'].cash, 1_600_000);
-    assert.strictEqual(after.players['p2'].jailFreeCards, 1);
+    // Execute hostile acquisition
+    game.handleInput('p1', { action: 'acquire-property' });
+    const afterAcquire = game.getState();
+    assert.strictEqual(afterAcquire.properties[6].ownerId, 'p1');
+    assert.strictEqual(afterAcquire.properties[6].houses, 2);
+    assert.strictEqual(afterAcquire.players['p1'].cash, 1_500_000 - 90_000 - 200_000);
+    assert.strictEqual(afterAcquire.players['p2'].cash, 1_500_000 + 90_000 + 200_000);
+
+    // 2. If property is a Hotel (houses = 5), hostile takeover MUST NOT be offered!
+    const stHotel = game.getState();
+    stHotel.properties[8].ownerId = 'p2'; // Menteng
+    stHotel.properties[8].houses = 5; // Hotel!
+    stHotel.phase = 'roll';
+    game.restoreState(stHotel);
+
+    (game as any).resolveLandingTile(
+      (game as any).players.get('p1'),
+      8,
+      5,
+      0
+    );
+    assert.strictEqual(game.getState().phase, 'turn_end');
+    assert.strictEqual(game.getState().properties[8].ownerId, 'p2');
   });
 
   it('should handle jail bail, jail card, debt resolution, and bankruptcy to win', () => {

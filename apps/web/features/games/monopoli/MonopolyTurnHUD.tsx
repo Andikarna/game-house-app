@@ -263,8 +263,23 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                   <span className="text-[9px] text-slate-400 truncate">
                     {p.inJail ? '🔒 Penjara' : `${tile?.cityBadge || '📍'} ${tile?.shortName || 'START'}`}
                   </span>
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    {Object.entries(groupCounts).slice(0, 5).map(([g, cnt]) => {
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      title={
+                        p.hasPassedStart
+                          ? 'Sudah melewati START — boleh bangun di lahan sendiri saat menginjaknya'
+                          : 'Putaran #1: belum melewati START — hanya boleh beli lahan'
+                      }
+                      className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border ${
+                        p.hasPassedStart
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                          : 'bg-slate-800/90 text-slate-300 border-slate-600/60'
+                      }`}
+                    >
+                      {p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {Object.entries(groupCounts).slice(0, 4).map(([g, cnt]) => {
                       const meta = MONOPOLY_GROUP_META[g as MonopolyColorGroup];
                       const isFull = cnt === meta.tileIndices.length;
                       return (
@@ -279,6 +294,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                     {p.jailFreeCards > 0 && (
                       <span className="text-[9px] text-amber-300 font-black ml-0.5">🎫{p.jailFreeCards}</span>
                     )}
+                    </div>
                   </div>
                 </div>
               )}

@@ -216,3 +216,38 @@ export function getMonopolyTileMedia(tileIndex: number): MonopolyTileMedia {
     }
   );
 }
+
+export const MONOPOLY_BUILDING_ART: Record<number, { src: string; isJpg: boolean; label: string }> = {
+  1: { src: '/assets/monopoli/buildings/tile-1.jpg', isJpg: true, label: 'Blok M Plaza Hotel' },
+  3: { src: '/assets/monopoli/buildings/tile-3.jpg', isJpg: true, label: 'Batavia Heritage Hotel' },
+  5: { src: '/assets/monopoli/buildings/tile-5.jpg', isJpg: true, label: 'Mega Stasiun Gambir' },
+  6: { src: '/assets/monopoli/buildings/tile-6.jpg', isJpg: true, label: 'Kemang Rooftop Resort' },
+  8: { src: '/assets/monopoli/buildings/tile-8.jpg', isJpg: true, label: 'Menteng Colonial Mansion' },
+  9: { src: '/assets/monopoli/buildings/tile-9.jpg', isJpg: true, label: 'Cikini Planetarium & Arts' },
+  11: { src: '/assets/monopoli/buildings/tile-11.jpg', isJpg: true, label: 'Dago Highland Villa' },
+  12: { src: '/assets/monopoli/buildings/tile-12.jpg', isJpg: true, label: 'Gardu Induk PLN Megawatt' },
+  13: { src: '/assets/monopoli/buildings/tile-13.jpg', isJpg: true, label: 'Braga Art-Deco Hotel' },
+  14: { src: '/assets/monopoli/buildings/tile-14.jpg', isJpg: true, label: 'Teras Cihampelas Plaza' },
+  15: { src: '/assets/monopoli/buildings/tile-15.jpg', isJpg: true, label: 'Mega Stasiun Tugu Yogya' },
+  16: { src: '/assets/monopoli/buildings/tile-16.jpg', isJpg: true, label: 'Malioboro Joglo Hotel' },
+  18: { src: '/assets/monopoli/buildings/tile-18.jpg', isJpg: true, label: 'Prawirotaman Artisan Villa' },
+  19: { src: '/assets/monopoli/buildings/tile-19.svg', isJpg: false, label: 'Keraton Grand Pavilion' },
+  21: { src: '/assets/monopoli/buildings/tile-21.svg', isJpg: false, label: 'Tunjungan Heritage Hotel' },
+  23: { src: '/assets/monopoli/buildings/tile-23.svg', isJpg: false, label: 'Pakuwon Twin Towers' },
+  24: { src: '/assets/monopoli/buildings/tile-24.svg', isJpg: false, label: 'Gubeng Raya Landmark' },
+  25: { src: '/assets/monopoli/buildings/tile-25.svg', isJpg: false, label: 'Mega Stasiun Gubeng' },
+  26: { src: '/assets/monopoli/buildings/tile-26.svg', isJpg: false, label: 'Seminyak Beach Club' },
+  27: { src: '/assets/monopoli/buildings/tile-27.svg', isJpg: false, label: 'Canggu Sunset Eco Villa' },
+  28: { src: '/assets/monopoli/buildings/tile-28.svg', isJpg: false, label: 'Menara Bendungan PDAM' },
+  29: { src: '/assets/monopoli/buildings/tile-29.svg', isJpg: false, label: 'Ubud Puri Sanctuary' },
+  31: { src: '/assets/monopoli/buildings/tile-31.svg', isJpg: false, label: 'Mega Kuningan Towers' },
+  32: { src: '/assets/monopoli/buildings/tile-32.svg', isJpg: false, label: 'Senopati Atelier Hotel' },
+  34: { src: '/assets/monopoli/buildings/tile-34.svg', isJpg: false, label: 'SCBD Twin Financial Towers' },
+  35: { src: '/assets/monopoli/buildings/tile-35.svg', isJpg: false, label: 'Mega Stasiun Pasar Senen' },
+  37: { src: '/assets/monopoli/buildings/tile-37.svg', isJpg: false, label: 'Pondok Indah Grand Estate' },
+  39: { src: '/assets/monopoli/buildings/tile-39.svg', isJpg: false, label: 'Bundaran HI Grand Tower' },
+};
+
+export function getMonopolyBuildingArt(tileIndex: number) {
+  return MONOPOLY_BUILDING_ART[tileIndex] || null;
+}

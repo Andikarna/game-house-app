@@ -23,7 +23,7 @@ import {
   TrendingDown,
   Building2,
   Gavel,
-  Handshake,
+  Crown,
   Lock,
   Skull,
   X,
@@ -32,7 +32,7 @@ import {
   MapPin,
 } from 'lucide-react';
 
-type PopupKind = 'card' | 'transfer' | 'gain' | 'pay' | 'property' | 'trade' | 'jail' | 'bankrupt';
+type PopupKind = 'card' | 'transfer' | 'gain' | 'pay' | 'property' | 'takeover' | 'jail' | 'bankrupt';
 
 interface ActivePopupData {
   id: string;
@@ -157,12 +157,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         subtitle: 'Tereliminasi dari Permainan',
         description: bankruptLog.text,
         primaryPlayer: payers[0] ? players[payers[0][0]] : actor,
-        durationMs: 3600,
+        durationMs: 5200,
       });
       return;
     }
 
-    // 2. Chance / Community Chest Card Reveal (3D Card Flip!)
+    // 2. Chance / Community Chest Card Reveal (3D Card Flip — extra read time!)
     if (batch.card) {
       const card = batch.card;
       const actorDelta = actor ? batch.cashDeltas[actor.playerId] || 0 : 0;
@@ -185,24 +185,29 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         tileIndex: card.targetTile ?? focusTileIdx,
         card,
         passedGoBonus: batch.passedGo,
-        durationMs: 3800,
+        durationMs: 6200,
       });
       return;
     }
 
-    // 3. Trade Completed
-    const tradeLog = batch.logs.find((l) => l.type === 'trade' && /sepakat/i.test(l.text));
-    if (tradeLog) {
-      soundManager.playCashGain();
+    // 3. Hostile Property Acquisition (Akuisisi Lahan + Rumah Musuh)
+    const takeoverLog = batch.logs.find((l) => /akuisisi/i.test(l.text));
+    if (takeoverLog) {
+      const buyer = payers[0] ? players[payers[0][0]] : actor;
+      const seller = receivers[0] ? players[receivers[0][0]] : null;
+      const takeoverAmt = payers[0] ? Math.abs(payers[0][1]) : receivers[0] ? receivers[0][1] : undefined;
+      soundManager.playBuildHouse();
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
-        kind: 'trade',
-        title: 'Kesepakatan Trade!',
-        subtitle: 'Pertukaran Aset Sukses',
-        description: tradeLog.text,
-        primaryPlayer: payers[0] ? players[payers[0][0]] : actor,
-        secondaryPlayer: receivers[0] ? players[receivers[0][0]] : null,
-        durationMs: 3400,
+        kind: 'takeover',
+        title: 'Akuisisi Lahan Sukses!',
+        subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Ambil Alih Properti',
+        description: takeoverLog.text,
+        amount: takeoverAmt,
+        primaryPlayer: buyer,
+        secondaryPlayer: seller,
+        tileIndex: focusTileIdx,
+        durationMs: 5500,
       });
       return;
     }
@@ -220,7 +225,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         description: jailLog.text,
         primaryPlayer: actor,
         tileIndex: 10,
-        durationMs: 3200,
+        durationMs: 5200,
       });
       return;
     }
@@ -249,8 +254,8 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         title: isAuction
           ? 'Pemenang Lelang!'
           : isBuild
-          ? /HOTEL/i.test(propLog.text)
-            ? 'Hotel Mewah Berdiri!'
+          ? /HOTEL|STASIUN|PEMBANGKIT|BENDUNGAN|LANDMARK/i.test(propLog.text)
+            ? 'Bangunan Ikonik Berdiri!'
             : 'Rumah Baru Dibangun!'
           : isSellOrMortgage
           ? 'Dana Cair!'
@@ -264,7 +269,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         primaryPlayer: targetPlayer,
         tileIndex: state.auction?.tileIndex ?? focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 2800,
+        durationMs: 5200,
       });
       return;
     }
@@ -293,7 +298,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         secondaryPlayer: players[receiverId] || null,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 3400,
+        durationMs: 5200,
       });
       return;
     }
@@ -323,7 +328,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         primaryPlayer: payer,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 3200,
+        durationMs: 5200,
       });
       return;
     }
@@ -354,7 +359,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         primaryPlayer: receiver,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 3100,
+        durationMs: 5200,
       });
     }
   };
@@ -494,8 +499,8 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                   ? 'bg-gradient-to-br from-rose-950/95 via-slate-950/95 to-red-950/95 border-rose-400'
                   : activePopup.kind === 'property'
                   ? 'bg-gradient-to-br from-slate-900/95 via-emerald-950/85 to-slate-950/95 border-amber-400'
-                  : activePopup.kind === 'trade'
-                  ? 'bg-gradient-to-br from-indigo-950/95 via-slate-900/95 to-emerald-950/90 border-indigo-400'
+                  : activePopup.kind === 'takeover'
+                  ? 'bg-gradient-to-br from-purple-950/95 via-slate-900/95 to-amber-950/90 border-purple-400'
                   : 'bg-gradient-to-br from-slate-900/95 via-amber-950/80 to-slate-950/95 border-amber-400'
               } border-2 rounded-2xl`}
             >
@@ -545,9 +550,9 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                         {activePopup.subtitle.toUpperCase()}
                       </>
                     )}
-                    {activePopup.kind === 'trade' && (
+                    {activePopup.kind === 'takeover' && (
                       <>
-                        <Handshake className="w-3 h-3" /> TRADE ASET
+                        <Crown className="w-3 h-3" /> AKUISISI LAHAN
                       </>
                     )}
                     {activePopup.kind === 'jail' && (
@@ -583,7 +588,9 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
               </div>
 
               {/* Dual-Avatar Money Transfer Graphic */}
-              {activePopup.kind === 'transfer' && activePopup.primaryPlayer && activePopup.secondaryPlayer ? (
+              {(activePopup.kind === 'transfer' || activePopup.kind === 'takeover') &&
+              activePopup.primaryPlayer &&
+              activePopup.secondaryPlayer ? (
                 <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/35 border border-white/10 mb-2.5">
                   <div className="flex flex-col items-center text-center min-w-0 flex-1">
                     <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={38} />

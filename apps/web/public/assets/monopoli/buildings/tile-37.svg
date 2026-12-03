@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,148 222,190 128,232 34,190" fill="#86efac"/>
+    <polygon points="128,156 206,192 128,224 50,192" fill="#4ade80"/>
+    <!-- Symmetrical Palatial White Estate Wings -->
+    <polygon points="48,116 128,80 208,116 208,174 128,210 48,174" fill="#ffffff"/>
+    <polygon points="128,80 208,116 208,174 128,210" fill="#e2e8f0"/>
+    <polygon points="44,114 128,74 212,114 128,144" fill="#1d4ed8"/>
+    <!-- Central Golden Royal Dome -->
+    <ellipse cx="128" cy="72" rx="34" ry="26" fill="url(#goldGrad)"/>
+    <line x1="128" y1="30" x2="128" y2="48" stroke="#facc15" stroke-width="4.5"/>
+    <!-- Grand Entrance Columns & Fountain -->
+    <rect x="116" y="150" width="24" height="44" rx="12" fill="url(#glassBlue)"/>
+    <ellipse cx="128" cy="212" rx="20" ry="8" fill="#38bdf8"/>
+  
+  </g>
+</svg>

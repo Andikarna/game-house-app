@@ -63,6 +63,8 @@ export class MonopolyGame implements GameModule {
   private hasRolledThisTurn: boolean = false;
   private pendingExtraRoll: boolean = false;
   private pendingTileIndex: number | null = null;
+  private takeoverCost: number | null = null;
+  private buildableTileIndex: number | null = null;
   private pendingJailEscapeMove: number | null = null;
 
   private turnTimeRemaining: number = TURN_DURATION_SECONDS;
@@ -120,6 +122,8 @@ export class MonopolyGame implements GameModule {
     this.hasRolledThisTurn = false;
     this.pendingExtraRoll = false;
     this.pendingTileIndex = null;
+    this.takeoverCost = null;
+    this.buildableTileIndex = null;
     this.pendingJailEscapeMove = null;
     this.turnNumber = 1;
     this.availableHouses = MONOPOLY_PLAYER_LIMITS.totalHouses;
@@ -171,6 +175,7 @@ export class MonopolyGame implements GameModule {
         avatar: p.avatar,
         color,
         position: 0,
+        hasPassedStart: false,
         cash: startingCash,
         inJail: false,
         jailTurns: 0,
@@ -236,6 +241,8 @@ export class MonopolyGame implements GameModule {
     this.hasRolledThisTurn = Boolean(saved.hasRolledThisTurn);
     this.pendingExtraRoll = Boolean(saved.pendingExtraRoll);
     this.pendingTileIndex = saved.pendingTileIndex ?? null;
+    this.takeoverCost = saved.takeoverCost ?? null;
+    this.buildableTileIndex = saved.buildableTileIndex ?? null;
     this.pendingJailEscapeMove =
       saved.pendingJailEscapeMove ??
       (saved.debt?.reason?.startsWith('Denda wajib keluar Penjara') && Array.isArray(saved.dice)
@@ -452,6 +459,24 @@ export class MonopolyGame implements GameModule {
         }
         break;
 
+      case 'acquire-property':
+        if (isTurnOwner && this.phase === 'takeover_decision') {
+          this.handleAcquireProperty(player);
+        }
+        break;
+
+      case 'skip-takeover':
+        if (isTurnOwner && this.phase === 'takeover_decision') {
+          this.handleSkipTakeover(player);
+        }
+        break;
+
+      case 'skip-build':
+        if (isTurnOwner && this.phase === 'build_decision') {
+          this.handleSkipBuild(player);
+        }
+        break;
+
       case 'auction-bid':
         if (this.phase === 'auction') {
           this.handleAuctionBid(playerId, Number(input.amount || 0));
@@ -465,7 +490,7 @@ export class MonopolyGame implements GameModule {
         break;
 
       case 'build-house':
-        if (isTurnOwner && (this.phase === 'turn_end' || this.phase === 'roll' || this.phase === 'debt_resolution')) {
+        if (isTurnOwner && (this.phase === 'build_decision' || this.phase === 'turn_end')) {
           this.handleBuildHouse(player, Number(input.tileIndex));
         }
         break;
@@ -489,23 +514,9 @@ export class MonopolyGame implements GameModule {
         break;
 
       case 'propose-trade':
-        if (this.phase !== 'auction' && !this.pendingTrade) {
-          this.handleProposeTrade(player, input);
-        }
-        break;
-
       case 'respond-trade':
-        if (this.pendingTrade && this.pendingTrade.toPlayerId === playerId) {
-          this.handleRespondTrade(playerId, Boolean(input.accept));
-        }
-        break;
-
       case 'cancel-trade':
-        if (this.pendingTrade && this.pendingTrade.fromPlayerId === playerId) {
-          this.pendingTrade = null;
-          this.addLog(`🤝 ${player.nickname} membatalkan tawaran trade.`, 'trade');
-          this.broadcastState();
-        }
+        // Fitur Trade digantikan dengan Akuisisi Lahan Musuh saat mendarat
         break;
 
       case 'pay-debt':
@@ -666,6 +677,7 @@ export class MonopolyGame implements GameModule {
     player.position = toTile;
 
     if (passedGo) {
+      player.hasPassedStart = true;
       player.cash += MONOPOLY_PLAYER_LIMITS.goSalary;
       this.addLog(`🏁 ${player.nickname} melewati START dan menerima gaji +${formatRupiah(MONOPOLY_PLAYER_LIMITS.goSalary)}!`, 'move');
     }
@@ -715,6 +727,7 @@ export class MonopolyGame implements GameModule {
 
     player.position = targetTile;
     if (passedGo) {
+      player.hasPassedStart = true;
       player.cash += MONOPOLY_PLAYER_LIMITS.goSalary;
       this.addLog(`🏁 ${player.nickname} melewati START dan menerima +${formatRupiah(MONOPOLY_PLAYER_LIMITS.goSalary)}!`, 'move');
     }
@@ -878,7 +891,29 @@ export class MonopolyGame implements GameModule {
         }
 
         if (prop.ownerId === player.playerId) {
-          this.lastMoveNotice = `🏡 ${player.nickname} berkunjung ke properti miliknya sendiri (${tile.name}).`;
+          if (
+            !prop.isMortgaged &&
+            tile.houseCost &&
+            player.hasPassedStart &&
+            prop.houses < 5 &&
+            (prop.houses < 4 ? this.availableHouses > 0 : this.availableHotels > 0) &&
+            player.cash >= tile.houseCost
+          ) {
+            this.pendingTileIndex = tile.index;
+            this.buildableTileIndex = tile.index;
+            this.phase = 'build_decision';
+            this.lastMoveNotice = `🏡 ${player.nickname} tiba di lahannya (${tile.name}). Bangun ${
+              prop.houses === 4 ? 'Hotel / Landmark' : `Rumah #${prop.houses + 1}`
+            }?`;
+            this.recalculatePlayerNetWorth(player);
+            this.resetTurnTimer(extraAnimMs);
+            this.scheduleBotOrTimer(Math.max(2.6, extraAnimMs / 1000 + 2.0));
+            this.broadcastState();
+            return;
+          }
+          this.lastMoveNotice = !player.hasPassedStart
+            ? `🏡 ${player.nickname} tiba di ${tile.name} (Putaran #1 sebelum lewat START — belum bisa bangun rumah).`
+            : `🏡 ${player.nickname} berkunjung ke properti miliknya sendiri (${tile.name}).`;
           this.finishPostLanding(player, extraAnimMs);
           return;
         }
@@ -899,7 +934,28 @@ export class MonopolyGame implements GameModule {
         const rent = this.calculateRent(tile, prop, owner, diceSum, options);
         this.lastMoveNotice = `💰 ${player.nickname} membayar sewa ${tile.name} sebesar ${formatRupiah(rent)} kepada ${owner.nickname}!`;
         this.addLog(this.lastMoveNotice, 'rent');
-        this.chargePlayer(player, rent, owner.playerId, `Sewa ${tile.name}`, extraAnimMs, false);
+        this.chargePlayer(player, rent, owner.playerId, `Sewa ${tile.name}`, extraAnimMs, false, () => {
+          // Rule #3: After paying rent on opponent's land (not yet a Hotel), player may acquire the land + all houses!
+          const takeoverCost = (tile.price || 0) + prop.houses * (tile.houseCost || 0);
+          if (
+            prop.houses < 5 &&
+            !prop.isMortgaged &&
+            tile.price &&
+            takeoverCost > 0 &&
+            player.cash >= takeoverCost
+          ) {
+            this.pendingTileIndex = tile.index;
+            this.takeoverCost = takeoverCost;
+            this.phase = 'takeover_decision';
+            this.lastMoveNotice = `🏴‍☠️ ${player.nickname} melunasi sewa ${tile.name}! Ambil alih lahan + ${prop.houses} rumah seharga ${formatRupiah(takeoverCost)}?`;
+            this.recalculateAllNetWorths();
+            this.resetTurnTimer(extraAnimMs);
+            this.scheduleBotOrTimer(Math.max(3.2, extraAnimMs / 1000 + 2.4));
+            this.broadcastState();
+            return;
+          }
+          this.finishPostLanding(player, extraAnimMs);
+        });
         return;
       }
     }
@@ -921,7 +977,7 @@ export class MonopolyGame implements GameModule {
     }
 
     this.resetTurnTimer(extraAnimMs);
-    this.scheduleBotOrTimer(Math.max(1.1, extraAnimMs / 1000 + 0.45));
+    this.scheduleBotOrTimer(Math.max(2.6, extraAnimMs / 1000 + 2.0));
     this.broadcastState();
   }
 
@@ -933,6 +989,11 @@ export class MonopolyGame implements GameModule {
     options?: { railroadMultiplier?: number; utilityTenX?: boolean }
   ): number {
     if (tile.type === 'railroad') {
+      if (prop.houses > 0) {
+        const upgradedStationRent = [25_000, 120_000, 240_000, 380_000, 550_000, 800_000];
+        const base = upgradedStationRent[Math.min(5, prop.houses)] ?? 120_000;
+        return base * (options?.railroadMultiplier || 1);
+      }
       const stationsOwned = [5, 15, 25, 35].filter(
         (idx) => this.properties[idx]?.ownerId === owner.playerId && !this.properties[idx]?.isMortgaged
       ).length;
@@ -941,6 +1002,10 @@ export class MonopolyGame implements GameModule {
     }
 
     if (tile.type === 'utility') {
+      if (prop.houses > 0) {
+        const upgradedUtilRent = [40_000, 100_000, 200_000, 320_000, 480_000, 700_000];
+        return upgradedUtilRent[Math.min(5, prop.houses)] ?? 100_000;
+      }
       const utilitiesOwned = [12, 28].filter(
         (idx) => this.properties[idx]?.ownerId === owner.playerId && !this.properties[idx]?.isMortgaged
       ).length;
@@ -1159,9 +1224,56 @@ export class MonopolyGame implements GameModule {
     prop.ownerId = player.playerId;
     this.pendingTileIndex = null;
 
-    const msg = `🏡 ${player.nickname} membeli ${tile.name} seharga ${formatRupiah(tile.price)}!`;
+    const msg = `🏡 ${player.nickname} membeli lahan ${tile.name} seharga ${formatRupiah(tile.price)}!`;
     this.lastMoveNotice = msg;
     this.addLog(msg, 'buy');
+    this.finishPostLanding(player, 0);
+  }
+
+  private handleAcquireProperty(player: MonopolyPlayerState): void {
+    if (this.phase !== 'takeover_decision' || this.pendingTileIndex === null) return;
+    const tile = MONOPOLY_BOARD_TILES[this.pendingTileIndex];
+    const prop = this.properties[this.pendingTileIndex];
+    if (!tile || !prop || !prop.ownerId || prop.ownerId === player.playerId || prop.isMortgaged) return;
+    // Rule #3: Land that is already a Hotel (houses === 5) CANNOT be acquired!
+    if (prop.houses >= 5) {
+      this.handleSkipTakeover(player);
+      return;
+    }
+
+    const totalCost = (tile.price || 0) + prop.houses * (tile.houseCost || 0);
+    if (totalCost <= 0 || player.cash < totalCost) return;
+
+    const prevOwner = this.players.get(prop.ownerId);
+    player.cash -= totalCost;
+    if (prevOwner && !prevOwner.isBankrupt) {
+      prevOwner.cash += totalCost;
+    }
+    prop.ownerId = player.playerId;
+    this.pendingTileIndex = null;
+    this.takeoverCost = null;
+
+    const houseNote = prop.houses > 0 ? ` + ${prop.houses} Rumah` : '';
+    const msg = `🏴‍☠️ AKUISISI! ${player.nickname} mengambil alih ${tile.name}${houseNote} dari ${prevOwner?.nickname || 'lawan'} (${formatRupiah(totalCost)})!`;
+    this.lastMoveNotice = msg;
+    this.addLog(msg, 'buy');
+    this.finishPostLanding(player, 0);
+  }
+
+  private handleSkipTakeover(player: MonopolyPlayerState): void {
+    if (this.phase !== 'takeover_decision') return;
+    const tileName = this.pendingTileIndex !== null ? MONOPOLY_BOARD_TILES[this.pendingTileIndex]?.name : 'lahan';
+    this.pendingTileIndex = null;
+    this.takeoverCost = null;
+    this.lastMoveNotice = `⏭️ ${player.nickname} memilih tidak mengambil alih ${tileName}.`;
+    this.finishPostLanding(player, 0);
+  }
+
+  private handleSkipBuild(player: MonopolyPlayerState): void {
+    if (this.phase !== 'build_decision') return;
+    this.pendingTileIndex = null;
+    this.buildableTileIndex = null;
+    this.lastMoveNotice = `✅ ${player.nickname} selesai meninjau lahan.`;
     this.finishPostLanding(player, 0);
   }
 
@@ -1291,20 +1403,21 @@ export class MonopolyGame implements GameModule {
   private handleBuildHouse(player: MonopolyPlayerState, tileIndex: number): void {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
-    if (!tile || tile.type !== 'property' || !tile.group || !tile.houseCost || !prop) return;
+    if (!tile || (tile.type !== 'property' && tile.type !== 'railroad' && tile.type !== 'utility') || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.isMortgaged) return;
 
-    const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
-      (idx) => this.properties[idx]?.ownerId === player.playerId
-    );
-    if (myGroupTiles.some((idx) => this.properties[idx]?.isMortgaged)) return;
+    // Rule #2: First lap before passing START allows buying land only. After passing START once, can build ONLY on the landed owned tile!
+    if (!player.hasPassedStart) return;
+    if (player.position !== tileIndex) return;
+
+    if (tile.group) {
+      const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
+        (idx) => this.properties[idx]?.ownerId === player.playerId
+      );
+      if (myGroupTiles.some((idx) => this.properties[idx]?.isMortgaged)) return;
+    }
 
     if (prop.houses >= 5) return;
-
-    // Even-build rule across the player's own properties in this color group
-    const minHouses = Math.min(...myGroupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
-    if (prop.houses > minHouses) return;
-
     if (player.cash < tile.houseCost) return;
 
     if (prop.houses < 4) {
@@ -1312,37 +1425,47 @@ export class MonopolyGame implements GameModule {
       this.availableHouses -= 1;
       prop.houses += 1;
       player.cash -= tile.houseCost;
-      const msg = `🏠 ${player.nickname} membangun Rumah #${prop.houses} di ${tile.name} (-${formatRupiah(tile.houseCost)}).`;
+      const unitLabel = tile.type === 'railroad' ? 'Perluasan Stasiun' : tile.type === 'utility' ? 'Unit Utilitas' : 'Rumah';
+      const msg = `🏠 ${player.nickname} membangun ${unitLabel} #${prop.houses} di ${tile.name} (-${formatRupiah(tile.houseCost)}).`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     } else {
-      // Upgrade 4 houses -> 1 Hotel
+      // Rule #4: Only after 4 houses can upgrade to Level 5 Hotel / Bespoke Landmark!
       if (this.availableHotels <= 0) return;
       this.availableHotels -= 1;
       this.availableHouses += 4;
       prop.houses = 5;
       player.cash -= tile.houseCost;
-      const msg = `🏨 ${player.nickname} membangun HOTEL di ${tile.name} (-${formatRupiah(tile.houseCost)})!`;
+      const landmarkLabel = tile.type === 'railroad' ? 'MEGA STASIUN' : tile.type === 'utility' ? 'PUSAT UTILITAS' : 'HOTEL';
+      const msg = `🏨 ${player.nickname} membangun ${landmarkLabel} di ${tile.name} (-${formatRupiah(tile.houseCost)})!`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     }
 
     this.recalculatePlayerNetWorth(player);
+
+    // If inside build_decision and no further upgrades are possible on this tile, advance turn cleanly
+    if (this.phase === 'build_decision') {
+      const canContinue =
+        prop.houses < 5 &&
+        player.cash >= tile.houseCost &&
+        (prop.houses < 4 ? this.availableHouses > 0 : this.availableHotels > 0);
+      if (!canContinue) {
+        this.pendingTileIndex = null;
+        this.buildableTileIndex = null;
+        this.finishPostLanding(player, 0);
+        return;
+      }
+    }
+
     this.broadcastState();
   }
 
   private handleSellHouse(player: MonopolyPlayerState, tileIndex: number): void {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
-    if (!tile || tile.type !== 'property' || !tile.group || !tile.houseCost || !prop) return;
+    if (!tile || (tile.type !== 'property' && tile.type !== 'railroad' && tile.type !== 'utility') || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.houses <= 0) return;
-
-    const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
-      (idx) => this.properties[idx]?.ownerId === player.playerId
-    );
-    const maxHouses = Math.max(...myGroupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
-    // Even-sell rule across the player's own properties in this color group
-    if (prop.houses < maxHouses) return;
 
     const refund = Math.floor(tile.houseCost / 2);
 
@@ -1372,13 +1495,7 @@ export class MonopolyGame implements GameModule {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
     if (!tile || !prop || prop.ownerId !== player.playerId || prop.isMortgaged || !tile.mortgageValue) return;
-
-    if (tile.group) {
-      const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
-        (idx) => this.properties[idx]?.ownerId === player.playerId
-      );
-      if (myGroupTiles.some((idx) => (this.properties[idx]?.houses ?? 0) > 0)) return;
-    }
+    if (prop.houses > 0) return;
 
     prop.isMortgaged = true;
     player.cash += tile.mortgageValue;
@@ -1562,7 +1679,8 @@ export class MonopolyGame implements GameModule {
     creditorId: string | 'bank',
     reason: string,
     extraAnimMs: number,
-    addToFreeParking: boolean
+    addToFreeParking: boolean,
+    afterPay?: () => void
   ): void {
     if (debtor.cash >= amount) {
       debtor.cash -= amount;
@@ -1576,7 +1694,11 @@ export class MonopolyGame implements GameModule {
           creditor.cash += amount;
         }
       }
-      this.finishPostLanding(debtor, extraAnimMs);
+      if (afterPay) {
+        afterPay();
+      } else {
+        this.finishPostLanding(debtor, extraAnimMs);
+      }
       return;
     }
 
@@ -1645,7 +1767,7 @@ export class MonopolyGame implements GameModule {
   }
 
   private autoLiquidateForAmount(player: MonopolyPlayerState, targetAmount: number): void {
-    // 1. Sell houses/hotels evenly from highest-house properties first
+    // 1. Sell houses/hotels from highest-house properties first (including stations/utilities)
     let guard = 0;
     while (player.cash < targetAmount && guard < 100) {
       guard++;
@@ -1654,40 +1776,20 @@ export class MonopolyGame implements GameModule {
         .sort((a, b) => b.houses - a.houses);
       if (builtProps.length === 0) break;
 
-      let soldAny = false;
-      for (const prop of builtProps) {
-        const tile = MONOPOLY_BOARD_TILES[prop.tileIndex];
-        if (!tile?.group) continue;
-        const myGroupMax = Math.max(
-          ...MONOPOLY_GROUP_META[tile.group].tileIndices
-            .filter((idx) => this.properties[idx]?.ownerId === player.playerId)
-            .map((idx) => this.properties[idx]?.houses ?? 0)
-        );
-        if (prop.houses >= myGroupMax) {
-          this.handleSellHouse(player, prop.tileIndex);
-          soldAny = true;
-          break;
-        }
-      }
-      if (!soldAny) break;
+      const beforeH = builtProps[0].houses;
+      this.handleSellHouse(player, builtProps[0].tileIndex);
+      if (builtProps[0].houses >= beforeH) break;
     }
 
-    // 2. Mortgage unmortgaged properties (lowest value first)
+    // 2. Mortgage unmortgaged empty properties (lowest value first)
     guard = 0;
     while (player.cash < targetAmount && guard < 40) {
       guard++;
       const mortgageable = Object.values(this.properties)
         .filter((p) => {
-          if (p.ownerId !== player.playerId || p.isMortgaged) return false;
+          if (p.ownerId !== player.playerId || p.isMortgaged || p.houses > 0) return false;
           const tile = MONOPOLY_BOARD_TILES[p.tileIndex];
-          if (!tile?.mortgageValue) return false;
-          if (tile.group) {
-            const hasHouses = MONOPOLY_GROUP_META[tile.group].tileIndices.some(
-              (idx) => this.properties[idx]?.ownerId === player.playerId && (this.properties[idx]?.houses ?? 0) > 0
-            );
-            if (hasHouses) return false;
-          }
-          return true;
+          return Boolean(tile?.mortgageValue);
         })
         .sort((a, b) => (MONOPOLY_BOARD_TILES[a.tileIndex]?.price || 0) - (MONOPOLY_BOARD_TILES[b.tileIndex]?.price || 0));
 
@@ -1742,6 +1844,8 @@ export class MonopolyGame implements GameModule {
 
     this.debt = null;
     this.pendingTileIndex = null;
+    this.takeoverCost = null;
+    this.buildableTileIndex = null;
     this.pendingJailEscapeMove = null;
     this.pendingExtraRoll = false;
     if (this.pendingTrade && (this.pendingTrade.fromPlayerId === player.playerId || this.pendingTrade.toPlayerId === player.playerId)) {
@@ -1796,6 +1900,8 @@ export class MonopolyGame implements GameModule {
     this.hasRolledThisTurn = false;
     this.pendingExtraRoll = false;
     this.pendingTileIndex = null;
+    this.takeoverCost = null;
+    this.buildableTileIndex = null;
     this.pendingJailEscapeMove = null;
     this.debt = null;
     this.lastCard = null;
@@ -1887,6 +1993,38 @@ export class MonopolyGame implements GameModule {
       return;
     }
 
+    if (this.phase === 'build_decision' && this.buildableTileIndex !== null) {
+      const bTile = MONOPOLY_BOARD_TILES[this.buildableTileIndex];
+      const bProp = this.properties[this.buildableTileIndex];
+      let builtCount = 0;
+      while (
+        this.phase === 'build_decision' &&
+        bTile?.houseCost &&
+        bProp &&
+        bProp.houses < 5 &&
+        bot.cash - bTile.houseCost >= 150_000 &&
+        builtCount < 3
+      ) {
+        const beforeH = bProp.houses;
+        this.handleBuildHouse(bot, this.buildableTileIndex);
+        if (bProp.houses <= beforeH) break;
+        builtCount++;
+      }
+      if (this.phase === 'build_decision') {
+        this.handleSkipBuild(bot);
+      }
+      return;
+    }
+
+    if (this.phase === 'takeover_decision' && this.takeoverCost) {
+      if (bot.cash - this.takeoverCost >= 180_000) {
+        this.handleAcquireProperty(bot);
+      } else {
+        this.handleSkipTakeover(bot);
+      }
+      return;
+    }
+
     if (this.phase === 'debt_resolution' && this.debt) {
       this.autoLiquidateForAmount(bot, this.debt.amount);
       if (bot.cash >= this.debt.amount) {
@@ -1898,14 +2036,13 @@ export class MonopolyGame implements GameModule {
     }
 
     if (this.phase === 'turn_end') {
-      // Bot unmortgages or builds houses when flush with cash
       this.botManageProperties(bot);
       this.handleEndTurn(bot);
     }
   }
 
   private botManageProperties(bot: MonopolyPlayerState): void {
-    // 1. Unmortgage if cash > Rp 400.000
+    // Only unmortgage when flush with cash; house building happens strictly on landing after passing START
     if (bot.cash > 400_000) {
       const mortgaged = Object.values(this.properties).filter(
         (p) => p.ownerId === bot.playerId && p.isMortgaged
@@ -1917,41 +2054,6 @@ export class MonopolyGame implements GameModule {
           this.handleUnmortgageProperty(bot, prop.tileIndex);
         }
       }
-    }
-
-    // 2. If no pending trade, try a strategic property swap with another bot to complete a color set!
-    if (!this.pendingTrade) {
-      this.tryBotSwapWithOtherBot(bot);
-    }
-
-    // 3. Build houses on any owned unmortgaged properties (prioritizing full groups first, evenly within owned set)
-    let buildGuard = 0;
-    while (bot.cash > 260_000 && buildGuard < 4) {
-      buildGuard++;
-      let built = false;
-      const groupsOrdered = (Object.keys(MONOPOLY_GROUP_META) as MonopolyColorGroup[]).sort(
-        (a, b) => Number(this.playerOwnsGroup(bot.playerId, b)) - Number(this.playerOwnsGroup(bot.playerId, a))
-      );
-      for (const group of groupsOrdered) {
-        const myGroupIndices = MONOPOLY_GROUP_META[group].tileIndices.filter(
-          (idx) => this.properties[idx]?.ownerId === bot.playerId
-        );
-        if (myGroupIndices.length === 0) continue;
-        if (myGroupIndices.some((idx) => this.properties[idx]?.isMortgaged)) continue;
-        const minH = Math.min(...myGroupIndices.map((idx) => this.properties[idx]?.houses ?? 0));
-        if (minH >= 5) continue;
-        const candidateIdx = myGroupIndices.find((idx) => (this.properties[idx]?.houses ?? 0) === minH);
-        if (candidateIdx === undefined) continue;
-        const tile = MONOPOLY_BOARD_TILES[candidateIdx];
-        if (!tile?.houseCost || bot.cash - tile.houseCost < 200_000) continue;
-        const beforeHouses = this.properties[candidateIdx].houses;
-        this.handleBuildHouse(bot, candidateIdx);
-        if (this.properties[candidateIdx].houses > beforeHouses) {
-          built = true;
-          break;
-        }
-      }
-      if (!built) break;
     }
   }
 
@@ -2094,6 +2196,14 @@ export class MonopolyGame implements GameModule {
     }
     if (this.phase === 'buy_decision') {
       this.startAuctionForPendingTile();
+      return;
+    }
+    if (this.phase === 'build_decision') {
+      this.handleSkipBuild(player);
+      return;
+    }
+    if (this.phase === 'takeover_decision') {
+      this.handleSkipTakeover(player);
       return;
     }
     if (this.phase === 'debt_resolution' && this.debt) {
@@ -2248,6 +2358,8 @@ export class MonopolyGame implements GameModule {
       hasRolledThisTurn: this.hasRolledThisTurn,
       pendingExtraRoll: this.pendingExtraRoll,
       pendingTileIndex: this.pendingTileIndex,
+      takeoverCost: this.takeoverCost,
+      buildableTileIndex: this.buildableTileIndex,
       turnTimeRemaining: Math.max(0, Math.ceil(this.turnTimeRemaining)),
       turnStartedAt: this.turnStartedAt,
       moveAnimUntil: this.moveAnimUntil,

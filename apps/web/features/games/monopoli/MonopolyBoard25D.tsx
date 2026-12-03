@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   MonopolyGameState,
   MonopolyMoveEvent,
@@ -10,6 +10,7 @@ import {
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
+import { MONOPOLY_BUILDING_ART } from './monopolyTileMedia';
 import {
   PAWN_COLORS,
   PawnColorKey,
@@ -24,10 +25,11 @@ import {
 interface MonopolyBoard25DProps {
   gameState: MonopolyGameState;
   myPlayerId: string;
-  is25D: boolean;
+  is25D?: boolean;
   selectedTileIndex: number | null;
   onSelectTile: (tileIndex: number) => void;
   onAnimationBusyChange?: (busy: boolean) => void;
+  centerOverlay?: React.ReactNode;
 }
 
 interface Point2D {
@@ -74,12 +76,81 @@ interface ActivePawnAnim {
   goBannerShown: boolean;
 }
 
+type BuildingSprite = HTMLCanvasElement | HTMLImageElement;
+
 const BOARD_SIZE = 1000;
 const CORNER_SIZE = 136;
 const SIDE_LEN = BOARD_SIZE - CORNER_SIZE * 2; // 728
 const TILE_W = SIDE_LEN / 9;
-const STEP_DURATION_MS = 230;
-const PAWN_START_DELAY_MS = 1650; // ~920ms dice tumble & settle + ~730ms pause so dice finish showing numbers before character walks
+const STEP_DURATION_MS = 235;
+const PAWN_START_DELAY_MS = 1650; // ~920ms dice toss & settle + ~730ms pause before zooming & walking
+
+/**
+ * Flood-fills pure/near-white background pixels starting only from the 4 outer edges,
+ * preserving white architectural details (e.g. white walls/columns) inside the building sprite.
+ */
+function stripWhiteEdgeBackground(img: HTMLImageElement): HTMLCanvasElement {
+  const maxDim = 256;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || maxDim, img.naturalHeight || maxDim));
+  const w = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
+  const h = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
+
+  const off = document.createElement('canvas');
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+
+  octx.drawImage(img, 0, 0, w, h);
+  const imgData = octx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+
+  const isBg = (idx4: number) => {
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    const maxC = Math.max(r, g, b);
+    const minC = Math.min(r, g, b);
+    return r >= 224 && g >= 224 && b >= 224 && maxC - minC <= 26;
+  };
+
+  const pushIfBg = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const p = y * w + x;
+    if (visited[p]) return;
+    if (isBg(p * 4)) {
+      visited[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < w; x++) {
+    pushIfBg(x, 0);
+    pushIfBg(x, h - 1);
+  }
+  for (let y = 0; y < h; y++) {
+    pushIfBg(0, y);
+    pushIfBg(w - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    data[p * 4 + 3] = 0;
+    const x = p % w;
+    const y = (p - x) / w;
+    pushIfBg(x + 1, y);
+    pushIfBg(x - 1, y);
+    pushIfBg(x, y + 1);
+    pushIfBg(x, y - 1);
+  }
+
+  octx.putImageData(imgData, 0, 0);
+  return off;
+}
 
 export function getMonopolyTileRect(index: number): TileRect {
   const idx = ((index % 40) + 40) % 40;
@@ -163,10 +234,10 @@ function hexToRgba(hex: string, alpha: number): string {
 export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   gameState,
   myPlayerId,
-  is25D,
   selectedTileIndex,
   onSelectTile,
   onAnimationBusyChange,
+  centerOverlay,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const gameStateRef = useRef(gameState);
@@ -188,6 +259,42 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   const bannersRef = useRef<FloatingBannerFX[]>([]);
   const wasBusyRef = useRef(false);
 
+  // Camera zoom tracking state for walking zoom-in
+  const camRef = useRef({ zoom: 1, x: BOARD_SIZE / 2, y: BOARD_SIZE / 2 });
+  const landZoomHoldUntilRef = useRef(0);
+  const lastFocusPtRef = useRef<Point2D>({ x: BOARD_SIZE / 2, y: BOARD_SIZE / 2 });
+  const [isCameraZoomed, setIsCameraZoomed] = useState(false);
+  const isCameraZoomedRef = useRef(false);
+
+  // Preloaded bespoke building artworks (13 transparent-keyed JPGs + 15 crisp SVGs)
+  const buildingSpritesRef = useRef<Record<number, BuildingSprite>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    Object.entries(MONOPOLY_BUILDING_ART).forEach(([idxStr, entry]) => {
+      const idx = Number(idxStr);
+      if (buildingSpritesRef.current[idx]) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        if (cancelled) return;
+        if (entry.isJpg) {
+          try {
+            buildingSpritesRef.current[idx] = stripWhiteEdgeBackground(img);
+          } catch {
+            buildingSpritesRef.current[idx] = img;
+          }
+        } else {
+          buildingSpritesRef.current[idx] = img;
+        }
+      };
+      img.src = entry.src;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Sync / reset visual positions on match start
   useEffect(() => {
     if (!gameState.lastMove) {
@@ -196,6 +303,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       activeAnimRef.current = null;
       wasBusyRef.current = false;
       pendingGoAdjustedPlayerRef.current = null;
+      landZoomHoldUntilRef.current = 0;
       Object.values(gameState.players).forEach((p) => {
         visualPositionsRef.current[p.playerId] = p.position;
         settledCashRef.current[p.playerId] = p.cash;
@@ -213,7 +321,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     });
   }, [gameState.players, gameState.lastMove]);
 
-  // Queue incoming moves with a dice-reveal pause so numbers finish settling before walking
+  // Queue incoming moves with dice-reveal pause before camera zooms & pawn walks
   useEffect(() => {
     const move = gameState.lastMove;
     if (!move || move.seq <= lastQueuedSeqRef.current) return;
@@ -230,7 +338,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     }
   }, [gameState.lastMove]);
 
-  // Main 60fps canvas animation loop with 2.5x–3x HD supersampling
+  // Main 60fps 2D HD supersampled animation & dynamic camera zoom loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -267,7 +375,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     };
 
     const spawnBanner = (x: number, y: number, text: string, color: string, bgColor: string) => {
-      bannersRef.current.push({ x, y, text, color, bgColor, life: 0, maxLife: 1.85 });
+      bannersRef.current.push({ x, y, text, color, bgColor, life: 0, maxLife: 2.15 });
     };
 
     const render = (nowMs: number) => {
@@ -276,7 +384,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       const timeSec = nowMs / 1000;
       const state = gameStateRef.current;
 
-      // Supersampled HD backing buffer (2500x2500 to 3000x3000) so text stays razor-sharp even in 2.5D tilt
+      // Supersampled HD backing buffer (2500x2500 to 3000x3000) so zoomed-in text & art stay razor-sharp
       const renderScale = Math.max(2.5, Math.min(3, (window.devicePixelRatio || 1) * 1.75));
       const targetSize = Math.round(BOARD_SIZE * renderScale);
       if (canvas.width !== targetSize || canvas.height !== targetSize) {
@@ -284,22 +392,15 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         canvas.height = targetSize;
       }
 
-      ctx.save();
-      ctx.scale(renderScale, renderScale);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
-
-      // 1. DRAW 2.5D BOARD SURFACE, SUNKEN FELT PIT & 40 HD CITY TILES
-      drawMonopolyBoardSurface(ctx, state, selectedTileRef.current, timeSec);
-
-      // 2. ADVANCE WALKING ANIMATION QUEUE (after dice-reveal pause completes)
+      // Advance walking animation queue (only starts after dice pause finishes!)
       while (!activeAnimRef.current && moveQueueRef.current.length > 0 && nowMs >= moveQueueRef.current[0].readyAt) {
         const nextItem = moveQueueRef.current.shift()!;
         const nextMove = nextItem.move;
         if (nextMove.sentToJail) {
           visualPositionsRef.current[nextMove.playerId] = 10;
           const jailPt = getMonopolyTileCenter(10);
+          lastFocusPtRef.current = jailPt;
+          landZoomHoldUntilRef.current = nowMs + 750;
           soundManager.playJailAlarm();
           spawnBanner(jailPt.x + 35, jailPt.y - 45, '🔒 MASUK PENJARA!', '#fef2f2', '#dc2626');
           continue;
@@ -331,6 +432,8 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         }
       > = {};
 
+      let activeZoomTarget: Point2D | null = null;
+
       if (activeAnimRef.current) {
         const anim = activeAnimRef.current;
         const { move } = anim;
@@ -359,11 +462,13 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
 
           const pA = getMonopolyTileCenter(prevTile);
           const pB = getMonopolyTileCenter(nextTile);
+          const px = pA.x + (pB.x - pA.x) * localT;
+          const py = pA.y + (pB.y - pA.y) * localT;
           const facing: 1 | -1 = Math.abs(pB.x - pA.x) > 1 ? (pB.x >= pA.x ? 1 : -1) : nextTile <= 20 ? -1 : 1;
 
           overridePawnPos[move.playerId] = {
-            x: pA.x + (pB.x - pA.x) * localT,
-            y: pA.y + (pB.y - pA.y) * localT,
+            x: px,
+            y: py,
             z: Math.sin(localT * Math.PI) * 5,
             facing,
             walkCycle: (elapsed / anim.stepDuration) * 1.45,
@@ -371,12 +476,42 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
             stepBadge: `${stepIdx + 1}/${move.walkPath.length}`,
           };
           visualPositionsRef.current[move.playerId] = nextTile;
+          activeZoomTarget = { x: px, y: py };
+          lastFocusPtRef.current = { x: px, y: py };
+          landZoomHoldUntilRef.current = nowMs + 420;
         } else {
           visualPositionsRef.current[move.playerId] = move.toTile;
           const landPt = getMonopolyTileCenter(move.toTile);
+          lastFocusPtRef.current = landPt;
+          landZoomHoldUntilRef.current = nowMs + 420;
           spawnBurst(landPt.x, landPt.y, ['#ffffff', '#fde68a'], 8, 'circle', 0.65);
           activeAnimRef.current = null;
         }
+      }
+
+      // Smooth 2D camera zoom & tracking (Rule #6)
+      const shouldZoomIn = Boolean(activeZoomTarget) || nowMs < landZoomHoldUntilRef.current;
+      const targetZoom = shouldZoomIn ? 1.78 : 1.0;
+      const rawFocus = activeZoomTarget || (shouldZoomIn ? lastFocusPtRef.current : { x: BOARD_SIZE / 2, y: BOARD_SIZE / 2 });
+      const halfSpan = BOARD_SIZE / (2 * targetZoom);
+      const targetX = shouldZoomIn
+        ? Math.max(halfSpan, Math.min(BOARD_SIZE - halfSpan, rawFocus.x))
+        : BOARD_SIZE / 2;
+      const targetY = shouldZoomIn
+        ? Math.max(halfSpan, Math.min(BOARD_SIZE - halfSpan, rawFocus.y))
+        : BOARD_SIZE / 2;
+
+      const cam = camRef.current;
+      const camSpeed = shouldZoomIn ? 9.2 : 6.2;
+      const lerpAlpha = 1 - Math.exp(-camSpeed * dt);
+      cam.zoom += (targetZoom - cam.zoom) * lerpAlpha;
+      cam.x += (targetX - cam.x) * lerpAlpha;
+      cam.y += (targetY - cam.y) * lerpAlpha;
+
+      const zoomedNow = cam.zoom > 1.04 || shouldZoomIn;
+      if (zoomedNow !== isCameraZoomedRef.current) {
+        isCameraZoomedRef.current = zoomedNow;
+        setIsCameraZoomed(zoomedNow);
       }
 
       const isBusyNow = Boolean(activeAnimRef.current) || moveQueueRef.current.length > 0;
@@ -416,7 +551,22 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         });
       }
 
-      // 3. DRAW 3D SCULPTED CHARACTER PAWNS (SAME AS SNAKE-LADDER!)
+      ctx.save();
+      ctx.scale(renderScale, renderScale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
+
+      // Apply Dynamic Zoom Camera
+      ctx.save();
+      ctx.translate(BOARD_SIZE / 2, BOARD_SIZE / 2);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      // 1. DRAW 2D BOARD SURFACE, FELT CENTER & 40 HD TILES WITH BESPOKE BUILDINGS & OWNER FLAGS
+      drawMonopolyBoardSurface2D(ctx, state, selectedTileRef.current, timeSec, buildingSpritesRef.current);
+
+      // 2. DRAW CHARACTER PAWNS
       const activePlayers = state.playerOrder
         .map((id) => state.players[id])
         .filter((p) => Boolean(p && !p.isBankrupt));
@@ -515,7 +665,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         }
       });
 
-      // 4. PARTICLES & FLOATING BANNERS
+      // 3. PARTICLES & FLOATING RUPIAH BANNERS
       particlesRef.current = particlesRef.current.filter((pt) => {
         pt.life += dt;
         if (pt.life >= pt.maxLife) return false;
@@ -542,7 +692,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         b.life += dt;
         if (b.life >= b.maxLife) return false;
         const progress = b.life / b.maxLife;
-        const rise = progress * 26;
+        const rise = progress * 28;
         const alpha = progress < 0.7 ? 1 : (1 - progress) / 0.3;
         ctx.save();
         ctx.globalAlpha = Math.max(0, alpha);
@@ -564,7 +714,8 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         return true;
       });
 
-      ctx.restore();
+      ctx.restore(); // camera
+      ctx.restore(); // scale
       rafId = requestAnimationFrame(render);
     };
 
@@ -576,178 +727,138 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const scaleX = BOARD_SIZE / rect.width;
-    const scaleY = BOARD_SIZE / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-    const idx = getTileIndexFromPoint(x, y);
+    const screenX = ((e.clientX - rect.left) / rect.width) * BOARD_SIZE;
+    const screenY = ((e.clientY - rect.top) / rect.height) * BOARD_SIZE;
+    const cam = camRef.current;
+    const boardX = (screenX - BOARD_SIZE / 2) / cam.zoom + cam.x;
+    const boardY = (screenY - BOARD_SIZE / 2) / cam.zoom + cam.y;
+    const idx = getTileIndexFromPoint(boardX, boardY);
     if (idx !== null) {
       onSelectTile(idx);
     }
   };
 
   return (
-    <div
-      className={`relative w-full max-w-[660px] mx-auto select-none transition-all duration-500 ${
-        is25D ? 'pt-1 pb-6' : 'py-1'
-      }`}
-      style={{ perspective: '920px' }}
-    >
-      {/* Dramatic 2.5D Extruded Mahogany & Gold Tabletop Board */}
+    <div className="relative w-full max-w-[720px] mx-auto select-none">
+      {/* Crisp Top-Down 2D Tabletop Frame */}
       <div
-        className="relative w-full aspect-square rounded-2xl sm:rounded-3xl p-2 sm:p-3 transition-transform duration-500 ease-out"
+        className="relative w-full aspect-square rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-[0_18px_54px_rgba(0,0,0,0.72)]"
         style={{
-          transform: is25D ? 'rotateX(27deg) scale(0.95)' : 'rotateX(0deg) scale(1)',
-          transformStyle: 'preserve-3d',
-          background: 'linear-gradient(145deg, #92400e 0%, #451a03 52%, #240c02 100%)',
-          boxShadow: is25D
-            ? '0 26px 0 #3b1706, 0 34px 0 #1c0802, 0 52px 72px rgba(0, 0, 0, 0.85), inset 0 3px 5px rgba(253, 224, 71, 0.45)'
-            : '0 10px 0 #2e1204, 0 18px 34px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(253, 224, 71, 0.35)',
+          background: 'linear-gradient(145deg, #92400e 0%, #451a03 55%, #270e02 100%)',
+          border: '2px solid rgba(251, 191, 36, 0.5)',
         }}
       >
         {/* Decorative Gold Corner Studs */}
-        <span className="absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_1px_2px_rgba(0,0,0,0.6)] z-20" />
-        <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_1px_2px_rgba(0,0,0,0.6)] z-20" />
-        <span className="absolute bottom-1.5 left-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_1px_2px_rgba(0,0,0,0.6)] z-20" />
-        <span className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_1px_2px_rgba(0,0,0,0.6)] z-20" />
+        <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
+        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
+        <span className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
+        <span className="absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
 
-        {/* Inner Board Playfield */}
-        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-amber-400/70 shadow-inner bg-emerald-950">
+        {/* Inner 2D Playfield */}
+        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-amber-400/70 bg-emerald-950">
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
             className="w-full h-full block cursor-pointer"
           />
+
+          {/* Center Board Felt Stage Overlay (Dice + Center Decision Prompts — hides smoothly during walking zoom-in!) */}
+          {centerOverlay && (
+            <div
+              className={`absolute inset-[14.2%] flex flex-col items-center justify-center p-2 pointer-events-none transition-all duration-300 z-20 ${
+                isCameraZoomed ? 'opacity-0 scale-90' : 'opacity-100 scale-100'
+              }`}
+            >
+              <div className="pointer-events-auto w-full flex flex-col items-center justify-center">
+                {centerOverlay}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 };
 
-function drawMonopolyBoardSurface(
+function drawMonopolyBoardSurface2D(
   ctx: CanvasRenderingContext2D,
   state: MonopolyGameState,
   selectedTileIndex: number | null,
-  timeSec: number
+  timeSec: number,
+  buildingSprites: Record<number, BuildingSprite>
 ) {
-  // 1. Center Luxury Sunken Emerald Felt Table
+  // 1. Center Emerald Felt Tabletop
   const centerGrad = ctx.createRadialGradient(500, 480, 40, 500, 500, 560);
   centerGrad.addColorStop(0, '#166534');
-  centerGrad.addColorStop(0.55, '#065f46');
+  centerGrad.addColorStop(0.58, '#065f46');
   centerGrad.addColorStop(1, '#022c22');
   ctx.fillStyle = centerGrad;
   ctx.fillRect(CORNER_SIZE, CORNER_SIZE, SIDE_LEN, SIDE_LEN);
 
-  // 2.5D Inner Sunken Pit Cast Shadows (gives raised perimeter tiles real 3D height!)
-  const topShadow = ctx.createLinearGradient(0, CORNER_SIZE, 0, CORNER_SIZE + 26);
-  topShadow.addColorStop(0, 'rgba(0, 0, 0, 0.58)');
-  topShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = topShadow;
-  ctx.fillRect(CORNER_SIZE, CORNER_SIZE, SIDE_LEN, 26);
-
-  const leftShadow = ctx.createLinearGradient(CORNER_SIZE, 0, CORNER_SIZE + 20, 0);
-  leftShadow.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
-  leftShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = leftShadow;
-  ctx.fillRect(CORNER_SIZE, CORNER_SIZE, 20, SIDE_LEN);
-
-  const rightShadow = ctx.createLinearGradient(BOARD_SIZE - CORNER_SIZE, 0, BOARD_SIZE - CORNER_SIZE - 20, 0);
-  rightShadow.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
-  rightShadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = rightShadow;
-  ctx.fillRect(BOARD_SIZE - CORNER_SIZE - 20, CORNER_SIZE, 20, SIDE_LEN);
-
-  // Subtle decorative diamond pattern in felt center
+  // Subtle decorative diamond lines inside felt
   ctx.save();
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.1)';
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.12)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(500, CORNER_SIZE + 34);
-  ctx.lineTo(BOARD_SIZE - CORNER_SIZE - 34, 500);
-  ctx.lineTo(500, BOARD_SIZE - CORNER_SIZE - 34);
-  ctx.lineTo(CORNER_SIZE + 34, 500);
+  ctx.moveTo(500, CORNER_SIZE + 28);
+  ctx.lineTo(BOARD_SIZE - CORNER_SIZE - 28, 500);
+  ctx.lineTo(500, BOARD_SIZE - CORNER_SIZE - 28);
+  ctx.lineTo(CORNER_SIZE + 28, 500);
   ctx.closePath();
   ctx.stroke();
   ctx.restore();
 
-  // Inner golden framing lip
+  // Inner golden lip
   ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
   ctx.lineWidth = 3;
-  ctx.strokeRect(CORNER_SIZE + 7, CORNER_SIZE + 7, SIDE_LEN - 14, SIDE_LEN - 14);
+  ctx.strokeRect(CORNER_SIZE + 6, CORNER_SIZE + 6, SIDE_LEN - 12, SIDE_LEN - 12);
 
-  // Center Embossed 3D Monopoly Plaque
-  ctx.save();
-  ctx.translate(500, 492);
-  ctx.rotate(-Math.PI / 11);
+  // Compact Corner Deck Boxes & Pot Indicators (leave middle 450x450 open for Dice & Cards!)
+  drawDeckBox(ctx, 218, 214, '❓', 'KESEMPATAN', '#fb923c', '#c2410c', -0.16);
+  drawDeckBox(ctx, 782, 786, '📦', 'DANA UMUM', '#38bdf8', '#0369a1', -0.16);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-  roundRect(ctx, -190, -38, 390, 96, 16);
-  ctx.fill();
-
-  const plaqueGrad = ctx.createLinearGradient(-194, -48, 194, 48);
-  plaqueGrad.addColorStop(0, '#ef4444');
-  plaqueGrad.addColorStop(0.5, '#dc2626');
-  plaqueGrad.addColorStop(1, '#991b1b');
-  ctx.fillStyle = plaqueGrad;
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 3.5;
-  roundRect(ctx, -194, -48, 388, 96, 16);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.18)';
-  roundRect(ctx, -184, -40, 368, 22, 10);
-  ctx.fill();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 37px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('MONOPOLI', 0, -9);
-  ctx.fillStyle = '#fef08a';
-  ctx.font = '900 13.5px system-ui, -apple-system, sans-serif';
-  ctx.fillText('NUSANTARA • RUPIAH EDITION', 0, 23);
-  ctx.restore();
-
-  // 3D Stacked Card Decks
-  drawDeckBox(ctx, 258, 258, '❓', 'KESEMPATAN', '#fb923c', '#c2410c', -0.25);
-  drawDeckBox(ctx, 742, 742, '📦', 'DANA UMUM', '#38bdf8', '#0369a1', -0.25);
-
-  // Free Parking Jackpot Vault
   if (state.gameMode === 'monopoli-cepat' || state.freeParkingPot > 0) {
     ctx.save();
     ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.4;
-    roundRect(ctx, 536, 168, 294, 62, 14);
+    ctx.lineWidth = 2.2;
+    roundRect(ctx, 566, 154, 280, 52, 12);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#fde047';
-    ctx.font = '900 12px system-ui, -apple-system, sans-serif';
+    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 683, 190);
+    ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 706, 173);
     ctx.fillStyle = '#34d399';
-    ctx.font = '900 19px system-ui, -apple-system, sans-serif';
-    ctx.fillText(formatRupiah(state.freeParkingPot), 683, 215);
+    ctx.font = '900 16.5px system-ui, -apple-system, sans-serif';
+    ctx.fillText(formatRupiah(state.freeParkingPot), 706, 195);
     ctx.restore();
   }
 
-  // Bank Supply Pill
   ctx.save();
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
   ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-  ctx.lineWidth = 1.8;
-  roundRect(ctx, 158, 774, 332, 48, 13);
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, 152, 796, 306, 40, 11);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f8fafc';
-  ctx.font = '900 13.5px system-ui, -apple-system, sans-serif';
+  ctx.font = '900 12.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`🏠 Bank: ${state.availableHouses} Rumah  •  🏨 ${state.availableHotels} Hotel`, 324, 798);
+  ctx.fillText(`🏠 Bank: ${state.availableHouses} Rumah  •  🏨 ${state.availableHotels}`, 305, 816);
   ctx.restore();
 
-  // Draw all 40 perimeter tiles
+  // Subtle Monopoly Watermark Crest near top-center
+  ctx.save();
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 15px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('MONOPOLI NUSANTARA', 500, 174);
+  ctx.restore();
+
+  // 2. DRAW ALL 40 PERIMETER TILES (PURE 2D HD)
   for (let i = 0; i < 40; i++) {
     const tile = MONOPOLY_BOARD_TILES[i];
     const r = getMonopolyTileRect(i);
@@ -755,11 +866,12 @@ function drawMonopolyBoardSurface(
     const owner = prop?.ownerId ? state.players[prop.ownerId] : null;
     const ownerPalette = owner ? PAWN_COLORS[owner.color as PawnColorKey] || PAWN_COLORS.red : null;
     const isSelected = selectedTileIndex === i;
-    const isPendingBuy = state.pendingTileIndex === i && state.phase === 'buy_decision';
+    const isPendingBuy =
+      state.pendingTileIndex === i &&
+      (state.phase === 'buy_decision' || state.phase === 'takeover_decision' || state.phase === 'build_decision');
     const isAuctionTarget = state.auction?.tileIndex === i && state.phase === 'auction';
 
     ctx.save();
-    // 3D beveled card surface
     const tileGrad = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     if (prop?.isMortgaged) {
       tileGrad.addColorStop(0, '#cbd5e1');
@@ -772,28 +884,19 @@ function drawMonopolyBoardSurface(
     ctx.fillStyle = tileGrad;
     ctx.fillRect(r.x, r.y, r.w, r.h);
 
-    // Owner tint wash so ownership is instantly visible!
     if (ownerPalette && !prop?.isMortgaged) {
       ctx.fillStyle = hexToRgba(ownerPalette.main, 0.14);
       ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
     }
 
-    // Raised 2.5D top highlight & bottom bevel edge
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, 3);
-    ctx.fillStyle = 'rgba(120, 53, 15, 0.14)';
-    ctx.fillRect(r.x + 1, r.y + r.h - 4, r.w - 2, 3);
-
-    // Selection / Pending Buy / Auction Glow
     if (isSelected || isPendingBuy || isAuctionTarget) {
       const pulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
       ctx.fillStyle = isAuctionTarget
         ? `rgba(249, 115, 22, ${0.24 * pulse})`
-        : `rgba(250, 204, 21, ${0.3 * pulse})`;
+        : `rgba(250, 204, 21, ${0.32 * pulse})`;
       ctx.fillRect(r.x, r.y, r.w, r.h);
     }
 
-    // Tile Border (or colored owner frame!)
     if (ownerPalette) {
       ctx.strokeStyle = isSelected ? '#facc15' : ownerPalette.main;
       ctx.lineWidth = isSelected ? 4 : 3;
@@ -806,7 +909,7 @@ function drawMonopolyBoardSurface(
     if (r.side === 'corner') {
       drawCornerTile(ctx, tile.index, r);
     } else {
-      drawSideTile(ctx, tile, r, prop, owner, ownerPalette, timeSec);
+      drawSideTile(ctx, tile, r, prop, owner, ownerPalette, timeSec, buildingSprites[tile.index]);
     }
     ctx.restore();
   }
@@ -826,33 +929,27 @@ function drawDeckBox(
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  for (let layer = 4; layer >= 1; layer--) {
-    ctx.fillStyle = layer === 4 ? 'rgba(0,0,0,0.48)' : layer % 2 === 0 ? '#cbd5e1' : '#f8fafc';
-    roundRect(ctx, -70 + layer * 2.5, -43 + layer * 3.8, 140, 86, 12);
-    ctx.fill();
-  }
+  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  roundRect(ctx, -56 + 3, -34 + 4, 112, 68, 10);
+  ctx.fill();
 
-  const g = ctx.createLinearGradient(-70, -43, 70, 43);
+  const g = ctx.createLinearGradient(-56, -34, 56, 34);
   g.addColorStop(0, color);
   g.addColorStop(1, dark);
   ctx.fillStyle = g;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.6;
-  roundRect(ctx, -70, -43, 140, 86, 12);
+  ctx.lineWidth = 2.2;
+  roundRect(ctx, -56, -34, 112, 68, 10);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  roundRect(ctx, -62, -36, 124, 18, 6);
-  ctx.fill();
-
-  ctx.font = '25px system-ui, sans-serif';
+  ctx.font = '20px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(emoji, 0, -10);
+  ctx.fillText(emoji, 0, -9);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 13px system-ui, -apple-system, sans-serif';
-  ctx.fillText(label, 0, 20);
+  ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText(label, 0, 16);
   ctx.restore();
 }
 
@@ -940,13 +1037,14 @@ function drawSideTile(
   prop: MonopolyGameState['properties'][number] | undefined,
   owner: MonopolyGameState['players'][string] | null | undefined,
   ownerPalette: { main: string; dark: string; light: string; glow: string } | null,
-  timeSec: number
+  timeSec: number,
+  buildingSprite?: BuildingSprite
 ) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
   const bandThickness = 29;
 
-  // Color group band on inner edge with 3D sheen
+  // Color group band on inner edge
   if (tile.group) {
     const groupColor = MONOPOLY_GROUP_META[tile.group].hex;
     ctx.fillStyle = groupColor;
@@ -967,11 +1065,11 @@ function drawSideTile(
       ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(r.x + 1, r.y + 1, 6, r.h - 2);
     }
+  }
 
-    // Draw 2.5D Houses (1..4) or Hotel (5) colored by the OWNER'S COLOR!
-    if (prop && prop.houses > 0) {
-      draw25DOwnerBuildings(ctx, r, prop.houses, bandThickness, ownerPalette || PAWN_COLORS.green);
-    }
+  // Houses (1..4) drawn along inner edge (cities, stations & utilities)
+  if (prop && prop.houses > 0 && prop.houses < 5) {
+    drawOwnerHouses(ctx, r, prop.houses, bandThickness, ownerPalette || PAWN_COLORS.green);
   }
 
   // Mortgaged tint
@@ -982,7 +1080,7 @@ function drawSideTile(
     ctx.restore();
   }
 
-  // Prominent Owner Banner Strip + Owner Initial Crest on outer edge!
+  // Owner Strip on outer edge
   if (owner && ownerPalette) {
     ctx.fillStyle = ownerPalette.main;
     if (r.side === 'bottom') {
@@ -996,7 +1094,9 @@ function drawSideTile(
     }
   }
 
-  // Draw Crisp HD Text & Icons oriented inside the tile body
+  const isLevel5Landmark = Boolean(prop && prop.houses === 5);
+
+  // Draw Crisp HD Text & Icons (or bespoke Level-5 Building Artwork!) inside tile body
   ctx.save();
   ctx.translate(cx, cy);
   if (r.side === 'left') ctx.rotate(Math.PI / 2);
@@ -1042,6 +1142,28 @@ function drawSideTile(
     ctx.fillStyle = '#0f172a';
     ctx.font = '900 11px system-ui, -apple-system, sans-serif';
     ctx.fillText(`-${formatRupiah(tile.taxAmount || 0, true)}`, 0, 25, usableW - 6);
+  } else if (isLevel5Landmark && buildingSprite) {
+    // BESPOKE GENERATED HOTEL / MEGA STATION / UTILITY LANDMARK ARTWORK (Rule #8!)
+    const artY = tile.group ? topShift - 20 : -22;
+    const artSize = 48;
+    // Glowing pedestal ring in owner's color
+    ctx.fillStyle = ownerPalette ? hexToRgba(ownerPalette.main, 0.25) : 'rgba(250, 204, 21, 0.25)';
+    ctx.beginPath();
+    ctx.ellipse(0, artY + 14, 24, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(buildingSprite, -artSize / 2, artY - artSize / 2 + 4, artSize, artSize);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 10.2px system-ui, -apple-system, sans-serif';
+    ctx.fillText(tile.shortName.toUpperCase(), 0, tile.group ? topShift + 11 : 11, usableW - 6);
+    drawTilePricePill(
+      ctx,
+      0,
+      tile.group ? topShift + 30 : usableH / 2 - 24,
+      prop?.isMortgaged ? 'GADAI' : '🏨 MEGA',
+      Boolean(prop?.isMortgaged),
+      ownerPalette
+    );
   } else if (tile.type === 'railroad') {
     ctx.fillStyle = 'rgba(30, 41, 59, 0.09)';
     ctx.beginPath();
@@ -1079,7 +1201,6 @@ function drawSideTile(
       ownerPalette
     );
   } else {
-    // Street Property with Crisp Landmark, Bold City Name & Owner-Colored / Gold Price Pill
     ctx.fillStyle = ownerPalette ? hexToRgba(ownerPalette.main, 0.16) : 'rgba(15, 23, 42, 0.06)';
     ctx.beginPath();
     ctx.arc(0, topShift - 16, 14, 0, Math.PI * 2);
@@ -1105,7 +1226,7 @@ function drawSideTile(
   }
   ctx.restore();
 
-  // Standing 2.5D Flagpole & Waving Pennant matching the owner's pawn color!
+  // Standing Flagpole & Waving Pennant matching the owner's pawn color!
   if (owner && ownerPalette) {
     draw25DOwnerFlag(ctx, tile.index, r, ownerPalette, bandThickness, Boolean(tile.group), timeSec);
   }
@@ -1147,7 +1268,7 @@ function drawTilePricePill(
   ctx.restore();
 }
 
-function draw25DOwnerBuildings(
+function drawOwnerHouses(
   ctx: CanvasRenderingContext2D,
   r: TileRect,
   houses: number,
@@ -1155,8 +1276,7 @@ function draw25DOwnerBuildings(
   ownerPalette: { main: string; dark: string; light: string; glow: string }
 ) {
   ctx.save();
-  const isHotel = houses === 5;
-  const count = isHotel ? 1 : houses;
+  const count = Math.min(4, Math.max(1, houses));
 
   let bx = r.x;
   let by = r.y;
@@ -1176,57 +1296,32 @@ function draw25DOwnerBuildings(
       y = r.y + 5 + ((i + 0.5) / count) * span;
     }
 
-    // 2.5D Miniature House or Grand Hotel colored in the OWNER'S COLOR!
     ctx.save();
     ctx.translate(x, y);
+    const w = 13;
+    const h = 10;
 
-    const w = isHotel ? 21 : 13;
-    const h = isHotel ? 14 : 10;
-    const sideDepth = isHotel ? 5 : 3.5;
-
-    // Ground drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    roundRect(ctx, -w / 2 + 2, -h / 2 + 3, w + sideDepth, h + 3, 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    roundRect(ctx, -w / 2 + 1.5, -h / 2 + 2.5, w, h + 2, 2);
     ctx.fill();
 
-    // Right 3D shaded wall (owner dark shade)
-    ctx.fillStyle = ownerPalette.dark;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(w / 2, -h / 2 + 2);
-    ctx.lineTo(w / 2 + sideDepth, -h / 2);
-    ctx.lineTo(w / 2 + sideDepth, h / 2);
-    ctx.lineTo(w / 2, h / 2 + 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Front wall (owner main color!)
     ctx.fillStyle = ownerPalette.main;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.3;
     ctx.fillRect(-w / 2, -h / 2 + 2, w, h);
     ctx.strokeRect(-w / 2, -h / 2 + 2, w, h);
 
-    // Pitched 2.5D Roof (owner light / gold accent for Hotel)
-    ctx.fillStyle = isHotel ? '#facc15' : ownerPalette.light;
+    ctx.fillStyle = ownerPalette.light;
     ctx.beginPath();
     ctx.moveTo(-w / 2 - 2, -h / 2 + 2);
-    ctx.lineTo(0, -h / 2 - (isHotel ? 7 : 5));
+    ctx.lineTo(0, -h / 2 - 5);
     ctx.lineTo(w / 2 + 2, -h / 2 + 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Crisp golden window / door highlight
     ctx.fillStyle = '#fef08a';
-    if (isHotel) {
-      ctx.fillRect(-6, -1, 4, 4);
-      ctx.fillRect(2, -1, 4, 4);
-      ctx.fillRect(-2, 4, 4, 5);
-    } else {
-      ctx.fillRect(-2, 1, 4, 5);
-    }
-
+    ctx.fillRect(-2, 1, 4, 5);
     ctx.restore();
   }
   ctx.restore();
@@ -1264,13 +1359,11 @@ function draw25DOwnerFlag(
   ctx.save();
   ctx.translate(fx, fy);
 
-  // Ground shadow
   ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
   ctx.beginPath();
   ctx.ellipse(2, 1.5, 6.5, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Golden pedestal base
   ctx.fillStyle = '#fde047';
   ctx.strokeStyle = '#451a03';
   ctx.lineWidth = 1.3;
@@ -1279,7 +1372,6 @@ function draw25DOwnerFlag(
   ctx.fill();
   ctx.stroke();
 
-  // Metallic upright flagpole
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 3.2;
   ctx.beginPath();
@@ -1294,7 +1386,6 @@ function draw25DOwnerFlag(
   ctx.lineTo(-0.3, -poleH);
   ctx.stroke();
 
-  // Waving cloth pennant in owner's color
   const flagTopY = -poleH + 2;
   const flagH = 11.5;
   const flagLen = 19;
@@ -1329,13 +1420,11 @@ function draw25DOwnerFlag(
   ctx.fill();
   ctx.stroke();
 
-  // Crisp owner star/emblem dot on the flag
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(5.5, flagTopY + flagH * 0.5, 1.8, 0, Math.PI * 2);
   ctx.fill();
 
-  // Golden top finial ball
   ctx.fillStyle = '#facc15';
   ctx.strokeStyle = '#78350f';
   ctx.lineWidth = 1.2;

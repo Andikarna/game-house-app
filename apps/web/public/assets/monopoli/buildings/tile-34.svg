@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,154 220,194 128,234 36,194" fill="#1e293b"/>
+    <!-- Left Financial Tower -->
+    <polygon points="54,48 96,28 118,38 118,174 96,184 54,164" fill="url(#glassBlue)"/>
+    <polygon points="96,28 118,38 118,174 96,184" fill="#0c4a6e"/>
+    <!-- Right Financial Tower -->
+    <polygon points="138,34 180,14 202,24 202,164 180,174 138,154" fill="url(#glassBlue)"/>
+    <polygon points="180,14 202,24 202,164 180,174" fill="#0369a1"/>
+    <!-- Glass Skybridge Joining Both Towers -->
+    <polygon points="96,86 154,60 154,88 96,114" fill="#e0f2fe"/>
+    <!-- Helipad Circle on Top Right Tower -->
+    <ellipse cx="170" cy="24" rx="18" ry="8" fill="#facc15"/>
+    <path d="M64,74 L88,62 M64,96 L88,84 M64,118 L88,106 M64,140 L88,128" stroke="#bae6fd" stroke-width="4.5"/>
+    <path d="M146,52 L172,40 M146,74 L172,62 M146,96 L172,84 M146,118 L172,106" stroke="#e0f2fe" stroke-width="4.5"/>
+  
+  </g>
+</svg>

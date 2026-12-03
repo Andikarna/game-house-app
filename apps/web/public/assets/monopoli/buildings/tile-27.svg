@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,148 220,190 128,232 36,190" fill="#67e8f9"/>
+    <polygon points="128,158 206,192 128,224 50,192" fill="#d97706"/>
+    <!-- Bamboo Curved Eco-Villa Roof -->
+    <polygon points="60,114 128,82 196,114 196,168 128,200 60,168" fill="#fef3c7"/>
+    <path d="M52,114 Q128,36 204,114 L128,142 Z" fill="#92400e"/>
+    <path d="M68,96 Q128,50 188,96" stroke="#fde68a" stroke-width="4" fill="none"/>
+    <!-- Surfboards Leaning -->
+    <ellipse cx="78" cy="166" rx="7" ry="19" transform="rotate(-12 78 166)" fill="#06b6d4"/>
+    <ellipse cx="92" cy="172" rx="7" ry="19" transform="rotate(8 92 172)" fill="#f43f5e"/>
+    <rect x="136" y="132" width="38" height="36" rx="4" fill="url(#glassBlue)"/>
+  
+  </g>
+</svg>

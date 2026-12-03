@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,150 220,192 128,234 36,192" fill="#064e3b"/>
+    <!-- Triangular Diamond Skyscraper -->
+    <polygon points="78,42 128,16 128,196 78,172" fill="#10b981"/>
+    <polygon points="128,16 178,42 178,172 128,196" fill="#047857"/>
+    <polygon points="78,42 128,16 178,42 128,68" fill="#fde047"/>
+    <!-- Glowing Facade Windows -->
+    <path d="M88,68 L120,50 M88,88 L120,70 M88,108 L120,90 M88,128 L120,110 M88,148 L120,130" stroke="#a7f3d0" stroke-width="5"/>
+    <path d="M136,50 L168,68 M136,70 L168,88 M136,90 L168,108 M136,110 L168,128" stroke="#6ee7b7" stroke-width="5"/>
+    <!-- Gold Spire -->
+    <line x1="128" y1="4" x2="128" y2="20" stroke="#facc15" stroke-width="5"/>
+  
+  </g>
+</svg>

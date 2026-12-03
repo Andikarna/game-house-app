@@ -509,6 +509,7 @@ export interface MonopolyPlayerState {
     avatar: AvatarId;
     color: MonopolyColor;
     position: number;
+    hasPassedStart: boolean;
     cash: number;
     inJail: boolean;
     jailTurns: number;
@@ -521,7 +522,7 @@ export interface MonopolyPlayerState {
     isConnected: boolean;
     isBot?: boolean;
 }
-export type MonopolyTurnPhase = 'roll' | 'buy_decision' | 'auction' | 'debt_resolution' | 'turn_end' | 'finished';
+export type MonopolyTurnPhase = 'roll' | 'buy_decision' | 'build_decision' | 'takeover_decision' | 'auction' | 'debt_resolution' | 'turn_end' | 'finished';
 export interface MonopolyAuctionState {
     tileIndex: number;
     highestBid: number;
@@ -584,6 +585,8 @@ export interface MonopolyGameState {
     hasRolledThisTurn: boolean;
     pendingExtraRoll: boolean;
     pendingTileIndex: number | null;
+    takeoverCost?: number | null;
+    buildableTileIndex?: number | null;
     turnTimeRemaining: number;
     turnStartedAt: number;
     moveAnimUntil: number | null;
@@ -613,6 +616,12 @@ export type MonopolyInput = {
     action: 'buy-property';
 } | {
     action: 'start-auction';
+} | {
+    action: 'acquire-property';
+} | {
+    action: 'skip-takeover';
+} | {
+    action: 'skip-build';
 } | {
     action: 'auction-bid';
     amount: number;
