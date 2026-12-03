@@ -806,7 +806,7 @@ function drawMonopolyBoardSurface(
     if (r.side === 'corner') {
       drawCornerTile(ctx, tile.index, r);
     } else {
-      drawSideTile(ctx, tile, r, prop, owner, ownerPalette);
+      drawSideTile(ctx, tile, r, prop, owner, ownerPalette, timeSec);
     }
     ctx.restore();
   }
@@ -939,7 +939,8 @@ function drawSideTile(
   r: TileRect,
   prop: MonopolyGameState['properties'][number] | undefined,
   owner: MonopolyGameState['players'][string] | null | undefined,
-  ownerPalette: { main: string; dark: string; light: string; glow: string } | null
+  ownerPalette: { main: string; dark: string; light: string; glow: string } | null,
+  timeSec: number
 ) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
@@ -1103,6 +1104,11 @@ function drawSideTile(
     }
   }
   ctx.restore();
+
+  // Standing 2.5D Flagpole & Waving Pennant matching the owner's pawn color!
+  if (owner && ownerPalette) {
+    draw25DOwnerFlag(ctx, tile.index, r, ownerPalette, bandThickness, Boolean(tile.group), timeSec);
+  }
 }
 
 function drawTilePricePill(
@@ -1223,5 +1229,120 @@ function draw25DOwnerBuildings(
 
     ctx.restore();
   }
+  ctx.restore();
+}
+
+function draw25DOwnerFlag(
+  ctx: CanvasRenderingContext2D,
+  tileIndex: number,
+  r: TileRect,
+  ownerPalette: { main: string; dark: string; light: string; glow: string },
+  bandThickness: number,
+  hasGroupBand: boolean,
+  timeSec: number
+) {
+  let fx = r.x + 12;
+  let fy = r.y + 38;
+  if (r.side === 'bottom') {
+    fx = r.x + 12;
+    fy = r.y + (hasGroupBand ? bandThickness + 23 : 27);
+  } else if (r.side === 'top') {
+    fx = r.x + 12;
+    fy = r.y + 38;
+  } else if (r.side === 'left') {
+    fx = r.x + 25;
+    fy = r.y + 24;
+  } else if (r.side === 'right') {
+    fx = r.x + r.w - 30;
+    fy = r.y + 24;
+  }
+
+  const wave1 = Math.sin(timeSec * 4.5 + tileIndex * 0.7) * 2.1;
+  const wave2 = Math.cos(timeSec * 5.2 + tileIndex * 0.9) * 1.6;
+  const poleH = 25;
+
+  ctx.save();
+  ctx.translate(fx, fy);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(2, 1.5, 6.5, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Golden pedestal base
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#451a03';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 4.3, 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Metallic upright flagpole
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(0, -poleH);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-0.3, 0);
+  ctx.lineTo(-0.3, -poleH);
+  ctx.stroke();
+
+  // Waving cloth pennant in owner's color
+  const flagTopY = -poleH + 2;
+  const flagH = 11.5;
+  const flagLen = 19;
+  const flagGrad = ctx.createLinearGradient(0, flagTopY, flagLen, flagTopY + flagH);
+  flagGrad.addColorStop(0, ownerPalette.light);
+  flagGrad.addColorStop(0.45, ownerPalette.main);
+  flagGrad.addColorStop(1, ownerPalette.dark);
+
+  ctx.fillStyle = flagGrad;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0.8, flagTopY);
+  ctx.bezierCurveTo(
+    flagLen * 0.4,
+    flagTopY - 2 + wave1,
+    flagLen * 0.72,
+    flagTopY + 2.5 - wave2,
+    flagLen,
+    flagTopY + flagH * 0.42 + wave1 * 0.7
+  );
+  ctx.lineTo(flagLen - 3.5, flagTopY + flagH * 0.56 + wave2 * 0.4);
+  ctx.bezierCurveTo(
+    flagLen * 0.65,
+    flagTopY + flagH + 1.5 - wave1,
+    flagLen * 0.32,
+    flagTopY + flagH - 1.5 + wave2,
+    0.8,
+    flagTopY + flagH
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp owner star/emblem dot on the flag
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(5.5, flagTopY + flagH * 0.5, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Golden top finial ball
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, -poleH - 1, 2.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
   ctx.restore();
 }

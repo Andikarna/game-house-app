@@ -138,6 +138,29 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3_000); // 30rb - 33rb = -3rb
   });
 
+  it('should allow building houses and hotel without owning the full color group', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-single-build', players, baseSettings, mockIo);
+
+    const st = game.getState();
+    // p1 only owns tile 1 (Blok M), while p2 owns & mortgages tile 3 (Pasar Baru) in the same brown group
+    st.properties[1].ownerId = 'p1';
+    st.properties[3].ownerId = 'p2';
+    st.properties[3].isMortgaged = true;
+    st.phase = 'turn_end';
+    game.restoreState(st);
+
+    for (let h = 1; h <= 4; h++) {
+      game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
+      assert.strictEqual(game.getState().properties[1].houses, h);
+    }
+
+    // Upgrade 4 houses -> 1 Hotel on single property
+    game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 5);
+  });
+
   it('should run live auction when player declines to buy and award to highest bidder', () => {
     const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
     const game = new MonopolyGame();

@@ -15,7 +15,16 @@ import {
   removeMonopolyPlayer,
 } from '../../../../../lib/game-runner';
 import { recordUnoMatchResult } from '../../../../../lib/uno-mysql';
-import { AvatarId, ChatMessage, VoteKickState, GAME_AVAILABILITY, GameId } from '../../../../../shared';
+import {
+  AvatarId,
+  ChatMessage,
+  VoteKickState,
+  GAME_AVAILABILITY,
+  GameId,
+  assignUniqueAvatarInRoom,
+  findAvailableRoomAvatar,
+  normalizeAvatarId,
+} from '../../../../../shared';
 
 export const dynamic = 'force-dynamic';
 export const preferredRegion = 'sin1';
@@ -43,14 +52,14 @@ const BOT_PRESETS: Array<{ nickname: string; avatar: AvatarId }> = [
 
 function pickBotPreset(existingPlayers: any[]): { nickname: string; avatar: AvatarId } {
   const usedNicks = new Set(existingPlayers.map((p) => p.nickname));
-  const usedAvatars = new Set(existingPlayers.map((p) => p.avatar));
-  return (
-    BOT_PRESETS.find((b) => !usedNicks.has(b.nickname) && !usedAvatars.has(b.avatar)) ||
-    BOT_PRESETS.find((b) => !usedNicks.has(b.nickname)) || {
-      nickname: `UNO Bot ${existingPlayers.length + 1}`,
-      avatar: BOT_PRESETS[existingPlayers.length % BOT_PRESETS.length].avatar,
-    }
-  );
+  const usedAvatars = new Set(existingPlayers.map((p) => normalizeAvatarId(p.avatar)));
+  const exact = BOT_PRESETS.find((b) => !usedNicks.has(b.nickname) && !usedAvatars.has(normalizeAvatarId(b.avatar)));
+  if (exact) return exact;
+  const fallbackNick = BOT_PRESETS.find((b) => !usedNicks.has(b.nickname))?.nickname || `Bot ${existingPlayers.length + 1}`;
+  return {
+    nickname: fallbackNick,
+    avatar: findAvailableRoomAvatar(usedAvatars),
+  };
 }
 // A player counts as "fresh" (eligible to vote) while they keep polling the
 // room. Players that stop polling (disconnect) or idle too long (AFK) are
@@ -291,17 +300,30 @@ export async function POST(
 
     // 1b. UPDATE AVATAR
     if (action === 'update_avatar') {
-      const avatar = body.avatar || 'budi';
+      const requested = normalizeAvatarId(body.avatar || 'budi');
+      const takenByHuman = room.players.find(
+        (p) => p.id !== playerId && !p.isBot && !String(p.id).startsWith('bot_') && normalizeAvatarId(p.avatar) === requested
+      );
+      if (takenByHuman) {
+        return NextResponse.json(
+          { success: false, error: `Karakter ini sudah digunakan oleh ${takenByHuman.nickname}. Pilih karakter lain!` },
+          { status: 400 }
+        );
+      }
+      const { assignedAvatar, reassignedBots } = assignUniqueAvatarInRoom(room.players, requested, playerId);
       const player = room.players.find((p) => p.id === playerId);
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
       if (player) {
-        player.avatar = avatar;
+        player.avatar = assignedAvatar;
         saveMemoryRoom(room, gameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
       }
       await Promise.all([
         safeDbQuery(
           'UPDATE gh_players SET avatar = ?, last_seen_at = ? WHERE id = ? AND room_code = ?',
-          [avatar, now, playerId, code]
+          [assignedAvatar, now, playerId, code]
+        ),
+        ...reassignedBots.map((b) =>
+          safeDbQuery('UPDATE gh_players SET avatar = ? WHERE id = ? AND room_code = ?', [b.avatar, b.id, code])
         ),
         safeDbQuery('UPDATE gh_rooms SET updated_at = ? WHERE code = ?', [nextUpdatedAt, code]),
       ]);

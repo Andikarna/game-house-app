@@ -298,16 +298,24 @@ export function setupSocketHandlers(
     });
 
     // 6c. Player Avatar Update inside Lobby
-    socket.on('player:update-avatar' as any, (payload: { avatar: string } | string) => {
+    socket.on('player:update-avatar' as any, (payload: { avatar: string } | string, callback?: (res: any) => void) => {
       const mapping = roomManager.getPlayerMapping(socket.id);
-      if (!mapping) return;
+      if (!mapping) return callback?.({ success: false, error: 'Not in a room.' });
       const room = roomManager.getRoomById(mapping.roomId);
-      if (!room) return;
+      if (!room) return callback?.({ success: false, error: 'Room not found.' });
 
       const nextAvatar = typeof payload === 'string' ? payload : payload?.avatar;
-      if (!nextAvatar) return;
-      if (room.updatePlayerAvatar(mapping.playerId, nextAvatar)) {
+      if (!nextAvatar) return callback?.({ success: false, error: 'Karakter tidak valid.' });
+      const result = room.updatePlayerAvatar(mapping.playerId, nextAvatar);
+      if (result.success) {
         io.to(room.id).emit('room:updated', room.getInfo());
+        callback?.({ success: true, room: room.getInfo() });
+      } else {
+        if (callback) {
+          callback({ success: false, error: result.error });
+        } else if (result.error) {
+          socket.emit('error:message', result.error);
+        }
       }
     });
 

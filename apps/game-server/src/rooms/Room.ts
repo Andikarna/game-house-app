@@ -6,7 +6,10 @@ import {
   SERVER_TICK_RATE,
   DEFAULT_GAME_DURATION,
   ChatMessage,
-  VoteKickState
+  VoteKickState,
+  assignUniqueAvatarInRoom,
+  findAvailableRoomAvatar,
+  normalizeAvatarId
 } from '@gamehouse/shared';
 import { Server as SocketIOServer } from 'socket.io';
 import { GameModule } from '../core/GameModule';
@@ -69,6 +72,7 @@ export class Room {
 
     hostPlayer.isHost = true;
     hostPlayer.isReady = true; // Host is inherently ready
+    hostPlayer.avatar = normalizeAvatarId(hostPlayer.avatar);
     this.players.set(hostPlayer.id, hostPlayer);
   }
 
@@ -105,10 +109,15 @@ export class Room {
         clearTimeout(graceTimer);
         this.disconnectGraceTimers.delete(existing.id);
       }
+      const { assignedAvatar } = assignUniqueAvatarInRoom(
+        Array.from(this.players.values()),
+        player.avatar || existing.avatar,
+        existing.id
+      );
       existing.socketId = player.socketId;
       existing.isConnected = true;
       existing.nickname = player.nickname;
-      existing.avatar = player.avatar;
+      existing.avatar = assignedAvatar;
       existing.lastActiveAt = Date.now();
       existing.lastSeenAt = Date.now();
       if (existing.id === this.hostId) {
@@ -154,6 +163,14 @@ export class Room {
       suffix++;
     }
     player.nickname = finalNickname;
+
+    // Guarantee every player in the room has a distinct character avatar
+    const { assignedAvatar } = assignUniqueAvatarInRoom(
+      Array.from(this.players.values()),
+      player.avatar,
+      player.id
+    );
+    player.avatar = assignedAvatar;
 
     const isHostPlayer = this.hostId === player.id || this.players.size === 0;
     if (isHostPlayer) {
@@ -458,13 +475,13 @@ export class Room {
     ];
 
     const currentNicknames = new Set(Array.from(this.players.values()).map(p => p.nickname));
-    const usedAvatars = new Set(Array.from(this.players.values()).map(p => p.avatar));
+    const usedAvatars = new Set(Array.from(this.players.values()).map(p => normalizeAvatarId(p.avatar)));
     const availablePreset =
-      BOT_PRESETS.find(p => !currentNicknames.has(p.nickname) && !usedAvatars.has(p.avatar)) ||
+      BOT_PRESETS.find(p => !currentNicknames.has(p.nickname) && !usedAvatars.has(normalizeAvatarId(p.avatar))) ||
       BOT_PRESETS.find(p => !currentNicknames.has(p.nickname));
     const botNum = this.players.size + 1;
     const nickname = availablePreset?.nickname || `Bot Warga ${botNum}`;
-    const avatar = availablePreset?.avatar || 'rara';
+    const avatar = findAvailableRoomAvatar(usedAvatars, availablePreset?.avatar);
 
     const botId = `bot_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const botPlayer: Player = {
@@ -483,11 +500,22 @@ export class Room {
     return { success: true, bot: botPlayer };
   }
 
-  public updatePlayerAvatar(playerId: string, avatar: string): boolean {
+  public updatePlayerAvatar(playerId: string, avatar: string): { success: boolean; error?: string } {
     const player = this.players.get(playerId);
-    if (!player) return false;
-    player.avatar = avatar as any;
-    return true;
+    if (!player) return { success: false, error: 'Pemain tidak ditemukan.' };
+    const requested = normalizeAvatarId(avatar);
+    const takenByHuman = Array.from(this.players.values()).find(
+      (p) => p.id !== playerId && !p.isBot && normalizeAvatarId(p.avatar) === requested
+    );
+    if (takenByHuman) {
+      return {
+        success: false,
+        error: `Karakter ini sudah digunakan oleh ${takenByHuman.nickname}. Pilih karakter lain!`,
+      };
+    }
+    const { assignedAvatar } = assignUniqueAvatarInRoom(Array.from(this.players.values()), requested, playerId);
+    player.avatar = assignedAvatar;
+    return { success: true };
   }
 
   public updatePlayerNickname(playerId: string, nickname: string): { success: boolean; error?: string } {

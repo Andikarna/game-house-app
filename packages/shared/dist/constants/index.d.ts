@@ -19,6 +19,18 @@ export interface AvatarOption {
 }
 export declare const PRIMARY_AVATARS: AvatarId[];
 export declare function normalizeAvatarId(avatar?: string | null): AvatarId;
+export declare function findAvailableRoomAvatar(usedAvatars: Set<string>, preferred?: string | null): AvatarId;
+export declare function assignUniqueAvatarInRoom<T extends {
+    id: string;
+    avatar: AvatarId | string;
+    isBot?: boolean;
+}>(players: T[], requestedAvatar: string | null | undefined, actorPlayerId?: string): {
+    assignedAvatar: AvatarId;
+    reassignedBots: Array<{
+        id: string;
+        avatar: AvatarId;
+    }>;
+};
 export declare const AVATAR_OPTIONS: AvatarOption[];
 export declare const SKILL_DEFINITIONS: Record<SkillType, SkillDefinition>;
 export declare const PHYSICS_CONFIG: {

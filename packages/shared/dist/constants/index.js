@@ -2,6 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MONOPOLY_COMMUNITY_CARDS = exports.MONOPOLY_CHANCE_CARDS = exports.MONOPOLY_BOARD_TILES = exports.MONOPOLY_GROUP_META = exports.MONOPOLY_PLAYER_COLOR_META = exports.MONOPOLY_PLAYER_LIMITS = exports.UNO_COLOR_META = exports.UNO_PLAYER_LIMITS = exports.SNAKE_LADDER_SNAKES = exports.SNAKE_LADDER_LADDERS = exports.MAIN_CARDS_DECK = exports.HIDDEN_TEAM_PHASE_TIMERS = exports.HIDDEN_TEAM_ROLES_INFO = exports.HIDDEN_TEAM_CONFIG = exports.IMPOSTOR_PLAYER_LIMITS = exports.IMPOSTOR_PHASE_TIMERS = exports.IMPOSTOR_CAMOUFLAGE_THEMES = exports.IMPOSTOR_CATEGORIES = exports.EMOTE_LIST = exports.EMOTE_CATEGORIES = exports.PHYSICS_CONFIG = exports.SKILL_DEFINITIONS = exports.AVATAR_OPTIONS = exports.PRIMARY_AVATARS = exports.DEFAULT_GAME_DURATION = exports.CLIENT_INPUT_RATE = exports.SERVER_TICK_RATE = exports.GAME_AVAILABILITY = void 0;
 exports.normalizeAvatarId = normalizeAvatarId;
+exports.findAvailableRoomAvatar = findAvailableRoomAvatar;
+exports.assignUniqueAvatarInRoom = assignUniqueAvatarInRoom;
 exports.formatRupiah = formatRupiah;
 exports.GAME_AVAILABILITY = {
     'panjat-pinang': {
@@ -109,6 +111,58 @@ function normalizeAvatarId(avatar) {
         return key;
     }
     return 'budi';
+}
+function findAvailableRoomAvatar(usedAvatars, preferred) {
+    const pref = preferred ? normalizeAvatarId(preferred) : null;
+    if (pref && !usedAvatars.has(pref)) {
+        return pref;
+    }
+    for (const candidate of exports.PRIMARY_AVATARS) {
+        if (!usedAvatars.has(candidate)) {
+            return candidate;
+        }
+    }
+    return pref || exports.PRIMARY_AVATARS[0];
+}
+function assignUniqueAvatarInRoom(players, requestedAvatar, actorPlayerId) {
+    const requested = normalizeAvatarId(requestedAvatar);
+    const others = players.filter((p) => p.id !== actorPlayerId);
+    const humanUsed = new Set(others
+        .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+        .map((p) => normalizeAvatarId(p.avatar)));
+    const allUsed = new Set(others.map((p) => normalizeAvatarId(p.avatar)));
+    let assignedAvatar = requested;
+    const reassignedBots = [];
+    if (humanUsed.has(requested)) {
+        const freeAny = exports.PRIMARY_AVATARS.find((id) => !allUsed.has(id));
+        if (freeAny) {
+            assignedAvatar = freeAny;
+        }
+        else {
+            const freeHuman = exports.PRIMARY_AVATARS.find((id) => !humanUsed.has(id));
+            assignedAvatar = freeHuman || requested;
+        }
+    }
+    const futureUsed = new Set(others
+        .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+        .map((p) => normalizeAvatarId(p.avatar)));
+    futureUsed.add(assignedAvatar);
+    for (const other of others) {
+        const isBot = Boolean(other.isBot || String(other.id).startsWith('bot_'));
+        if (!isBot)
+            continue;
+        const botAvatar = normalizeAvatarId(other.avatar);
+        if (futureUsed.has(botAvatar)) {
+            const replacement = exports.PRIMARY_AVATARS.find((id) => !futureUsed.has(id)) || botAvatar;
+            other.avatar = replacement;
+            futureUsed.add(replacement);
+            reassignedBots.push({ id: other.id, avatar: replacement });
+        }
+        else {
+            futureUsed.add(botAvatar);
+        }
+    }
+    return { assignedAvatar, reassignedBots };
 }
 exports.AVATAR_OPTIONS = [
     {

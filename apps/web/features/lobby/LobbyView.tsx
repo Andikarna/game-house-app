@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../../stores/useGameStore';
-import { GameMode, AVATAR_OPTIONS, normalizeAvatarId } from '@gamehouse/shared';
+import { GameMode, AvatarId, AVATAR_OPTIONS, normalizeAvatarId } from '@gamehouse/shared';
 import { 
   Users, 
   Crown, 
@@ -52,12 +52,18 @@ export const LobbyView: React.FC = () => {
 
   const hostPlayer = room.players.find(p => p.isHost || p.id === room.hostId);
 
-  // Sync playerId in store if it differs
+  // Sync playerId & assigned unique avatar in store if server assigned a different one
   useEffect(() => {
     if (myPlayer && myPlayer.id !== playerId) {
       setPlayerId(myPlayer.id);
     }
-  }, [myPlayer, playerId, setPlayerId]);
+    if (myPlayer?.avatar) {
+      const serverAvatar = normalizeAvatarId(myPlayer.avatar);
+      if (serverAvatar !== normalizeAvatarId(avatar)) {
+        setAvatar(serverAvatar);
+      }
+    }
+  }, [myPlayer, playerId, avatar, setPlayerId, setAvatar]);
 
   // Determine if this client is the room Host
   const isHost = Boolean(
@@ -1193,11 +1199,25 @@ export const LobbyView: React.FC = () => {
         <div className="flex flex-col gap-4">
           <AvatarSelector
             selected={myPlayer?.avatar || avatar}
+            disabledAvatars={room.players
+              .filter((p) => p.id !== myPlayer?.id && !p.isBot)
+              .map((p) => normalizeAvatarId(p.avatar))}
+            takenByMap={room.players.reduce<Partial<Record<AvatarId, string>>>((acc, p) => {
+              if (p.id !== myPlayer?.id && !p.isBot) {
+                acc[normalizeAvatarId(p.avatar)] = p.nickname;
+              }
+              return acc;
+            }, {})}
             onSelect={(newAvatar) => {
-              setAvatar(newAvatar);
-              activeSocket?.emit('player:update-avatar' as any, { avatar: newAvatar });
-              setIsAvatarModalOpen(false);
-              addToast('Karakter berhasil diubah!', 'success');
+              activeSocket?.emit('player:update-avatar' as any, { avatar: newAvatar }, (res: any) => {
+                if (res && res.success === false) {
+                  addToast(res.error || 'Karakter sudah digunakan pemain lain di room ini!', 'error');
+                  return;
+                }
+                setAvatar(newAvatar);
+                setIsAvatarModalOpen(false);
+                addToast('Karakter berhasil diubah!', 'success');
+              });
             }}
           />
         </div>

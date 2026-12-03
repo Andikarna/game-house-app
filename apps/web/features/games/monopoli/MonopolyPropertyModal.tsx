@@ -51,29 +51,23 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
       tile.group &&
       MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === owner.playerId)
   );
-  const ownsFullGroup = Boolean(
-    tile.group &&
-      MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === myPlayerId)
-  );
-  const groupHasMortgage = Boolean(
-    tile.group &&
-      MONOPOLY_GROUP_META[tile.group].tileIndices.some((idx) => gameState.properties[idx]?.isMortgaged)
-  );
-  const groupHasHouses = Boolean(
-    tile.group &&
-      MONOPOLY_GROUP_META[tile.group].tileIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0)
-  );
-  const minGroupHouses = tile.group
-    ? Math.min(...MONOPOLY_GROUP_META[tile.group].tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-    : 0;
-  const maxGroupHouses = tile.group
-    ? Math.max(...MONOPOLY_GROUP_META[tile.group].tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-    : 0;
+  const myGroupIndices = tile.group
+    ? MONOPOLY_GROUP_META[tile.group].tileIndices.filter((idx) => gameState.properties[idx]?.ownerId === myPlayerId)
+    : [];
+  const groupHasMortgage = myGroupIndices.some((idx) => gameState.properties[idx]?.isMortgaged);
+  const groupHasHouses = myGroupIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
+  const minGroupHouses =
+    myGroupIndices.length > 0
+      ? Math.min(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+      : 0;
+  const maxGroupHouses =
+    myGroupIndices.length > 0
+      ? Math.max(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+      : 0;
 
   const canBuild =
     canManage &&
     tile.type === 'property' &&
-    ownsFullGroup &&
     !groupHasMortgage &&
     prop &&
     prop.houses < 5 &&
@@ -456,27 +450,25 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
             if (!tile) return null;
             const groupMeta = tile.group ? MONOPOLY_GROUP_META[tile.group] : null;
             const groupHex = groupMeta ? groupMeta.hex : '#475569';
-            const ownedInGroup = groupMeta
-              ? groupMeta.tileIndices.filter((idx) => gameState.properties[idx]?.ownerId === myPlayerId).length
-              : 0;
+            const myGroupIndices = groupMeta
+              ? groupMeta.tileIndices.filter((idx) => gameState.properties[idx]?.ownerId === myPlayerId)
+              : [];
+            const ownedInGroup = myGroupIndices.length;
             const ownsFull = Boolean(groupMeta && ownedInGroup === groupMeta.tileIndices.length);
-            const groupMortgaged = Boolean(
-              groupMeta && groupMeta.tileIndices.some((idx) => gameState.properties[idx]?.isMortgaged)
-            );
-            const groupHouses = Boolean(
-              groupMeta && groupMeta.tileIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0)
-            );
-            const minH = groupMeta
-              ? Math.min(...groupMeta.tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-              : 0;
-            const maxH = groupMeta
-              ? Math.max(...groupMeta.tileIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
-              : 0;
+            const groupMortgaged = myGroupIndices.some((idx) => gameState.properties[idx]?.isMortgaged);
+            const groupHouses = myGroupIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
+            const minH =
+              myGroupIndices.length > 0
+                ? Math.min(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+                : 0;
+            const maxH =
+              myGroupIndices.length > 0
+                ? Math.max(...myGroupIndices.map((idx) => gameState.properties[idx]?.houses ?? 0))
+                : 0;
 
             const canBuild =
               canManage &&
               tile.type === 'property' &&
-              ownsFull &&
               !groupMortgaged &&
               prop.houses < 5 &&
               prop.houses <= minH &&

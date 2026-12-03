@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { safeDbQuery, withConnection } from '../../../../lib/db';
 import { getRoomByCode, addPlayerToMemoryRoom, saveMemoryRoom, RoomEntry } from '../../../../lib/room-service';
 import { sanitizeUnoForClient } from '../../../../lib/game-runner';
-import { AvatarId, Player } from '../../../../shared';
+import { AvatarId, Player, assignUniqueAvatarInRoom, normalizeAvatarId } from '../../../../shared';
 
 export const dynamic = 'force-dynamic';
 export const preferredRegion = 'sin1';
@@ -55,20 +55,31 @@ export async function POST(req: Request) {
     if (body.playerId) {
       const existingPlayer = room.players.find((p) => p.id === body.playerId);
       if (existingPlayer) {
-        existingPlayer.avatar = avatar;
+        const { assignedAvatar, reassignedBots } = assignUniqueAvatarInRoom(
+          room.players,
+          avatar || existingPlayer.avatar,
+          existingPlayer.id
+        );
+        existingPlayer.avatar = assignedAvatar;
         existingPlayer.isConnected = true;
         const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
         saveMemoryRoom(room, roomData.gameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
 
-        await safeDbQuery(
-          'UPDATE gh_players SET avatar = ?, is_connected = 1, last_seen_at = ? WHERE id = ?',
-          [avatar, now, existingPlayer.id]
-        );
+        await Promise.all([
+          safeDbQuery(
+            'UPDATE gh_players SET avatar = ?, is_connected = 1, last_seen_at = ? WHERE id = ?',
+            [assignedAvatar, now, existingPlayer.id]
+          ),
+          ...reassignedBots.map((b) =>
+            safeDbQuery('UPDATE gh_players SET avatar = ? WHERE id = ? AND room_code = ?', [b.avatar, b.id, room.code])
+          ),
+        ]);
 
         return NextResponse.json({
           success: true,
           room,
           playerId: existingPlayer.id,
+          assignedAvatar,
           gameState: room.settings.gameId === 'uno' ? sanitizeUnoForClient(roomData.gameState, existingPlayer.id) : undefined,
         });
       }
@@ -87,20 +98,31 @@ export async function POST(req: Request) {
       return p.isConnected === false || now - lastSeen > RECONNECT_STALE_MS;
     });
     if (staleSeat) {
-      staleSeat.avatar = avatar;
+      const { assignedAvatar, reassignedBots } = assignUniqueAvatarInRoom(
+        room.players,
+        avatar || staleSeat.avatar,
+        staleSeat.id
+      );
+      staleSeat.avatar = assignedAvatar;
       staleSeat.isConnected = true;
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
       saveMemoryRoom(room, roomData.gameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
 
-      await safeDbQuery(
-        'UPDATE gh_players SET avatar = ?, is_connected = 1, last_seen_at = ? WHERE id = ?',
-        [avatar, now, staleSeat.id]
-      );
+      await Promise.all([
+        safeDbQuery(
+          'UPDATE gh_players SET avatar = ?, is_connected = 1, last_seen_at = ? WHERE id = ?',
+          [assignedAvatar, now, staleSeat.id]
+        ),
+        ...reassignedBots.map((b) =>
+          safeDbQuery('UPDATE gh_players SET avatar = ? WHERE id = ? AND room_code = ?', [b.avatar, b.id, room.code])
+        ),
+      ]);
 
       return NextResponse.json({
         success: true,
         room,
         playerId: staleSeat.id,
+        assignedAvatar,
         gameState: room.settings.gameId === 'uno' ? sanitizeUnoForClient(roomData.gameState, staleSeat.id) : undefined,
       });
     }
@@ -143,13 +165,14 @@ export async function POST(req: Request) {
       suffix++;
     }
 
-    // 5. Generate player and add to room
+    // 5. Generate player with strictly unique avatar and add to room
     const newPlayerId = body.playerId || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const { assignedAvatar, reassignedBots } = assignUniqueAvatarInRoom(room.players, avatar, newPlayerId);
     const newPlayer: Player = {
       id: newPlayerId,
       socketId: newPlayerId,
       nickname: finalNickname,
-      avatar,
+      avatar: normalizeAvatarId(assignedAvatar),
       isHost: room.players.length === 0,
       isReady: room.players.length === 0,
       isConnected: true,
@@ -188,8 +211,11 @@ export async function POST(req: Request) {
             is_connected = 1,
             last_seen_at = VALUES(last_seen_at),
             joined_at = VALUES(joined_at)`,
-          [newPlayerId, room.code, finalNickname, avatar, newPlayer.isHost ? 1 : 0, newPlayer.isReady ? 1 : 0, now, now]
+          [newPlayerId, room.code, finalNickname, newPlayer.avatar, newPlayer.isHost ? 1 : 0, newPlayer.isReady ? 1 : 0, now, now]
         );
+        for (const bot of reassignedBots) {
+          await conn.query('UPDATE gh_players SET avatar = ? WHERE id = ? AND room_code = ?', [bot.avatar, bot.id, room.code]);
+        }
         await conn.query(
           `UPDATE gh_rooms SET updated_at = ? WHERE code = ?`,
           [nextUpdatedAt, room.code]

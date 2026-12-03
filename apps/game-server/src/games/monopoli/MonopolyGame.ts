@@ -1293,15 +1293,16 @@ export class MonopolyGame implements GameModule {
     const prop = this.properties[tileIndex];
     if (!tile || tile.type !== 'property' || !tile.group || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.isMortgaged) return;
-    if (!this.playerOwnsGroup(player.playerId, tile.group)) return;
 
-    const groupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices;
-    if (groupTiles.some((idx) => this.properties[idx]?.isMortgaged)) return;
+    const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
+      (idx) => this.properties[idx]?.ownerId === player.playerId
+    );
+    if (myGroupTiles.some((idx) => this.properties[idx]?.isMortgaged)) return;
 
     if (prop.houses >= 5) return;
 
-    // Even-build rule: cannot exceed min houses in color group + 0
-    const minHouses = Math.min(...groupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
+    // Even-build rule across the player's own properties in this color group
+    const minHouses = Math.min(...myGroupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
     if (prop.houses > minHouses) return;
 
     if (player.cash < tile.houseCost) return;
@@ -1336,9 +1337,11 @@ export class MonopolyGame implements GameModule {
     if (!tile || tile.type !== 'property' || !tile.group || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.houses <= 0) return;
 
-    const groupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices;
-    const maxHouses = Math.max(...groupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
-    // Even-sell rule
+    const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
+      (idx) => this.properties[idx]?.ownerId === player.playerId
+    );
+    const maxHouses = Math.max(...myGroupTiles.map((idx) => this.properties[idx]?.houses ?? 0));
+    // Even-sell rule across the player's own properties in this color group
     if (prop.houses < maxHouses) return;
 
     const refund = Math.floor(tile.houseCost / 2);
@@ -1371,8 +1374,10 @@ export class MonopolyGame implements GameModule {
     if (!tile || !prop || prop.ownerId !== player.playerId || prop.isMortgaged || !tile.mortgageValue) return;
 
     if (tile.group) {
-      const groupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices;
-      if (groupTiles.some((idx) => (this.properties[idx]?.houses ?? 0) > 0)) return;
+      const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
+        (idx) => this.properties[idx]?.ownerId === player.playerId
+      );
+      if (myGroupTiles.some((idx) => (this.properties[idx]?.houses ?? 0) > 0)) return;
     }
 
     prop.isMortgaged = true;
@@ -1411,8 +1416,10 @@ export class MonopolyGame implements GameModule {
     if (!tile || !prop || prop.ownerId !== ownerId) return false;
     if (prop.houses > 0) return false;
     if (tile.group) {
-      const groupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices;
-      if (groupTiles.some((idx) => (this.properties[idx]?.houses ?? 0) > 0)) {
+      const myGroupTiles = MONOPOLY_GROUP_META[tile.group].tileIndices.filter(
+        (idx) => this.properties[idx]?.ownerId === ownerId
+      );
+      if (myGroupTiles.some((idx) => (this.properties[idx]?.houses ?? 0) > 0)) {
         return false;
       }
     }
@@ -1651,10 +1658,12 @@ export class MonopolyGame implements GameModule {
       for (const prop of builtProps) {
         const tile = MONOPOLY_BOARD_TILES[prop.tileIndex];
         if (!tile?.group) continue;
-        const groupMax = Math.max(
-          ...MONOPOLY_GROUP_META[tile.group].tileIndices.map((idx) => this.properties[idx]?.houses ?? 0)
+        const myGroupMax = Math.max(
+          ...MONOPOLY_GROUP_META[tile.group].tileIndices
+            .filter((idx) => this.properties[idx]?.ownerId === player.playerId)
+            .map((idx) => this.properties[idx]?.houses ?? 0)
         );
-        if (prop.houses >= groupMax) {
+        if (prop.houses >= myGroupMax) {
           this.handleSellHouse(player, prop.tileIndex);
           soldAny = true;
           break;
@@ -1674,7 +1683,7 @@ export class MonopolyGame implements GameModule {
           if (!tile?.mortgageValue) return false;
           if (tile.group) {
             const hasHouses = MONOPOLY_GROUP_META[tile.group].tileIndices.some(
-              (idx) => (this.properties[idx]?.houses ?? 0) > 0
+              (idx) => this.properties[idx]?.ownerId === player.playerId && (this.properties[idx]?.houses ?? 0) > 0
             );
             if (hasHouses) return false;
           }
@@ -1915,18 +1924,23 @@ export class MonopolyGame implements GameModule {
       this.tryBotSwapWithOtherBot(bot);
     }
 
-    // 3. Build houses evenly on owned color monopolies while keeping a Rp 200.000 safety buffer
+    // 3. Build houses on any owned unmortgaged properties (prioritizing full groups first, evenly within owned set)
     let buildGuard = 0;
     while (bot.cash > 260_000 && buildGuard < 4) {
       buildGuard++;
       let built = false;
-      for (const group of Object.keys(MONOPOLY_GROUP_META) as MonopolyColorGroup[]) {
-        if (!this.playerOwnsGroup(bot.playerId, group)) continue;
-        const groupIndices = MONOPOLY_GROUP_META[group].tileIndices;
-        if (groupIndices.some((idx) => this.properties[idx]?.isMortgaged)) continue;
-        const minH = Math.min(...groupIndices.map((idx) => this.properties[idx]?.houses ?? 0));
+      const groupsOrdered = (Object.keys(MONOPOLY_GROUP_META) as MonopolyColorGroup[]).sort(
+        (a, b) => Number(this.playerOwnsGroup(bot.playerId, b)) - Number(this.playerOwnsGroup(bot.playerId, a))
+      );
+      for (const group of groupsOrdered) {
+        const myGroupIndices = MONOPOLY_GROUP_META[group].tileIndices.filter(
+          (idx) => this.properties[idx]?.ownerId === bot.playerId
+        );
+        if (myGroupIndices.length === 0) continue;
+        if (myGroupIndices.some((idx) => this.properties[idx]?.isMortgaged)) continue;
+        const minH = Math.min(...myGroupIndices.map((idx) => this.properties[idx]?.houses ?? 0));
         if (minH >= 5) continue;
-        const candidateIdx = groupIndices.find((idx) => (this.properties[idx]?.houses ?? 0) === minH);
+        const candidateIdx = myGroupIndices.find((idx) => (this.properties[idx]?.houses ?? 0) === minH);
         if (candidateIdx === undefined) continue;
         const tile = MONOPOLY_BOARD_TILES[candidateIdx];
         if (!tile?.houseCost || bot.cash - tile.houseCost < 200_000) continue;

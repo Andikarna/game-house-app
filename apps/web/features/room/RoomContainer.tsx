@@ -62,7 +62,12 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
           (res: any) => {
             if (isMounted && res?.success && res.room) {
               setRoom(res.room);
+              const pid = res.playerId || playerId;
               if (res.playerId) setPlayerId(res.playerId);
+              const joinedMe = res.room.players?.find((p: any) => p.id === pid);
+              if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
+                setAvatar(joinedMe.avatar);
+              }
             }
           }
         );
@@ -122,8 +127,14 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
         setIsJoining(false);
         if (res.success && res.room) {
           setRoom(res.room);
+          const pid = res.playerId || playerId;
           if (res.playerId) {
             setPlayerId(res.playerId);
+          }
+          const joinedMe = res.room.players?.find((p: any) => p.id === pid);
+          if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
+            setAvatar(joinedMe.avatar);
+            addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
           }
           if (globalPollingSocket.setContext) {
             globalPollingSocket.setContext(res.room.code, res.playerId || playerId);

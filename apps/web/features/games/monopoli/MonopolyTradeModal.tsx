@@ -54,7 +54,9 @@ export const MonopolyTradeModal: React.FC<MonopolyTradeModalProps> = ({
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     if (!prop || !tile || prop.ownerId !== ownerId || prop.houses > 0) return false;
     if (tile.group) {
-      return !MONOPOLY_GROUP_META[tile.group].tileIndices.some((idx) => (gameState.properties[idx]?.houses ?? 0) > 0);
+      return !MONOPOLY_GROUP_META[tile.group].tileIndices.some(
+        (idx) => gameState.properties[idx]?.ownerId === ownerId && (gameState.properties[idx]?.houses ?? 0) > 0
+      );
     }
     return true;
   };

@@ -191,6 +191,13 @@ class PollingSocket {
           this.lastRoomStateStr = JSON.stringify(data.room);
           this.emitInternal('room:updated', data.room);
           if (this.isUnoRoom) unoRealtime.broadcast({ type: 'room', room: data.room, senderId: playerId });
+          if (typeof callback === 'function') callback({ success: true, room: data.room });
+        } else {
+          if (typeof callback === 'function') {
+            callback({ success: false, error: data.error || 'Karakter sudah digunakan pemain lain.' });
+          } else if (data.error) {
+            this.emitInternal('error:message', data.error);
+          }
         }
         return;
       }

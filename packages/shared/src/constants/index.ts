@@ -135,6 +135,75 @@ export function normalizeAvatarId(avatar?: string | null): AvatarId {
   return 'budi';
 }
 
+export function findAvailableRoomAvatar(
+  usedAvatars: Set<string>,
+  preferred?: string | null
+): AvatarId {
+  const pref = preferred ? normalizeAvatarId(preferred) : null;
+  if (pref && !usedAvatars.has(pref)) {
+    return pref;
+  }
+  for (const candidate of PRIMARY_AVATARS) {
+    if (!usedAvatars.has(candidate)) {
+      return candidate;
+    }
+  }
+  return pref || PRIMARY_AVATARS[0];
+}
+
+export function assignUniqueAvatarInRoom<
+  T extends { id: string; avatar: AvatarId | string; isBot?: boolean }
+>(
+  players: T[],
+  requestedAvatar: string | null | undefined,
+  actorPlayerId?: string
+): { assignedAvatar: AvatarId; reassignedBots: Array<{ id: string; avatar: AvatarId }> } {
+  const requested = normalizeAvatarId(requestedAvatar);
+  const others = players.filter((p) => p.id !== actorPlayerId);
+  const humanUsed = new Set<string>(
+    others
+      .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+      .map((p) => normalizeAvatarId(p.avatar))
+  );
+  const allUsed = new Set<string>(others.map((p) => normalizeAvatarId(p.avatar)));
+
+  let assignedAvatar: AvatarId = requested;
+  const reassignedBots: Array<{ id: string; avatar: AvatarId }> = [];
+
+  if (humanUsed.has(requested)) {
+    const freeAny = PRIMARY_AVATARS.find((id) => !allUsed.has(id));
+    if (freeAny) {
+      assignedAvatar = freeAny;
+    } else {
+      const freeHuman = PRIMARY_AVATARS.find((id) => !humanUsed.has(id));
+      assignedAvatar = freeHuman || requested;
+    }
+  }
+
+  const futureUsed = new Set<string>(
+    others
+      .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+      .map((p) => normalizeAvatarId(p.avatar))
+  );
+  futureUsed.add(assignedAvatar);
+
+  for (const other of others) {
+    const isBot = Boolean(other.isBot || String(other.id).startsWith('bot_'));
+    if (!isBot) continue;
+    const botAvatar = normalizeAvatarId(other.avatar);
+    if (futureUsed.has(botAvatar)) {
+      const replacement = PRIMARY_AVATARS.find((id) => !futureUsed.has(id)) || botAvatar;
+      other.avatar = replacement;
+      futureUsed.add(replacement);
+      reassignedBots.push({ id: other.id, avatar: replacement });
+    } else {
+      futureUsed.add(botAvatar);
+    }
+  }
+
+  return { assignedAvatar, reassignedBots };
+}
+
 export const AVATAR_OPTIONS: AvatarOption[] = [
   {
     id: 'budi',
