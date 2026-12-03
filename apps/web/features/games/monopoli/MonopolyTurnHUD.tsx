@@ -5,13 +5,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   MonopolyGameState,
   MonopolyColorGroup,
-  MONOPOLY_PLAYER_COLOR_META,
   MONOPOLY_BOARD_TILES,
   MONOPOLY_GROUP_META,
   formatRupiah,
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import { getMonopolyPlayerPalette } from './monopolyTheme';
 
 interface MonopolyTurnHUDProps {
   gameState: MonopolyGameState;
@@ -151,7 +151,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
         const isTurn =
           gameState.currentTurnPlayerId === pId && !p.isBankrupt && gameState.status !== 'finished';
         const isMe = pId === myPlayerId;
-        const colorMeta = MONOPOLY_PLAYER_COLOR_META[p.color] || MONOPOLY_PLAYER_COLOR_META.red;
+        const playerPalette = getMonopolyPlayerPalette(p.color);
         const ownedProps = Object.values(gameState.properties).filter((pr) => pr.ownerId === pId);
         const tile = MONOPOLY_BOARD_TILES[p.position];
         const visibleCash = displayedCash[pId] ?? p.cash;
@@ -176,8 +176,8 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                   transition={{ duration: 2.15, ease: 'easeOut' }}
                   className={`absolute -top-3 right-1.5 z-40 px-2 py-0.5 rounded-full text-[11px] font-black border shadow-lg pointer-events-none whitespace-nowrap ${
                     activeFloat.delta > 0
-                      ? 'bg-emerald-400 text-slate-950 border-emerald-100 shadow-[0_6px_18px_rgba(16,185,129,0.65)]'
-                      : 'bg-rose-500 text-white border-rose-200 shadow-[0_6px_18px_rgba(244,63,94,0.65)]'
+                      ? 'bg-[#16B981] text-[#101A35] border-[#6EE7B7] shadow-[0_6px_18px_rgba(22,185,129,0.55)]'
+                      : 'bg-[#FB7185] text-[#F8FAFC] border-[#FDA4AF] shadow-[0_6px_18px_rgba(244,63,94,0.55)]'
                   }`}
                 >
                   {activeFloat.delta > 0 ? '+' : '-'}
@@ -201,43 +201,61 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
               transition={{ duration: 0.45 }}
               className={`relative rounded-2xl p-2.5 border transition-all flex flex-col gap-1.5 overflow-hidden backdrop-blur-md ${
                 p.isBankrupt
-                  ? 'bg-slate-900/45 border-slate-800/70 opacity-50 grayscale'
+                  ? 'bg-[#17243D]/55 border-[#385276]/50 opacity-50 grayscale'
                   : activeFloat
                   ? activeFloat.delta > 0
-                    ? 'bg-emerald-950/65 border-emerald-400'
-                    : 'bg-rose-950/65 border-rose-400'
+                    ? 'bg-[#087B58]/60 border-[#16B981]'
+                    : 'bg-[#881337]/60 border-[#FB7185]'
                   : isTurn
-                  ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/50 border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.22)] ring-1 ring-amber-400/50'
+                  ? 'bg-gradient-to-br from-[#203250] via-[#17243D] to-[#282B5E]'
                   : isMe
-                  ? 'bg-slate-900/85 border-emerald-500/45 shadow-lg'
-                  : 'bg-slate-900/70 border-slate-800/90'
+                  ? 'bg-[#203250]/95 shadow-lg'
+                  : 'bg-[#17243D]/90'
               }`}
+              style={{
+                borderColor: isTurn
+                  ? playerPalette.hex
+                  : isMe
+                  ? `${playerPalette.hex}99`
+                  : '#385276',
+                boxShadow: isTurn ? `0 0 22px ${playerPalette.glow}` : undefined,
+              }}
             >
               <span
                 className="absolute left-0 top-0 bottom-0 w-1.5"
-                style={{ backgroundColor: colorMeta.hex }}
+                style={{ backgroundColor: playerPalette.hex }}
               />
 
               <div className="flex items-center gap-2 pl-1">
                 <div className="relative shrink-0">
                   <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={34} />
                   {isTurn && (
-                    <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-slate-950 animate-ping" />
+                    <span
+                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-[#17243D] animate-ping"
+                      style={{ backgroundColor: playerPalette.hex }}
+                    />
                   )}
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-black text-white truncate">{p.nickname}</span>
+                    <span className="text-[11px] font-black text-[#F8FAFC] truncate">{p.nickname}</span>
                     {isMe && (
-                      <span className="text-[8px] font-black px-1 rounded bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 shrink-0">
+                      <span
+                        className="text-[8px] font-black px-1 rounded border shrink-0"
+                        style={{
+                          backgroundColor: `${playerPalette.hex}26`,
+                          color: playerPalette.light,
+                          borderColor: `${playerPalette.hex}66`,
+                        }}
+                      >
                         YOU
                       </span>
                     )}
                   </div>
 
                   {p.isBankrupt ? (
-                    <span className="text-[10px] font-black text-rose-400 block">💀 Bangkrut</span>
+                    <span className="text-[10px] font-black text-[#FB7185] block">💀 Bangkrut</span>
                   ) : (
                     <div className="flex items-baseline justify-between gap-1">
                       <motion.span
@@ -245,12 +263,12 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                         initial={{ scale: 1.15 }}
                         animate={{ scale: 1 }}
                         transition={{ duration: 0.28 }}
-                        className="text-xs font-black text-emerald-400 truncate"
+                        className="text-xs font-black text-[#16B981] truncate"
                         title={formatRupiah(visibleCash)}
                       >
                         {formatRupiah(visibleCash, true)}
                       </motion.span>
-                      <span className="text-[9px] text-slate-400 font-bold shrink-0">
+                      <span className="text-[9px] text-[#AFC0D8] font-bold shrink-0">
                         🏠 {ownedProps.length}
                       </span>
                     </div>
@@ -259,8 +277,8 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
               </div>
 
               {!p.isBankrupt && (
-                <div className="pl-1 flex items-center justify-between gap-1 pt-1 border-t border-slate-800/80">
-                  <span className="text-[9px] text-slate-400 truncate">
+                <div className="pl-1 flex items-center justify-between gap-1 pt-1 border-t border-[#385276]/60">
+                  <span className="text-[9px] text-[#AFC0D8] truncate">
                     {p.inJail ? '🔒 Penjara' : `${tile?.cityBadge || '📍'} ${tile?.shortName || 'START'}`}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
@@ -272,8 +290,8 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                       }
                       className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border ${
                         p.hasPassedStart
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                          : 'bg-slate-800/90 text-slate-300 border-slate-600/60'
+                          ? 'bg-[#16B981]/20 text-[#6EE7B7] border-[#16B981]/45'
+                          : 'bg-[#203250] text-[#AFC0D8] border-[#385276]'
                       }`}
                     >
                       {p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}

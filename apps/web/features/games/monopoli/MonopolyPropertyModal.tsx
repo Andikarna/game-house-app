@@ -14,6 +14,7 @@ import { Modal } from '../../../components/ui/Modal';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { Home, Building2, Landmark, ArrowUpCircle, ArrowDownCircle, Crown, Sparkles, MapPin, Info, ShieldCheck } from 'lucide-react';
 import { getMonopolyTileMedia, getMonopolyBuildingArt } from './monopolyTileMedia';
+import { MONOPOLY_THEME } from './monopolyTheme';
 
 interface MonopolyTileInspectorProps {
   tileIndex: number | null;
@@ -95,7 +96,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
     <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Detail Kota & Sertifikat Properti">
       <div className="flex flex-col gap-3 max-h-[75vh] overflow-y-auto pr-1">
         {/* Luxury Title Deed Certificate Card with Real Landmark Photo */}
-        <div className="rounded-2xl overflow-hidden border-2 border-amber-400/50 bg-gradient-to-b from-slate-900 to-slate-950 shadow-2xl">
+        <div className="rounded-2xl overflow-hidden border-2 border-[#385276] bg-gradient-to-b from-[#203250] to-[#17243D] shadow-2xl">
           {/* Colored Group Accent Bar */}
           <div
             className="h-2 w-full"
@@ -424,8 +425,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                     onClick={() => onAction({ action: 'build-house', tileIndex })}
                     className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                       canBuild
-                        ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-lg'
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        ? MONOPOLY_THEME.actions.primary
+                        : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                     }`}
                   >
                     <ArrowUpCircle className="w-4 h-4" />
@@ -439,8 +440,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                     onClick={() => onAction({ action: 'sell-house', tileIndex })}
                     className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                       canSell
-                        ? 'bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-lg'
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        ? MONOPOLY_THEME.actions.warning
+                        : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                     }`}
                   >
                     <ArrowDownCircle className="w-4 h-4" />
@@ -455,8 +456,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   onClick={() => onAction({ action: 'mortgage-property', tileIndex })}
                   className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                     canMortgage
-                      ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      ? MONOPOLY_THEME.actions.danger
+                      : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                   }`}
                 >
                   <Landmark className="w-4 h-4" />
@@ -469,8 +470,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   onClick={() => onAction({ action: 'unmortgage-property', tileIndex })}
                   className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
                     canUnmortgage
-                      ? 'bg-sky-600 hover:bg-sky-500 text-white shadow-lg'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      ? MONOPOLY_THEME.actions.secondary
+                      : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                   }`}
                 >
                   <Landmark className="w-4 h-4" />
@@ -585,11 +586,11 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
             return (
               <div
                 key={prop.tileIndex}
-                className="p-3 rounded-2xl bg-surface-elevated border border-slate-700/80 flex items-center justify-between gap-2.5"
+                className="p-3 rounded-2xl bg-[#17243D] border border-[#385276] flex items-center justify-between gap-2.5"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="relative w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 shadow-md bg-slate-900"
+                    className="relative w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 shadow-md bg-[#203250]"
                     style={{ borderColor: groupHex }}
                   >
                     <img
@@ -660,8 +661,8 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         }
                         className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                           canBuild
-                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
-                            : 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                            ? MONOPOLY_THEME.actions.primary
+                            : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                         }`}
                       >
                         {prop.houses === 4 ? <Building2 className="w-3.5 h-3.5" /> : <Home className="w-3.5 h-3.5" />}
@@ -673,8 +674,8 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                         title="Jual 1 Bangunan"
                         className={`px-2 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                           canSell
-                            ? 'bg-amber-600 hover:bg-amber-500 text-white shadow'
-                            : 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                            ? MONOPOLY_THEME.actions.warning
+                            : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                         }`}
                       >
                         -🏠
@@ -688,8 +689,8 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       onClick={() => onAction({ action: 'mortgage-property', tileIndex: prop.tileIndex })}
                       className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                         canMortgage
-                          ? 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 border border-rose-500/40'
-                          : 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                          ? MONOPOLY_THEME.actions.danger
+                          : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                       }`}
                     >
                       Gadai
@@ -701,8 +702,8 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       onClick={() => onAction({ action: 'unmortgage-property', tileIndex: prop.tileIndex })}
                       className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
                         canUnmortgage
-                          ? 'bg-sky-600 hover:bg-sky-500 text-white'
-                          : 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                          ? MONOPOLY_THEME.actions.secondary
+                          : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                       }`}
                     >
                       Tebus {formatRupiah(unmortgageCost, true)}

@@ -11,6 +11,7 @@ import {
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { MONOPOLY_BUILDING_ART } from './monopolyTileMedia';
+import { MONOPOLY_THEME, getMonopolyPlayerPalette } from './monopolyTheme';
 import {
   PAWN_COLORS,
   PawnColorKey,
@@ -21,6 +22,11 @@ import {
   drawStar,
   roundRect,
 } from '../shared/Character3DPawnRenderer';
+
+function getBoardPlayerPalette(color: string | undefined) {
+  const pal = getMonopolyPlayerPalette(color);
+  return { main: pal.hex, dark: pal.dark, light: pal.light, glow: pal.glow };
+}
 
 interface MonopolyBoard25DProps {
   gameState: MonopolyGameState;
@@ -742,20 +748,20 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     <div className="relative w-full max-w-[720px] mx-auto select-none">
       {/* Crisp Top-Down 2D Tabletop Frame */}
       <div
-        className="relative w-full aspect-square rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-[0_18px_54px_rgba(0,0,0,0.72)]"
+        className="relative w-full aspect-square rounded-2xl sm:rounded-3xl p-2 sm:p-2.5 shadow-[0_20px_58px_rgba(16,26,53,0.78),0_0_38px_rgba(22,184,166,0.18)]"
         style={{
-          background: 'linear-gradient(145deg, #92400e 0%, #451a03 55%, #270e02 100%)',
-          border: '2px solid rgba(251, 191, 36, 0.5)',
+          background: `linear-gradient(145deg, ${MONOPOLY_THEME.board.borderLight} 0%, ${MONOPOLY_THEME.board.border} 52%, ${MONOPOLY_THEME.board.borderDark} 100%)`,
+          border: '2px solid rgba(251, 191, 36, 0.58)',
         }}
       >
         {/* Decorative Gold Corner Studs */}
-        <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
-        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
-        <span className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
-        <span className="absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-300 shadow z-20" />
+        <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-[#FBBF24] shadow z-20" />
+        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FBBF24] shadow z-20" />
+        <span className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full bg-[#FBBF24] shadow z-20" />
+        <span className="absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FBBF24] shadow z-20" />
 
         {/* Inner 2D Playfield */}
-        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-amber-400/70 bg-emerald-950">
+        <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden border-2 border-[#FBBF24]/70 bg-[#087B58]">
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
@@ -787,17 +793,17 @@ function drawMonopolyBoardSurface2D(
   timeSec: number,
   buildingSprites: Record<number, BuildingSprite>
 ) {
-  // 1. Center Emerald Felt Tabletop
-  const centerGrad = ctx.createRadialGradient(500, 480, 40, 500, 500, 560);
-  centerGrad.addColorStop(0, '#166534');
-  centerGrad.addColorStop(0.58, '#065f46');
-  centerGrad.addColorStop(1, '#022c22');
+  // 1. Center Emerald Felt Tabletop (Vibrant Emerald + Luminous Highlight)
+  const centerGrad = ctx.createRadialGradient(500, 480, 45, 500, 500, 540);
+  centerGrad.addColorStop(0, MONOPOLY_THEME.board.highlight);
+  centerGrad.addColorStop(0.54, MONOPOLY_THEME.board.center);
+  centerGrad.addColorStop(1, MONOPOLY_THEME.board.centerDeep);
   ctx.fillStyle = centerGrad;
   ctx.fillRect(CORNER_SIZE, CORNER_SIZE, SIDE_LEN, SIDE_LEN);
 
-  // Subtle decorative diamond lines inside felt
+  // Subtle decorative diamond & inner frame inside felt
   ctx.save();
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.12)';
+  ctx.strokeStyle = 'rgba(255, 244, 214, 0.16)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(500, CORNER_SIZE + 28);
@@ -809,40 +815,40 @@ function drawMonopolyBoardSurface2D(
   ctx.restore();
 
   // Inner golden lip
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+  ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
   ctx.lineWidth = 3;
   ctx.strokeRect(CORNER_SIZE + 6, CORNER_SIZE + 6, SIDE_LEN - 12, SIDE_LEN - 12);
 
   // Compact Corner Deck Boxes & Pot Indicators (leave middle 450x450 open for Dice & Cards!)
-  drawDeckBox(ctx, 218, 214, '❓', 'KESEMPATAN', '#fb923c', '#c2410c', -0.16);
-  drawDeckBox(ctx, 782, 786, '📦', 'DANA UMUM', '#38bdf8', '#0369a1', -0.16);
+  drawDeckBox(ctx, 218, 214, '❓', 'KESEMPATAN', '#FB923C', '#C2410C', -0.16);
+  drawDeckBox(ctx, 782, 786, '📦', 'DANA UMUM', '#38BDF8', '#183B72', -0.16);
 
   if (state.gameMode === 'monopoli-cepat' || state.freeParkingPot > 0) {
     ctx.save();
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-    ctx.strokeStyle = '#facc15';
+    ctx.fillStyle = 'rgba(23, 36, 61, 0.92)';
+    ctx.strokeStyle = '#FBBF24';
     ctx.lineWidth = 2.2;
     roundRect(ctx, 566, 154, 280, 52, 12);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = '#FDE68A';
     ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 706, 173);
-    ctx.fillStyle = '#34d399';
+    ctx.fillStyle = '#20B982';
     ctx.font = '900 16.5px system-ui, -apple-system, sans-serif';
     ctx.fillText(formatRupiah(state.freeParkingPot), 706, 195);
     ctx.restore();
   }
 
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+  ctx.fillStyle = 'rgba(23, 36, 61, 0.9)';
+  ctx.strokeStyle = 'rgba(56, 82, 118, 0.95)';
   ctx.lineWidth = 1.6;
   roundRect(ctx, 152, 796, 306, 40, 11);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = '#F8FAFC';
   ctx.font = '900 12.5px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -851,8 +857,8 @@ function drawMonopolyBoardSurface2D(
 
   // Subtle Monopoly Watermark Crest near top-center
   ctx.save();
-  ctx.globalAlpha = 0.28;
-  ctx.fillStyle = '#fde047';
+  ctx.globalAlpha = 0.34;
+  ctx.fillStyle = '#FFF4D6';
   ctx.font = '900 15px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('MONOPOLI NUSANTARA', 500, 174);
@@ -864,7 +870,7 @@ function drawMonopolyBoardSurface2D(
     const r = getMonopolyTileRect(i);
     const prop = state.properties[i];
     const owner = prop?.ownerId ? state.players[prop.ownerId] : null;
-    const ownerPalette = owner ? PAWN_COLORS[owner.color as PawnColorKey] || PAWN_COLORS.red : null;
+    const ownerPalette = owner ? getBoardPlayerPalette(owner.color) : null;
     const isSelected = selectedTileIndex === i;
     const isPendingBuy =
       state.pendingTileIndex === i &&
@@ -874,12 +880,12 @@ function drawMonopolyBoardSurface2D(
     ctx.save();
     const tileGrad = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
     if (prop?.isMortgaged) {
-      tileGrad.addColorStop(0, '#cbd5e1');
-      tileGrad.addColorStop(1, '#94a3b8');
+      tileGrad.addColorStop(0, '#CBD5E1');
+      tileGrad.addColorStop(1, '#AFC0D8');
     } else {
-      tileGrad.addColorStop(0, '#ffffff');
-      tileGrad.addColorStop(0.75, '#fffbeb');
-      tileGrad.addColorStop(1, '#fef3c7');
+      tileGrad.addColorStop(0, MONOPOLY_THEME.board.surfaceHighlight);
+      tileGrad.addColorStop(0.58, MONOPOLY_THEME.board.surface);
+      tileGrad.addColorStop(1, MONOPOLY_THEME.board.surfaceWarm);
     }
     ctx.fillStyle = tileGrad;
     ctx.fillRect(r.x, r.y, r.w, r.h);

@@ -15,6 +15,7 @@ import {
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { getMonopolyTileMedia } from './monopolyTileMedia';
+import { getMonopolyPlayerPalette } from './monopolyTheme';
 import { soundManager } from '../../../components/audio/SoundManager';
 import {
   ArrowRight,
@@ -486,22 +487,22 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
           >
             {/* Dynamic Surface Background */}
             <div
-              className={`relative p-3.5 sm:p-4 text-white ${
+              className={`relative p-3.5 sm:p-4 text-[#F8FAFC] ${
                 activePopup.kind === 'card'
                   ? activePopup.card?.deck === 'chance'
-                    ? 'bg-gradient-to-br from-orange-950/95 via-amber-950/95 to-slate-950/95 border-orange-400'
-                    : 'bg-gradient-to-br from-sky-950/95 via-indigo-950/95 to-slate-950/95 border-sky-400'
+                    ? 'bg-gradient-to-br from-[#203250]/95 via-[#17243D]/95 to-[#9A3412]/90 border-[#FB923C]'
+                    : 'bg-gradient-to-br from-[#183B72]/95 via-[#17243D]/95 to-[#203250]/95 border-[#38BDF8]'
                   : activePopup.kind === 'gain' || activePopup.kind === 'transfer'
                   ? activePopup.kind === 'gain'
-                    ? 'bg-gradient-to-br from-emerald-950/95 via-slate-950/95 to-teal-950/95 border-emerald-400'
-                    : 'bg-gradient-to-br from-slate-900/95 via-indigo-950/95 to-slate-950/95 border-amber-400'
+                    ? 'bg-gradient-to-br from-[#087B58]/95 via-[#17243D]/95 to-[#203250]/95 border-[#16B981]'
+                    : 'bg-gradient-to-br from-[#17243D]/95 via-[#203250]/95 to-[#183B72]/95 border-[#FBBF24]'
                   : activePopup.kind === 'pay' || activePopup.kind === 'bankrupt'
-                  ? 'bg-gradient-to-br from-rose-950/95 via-slate-950/95 to-red-950/95 border-rose-400'
+                  ? 'bg-gradient-to-br from-[#881337]/95 via-[#17243D]/95 to-[#203250]/95 border-[#FB7185]'
                   : activePopup.kind === 'property'
-                  ? 'bg-gradient-to-br from-slate-900/95 via-emerald-950/85 to-slate-950/95 border-amber-400'
+                  ? 'bg-gradient-to-br from-[#17243D]/95 via-[#087B58]/80 to-[#203250]/95 border-[#20B982]'
                   : activePopup.kind === 'takeover'
-                  ? 'bg-gradient-to-br from-purple-950/95 via-slate-900/95 to-amber-950/90 border-purple-400'
-                  : 'bg-gradient-to-br from-slate-900/95 via-amber-950/80 to-slate-950/95 border-amber-400'
+                  ? 'bg-gradient-to-br from-[#5146C8]/95 via-[#17243D]/95 to-[#8065D8]/90 border-[#A78BFA]'
+                  : 'bg-gradient-to-br from-[#17243D]/95 via-[#203250]/95 to-[#183B72]/95 border-[#FBBF24]'
               } border-2 rounded-2xl`}
             >
               {/* Shimmer / Sparkle Ambient Strip */}
@@ -631,13 +632,13 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                   {/* Left: Tile Photo or Avatar */}
                   {tileMedia && tile ? (
                     <div
-                      className="relative w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 shadow-lg bg-slate-900"
+                      className="relative w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 shadow-lg bg-[#203250]"
                       style={{
                         borderColor:
                           groupMeta?.hex ||
                           (activePopup.primaryPlayer
-                            ? MONOPOLY_PLAYER_COLOR_META[activePopup.primaryPlayer.color]?.hex
-                            : '#facc15'),
+                            ? getMonopolyPlayerPalette(activePopup.primaryPlayer.color).hex
+                            : '#FBBF24'),
                       }}
                     >
                       <img src={tileMedia.photo} alt={tile.name} className="w-full h-full object-cover" />

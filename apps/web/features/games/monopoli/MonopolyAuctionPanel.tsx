@@ -11,6 +11,7 @@ import {
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { getMonopolyTileMedia } from './monopolyTileMedia';
+import { MONOPOLY_THEME } from './monopolyTheme';
 import { Gavel, Flame, MapPin } from 'lucide-react';
 
 interface MonopolyAuctionPanelProps {
@@ -56,69 +57,69 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
   const bidIncrements = [10_000, 25_000, 50_000, 100_000];
 
   return (
-    <div className="w-full rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/60 border-2 border-amber-400/75 p-3.5 shadow-[0_12px_32px_rgba(245,158,11,0.22)]">
+    <div className="w-full rounded-2xl bg-gradient-to-br from-[#203250] via-[#17243D] to-[#183B72]/80 border-2 border-[#FBBF24]/75 p-3.5 shadow-[0_14px_34px_rgba(16,26,53,0.65)]">
       {/* Top Bar with Real Photo */}
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="relative w-14 h-12 rounded-xl border-2 overflow-hidden shadow-md shrink-0 bg-slate-950"
+            className="relative w-14 h-12 rounded-xl border-2 overflow-hidden shadow-md shrink-0 bg-[#101A35]"
             style={{ borderColor: groupColor }}
           >
             {tileMedia ? (
               <img src={tileMedia.photo} alt={tile?.name || 'Properti'} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
-                <Gavel className="w-5 h-5 text-white" />
+                <Gavel className="w-5 h-5 text-[#F8FAFC]" />
               </div>
             )}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40">
+              <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-[#FBBF24]/25 text-[#FDE68A] border border-[#FBBF24]/45">
                 🔨 Balai Lelang
               </span>
-              <span className="text-[10px] text-slate-400 truncate">
+              <span className="text-[10px] text-[#AFC0D8] truncate">
                 Normal: {formatRupiah(tile?.price || 0, true)}
               </span>
             </div>
-            <h4 className="text-sm font-black text-white truncate mt-0.5">{tile?.name}</h4>
+            <h4 className="text-sm font-black text-[#F8FAFC] truncate mt-0.5">{tile?.name}</h4>
             {tileMedia && (
-              <span className="flex items-center gap-1 text-[9px] text-slate-400 truncate">
-                <MapPin className="w-2.5 h-2.5 text-amber-400 shrink-0" /> {tileMedia.locationLabel}
+              <span className="flex items-center gap-1 text-[9px] text-[#AFC0D8] truncate">
+                <MapPin className="w-2.5 h-2.5 text-[#FBBF24] shrink-0" /> {tileMedia.locationLabel}
               </span>
             )}
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <span className="text-base sm:text-lg font-black text-emerald-400 block leading-none">
+          <span className="text-base sm:text-lg font-black text-[#16B981] block leading-none">
             {formatRupiah(auction.highestBid, true)}
           </span>
-          <span className={`text-[10px] font-black ${secondsLeft <= 4 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}>
+          <span className={`text-[10px] font-black ${secondsLeft <= 4 ? 'text-[#FB7185] animate-pulse' : 'text-[#FBBF24]'}`}>
             ⏱ {secondsLeft}s
           </span>
         </div>
       </div>
 
       {/* Countdown progress */}
-      <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-2.5">
+      <div className="w-full h-1.5 rounded-full bg-[#101A35] overflow-hidden mb-2.5">
         <div
-          className="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-200"
+          className="h-full bg-gradient-to-r from-[#FBBF24] to-[#FB923C] transition-all duration-200"
           style={{ width: `${pct}%` }}
         />
       </div>
 
       {/* Highest bidder pill */}
-      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/80 border border-slate-800 mb-2.5">
-        <span className="text-[10px] font-bold text-slate-400">Penawar Tertinggi:</span>
+      <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#203250] border border-[#385276] mb-2.5">
+        <span className="text-[10px] font-bold text-[#AFC0D8]">Penawar Tertinggi:</span>
         {highestBidder ? (
           <div className="flex items-center gap-1.5">
             <ClimberAvatarIcon avatar={normalizeAvatarId(highestBidder.avatar)} size={20} />
-            <span className="text-xs font-black text-amber-300">{highestBidder.nickname}</span>
-            <Flame className="w-3.5 h-3.5 text-orange-400" />
+            <span className="text-xs font-black text-[#FBBF24]">{highestBidder.nickname}</span>
+            <Flame className="w-3.5 h-3.5 text-[#FB923C]" />
           </div>
         ) : (
-          <span className="text-xs font-bold text-slate-500">Belum ada penawar</span>
+          <span className="text-xs font-bold text-[#AFC0D8]/70">Belum ada penawar</span>
         )}
       </div>
 
@@ -136,8 +137,8 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
                 onClick={() => onBid(targetBid)}
                 className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
                   disabled
-                    ? 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                    : 'bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 text-white shadow-md active:scale-95'
+                    ? 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
+                    : `${MONOPOLY_THEME.actions.primary} active:scale-95`
                 }`}
               >
                 {auction.highestBid === 0 ? `Tawar ${formatRupiah(targetBid, true)}` : `+${formatRupiah(inc, true)}`}
@@ -150,15 +151,15 @@ export const MonopolyAuctionPanel: React.FC<MonopolyAuctionPanelProps> = ({
             onClick={onPass}
             className={`ml-auto px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
               isHighestBidder
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-default'
-                : 'bg-rose-600/25 hover:bg-rose-600/45 text-rose-200 border border-rose-500/40'
+                ? 'bg-[#FBBF24]/20 text-[#FDE68A] border border-[#FBBF24]/45 cursor-default'
+                : MONOPOLY_THEME.actions.danger
             }`}
           >
             {isHighestBidder ? '👑 Tertinggi' : 'Mundur'}
           </button>
         </div>
       ) : (
-        <p className="text-xs font-bold text-slate-400 text-center py-1">
+        <p className="text-xs font-bold text-[#AFC0D8] text-center py-1">
           {hasPassed
             ? 'Anda sudah mundur dari lelang ini.'
             : `Menunggu penawaran (min ${formatRupiah(
