@@ -79,6 +79,14 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
   );
 
   const canSell = Boolean(canManage && isOwnableWithBuild && prop && prop.houses > 0);
+  const canSellProperty = Boolean(canManage && prop && prop.ownerId === myPlayerId);
+  const sellPropertyValue = (() => {
+    if (!prop || !tile.price) return 0;
+    const houseRefund = prop.houses > 0 && tile.houseCost ? prop.houses * Math.floor(tile.houseCost / 2) : 0;
+    const baseSale = Math.floor(tile.price * 0.75);
+    const landRefund = prop.isMortgaged ? Math.max(0, baseSale - (tile.mortgageValue || 0)) : baseSale;
+    return houseRefund + landRefund;
+  })();
   const canMortgage = Boolean(canManage && prop && !prop.isMortgaged && prop.houses === 0);
   const unmortgageCost = tile.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 0;
   const canUnmortgage =
@@ -478,6 +486,23 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   Tebus Gadai (-{formatRupiah(unmortgageCost)})
                 </button>
               )}
+              {sellPropertyValue > 0 && (
+                <button
+                  type="button"
+                  disabled={!canSellProperty}
+                  onClick={() => {
+                    onAction({ action: 'sell-property', tileIndex });
+                    onClose();
+                  }}
+                  className={`col-span-2 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                    canSellProperty
+                      ? MONOPOLY_THEME.actions.warning
+                      : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
+                  }`}
+                >
+                  🏷️ Jual Properti ke Bank (+{formatRupiah(sellPropertyValue)})
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -573,6 +598,14 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
             );
 
             const canSell = Boolean(canManage && isOwnableWithBuild && prop.houses > 0);
+            const canSellProperty = Boolean(canManage && prop.ownerId === myPlayerId);
+            const sellPropertyValue = (() => {
+              if (!tile.price) return 0;
+              const houseRefund = prop.houses > 0 && tile.houseCost ? prop.houses * Math.floor(tile.houseCost / 2) : 0;
+              const baseSale = Math.floor(tile.price * 0.75);
+              const landRefund = prop.isMortgaged ? Math.max(0, baseSale - (tile.mortgageValue || 0)) : baseSale;
+              return houseRefund + landRefund;
+            })();
             const canMortgage = Boolean(canManage && !prop.isMortgaged && prop.houses === 0);
             const unmortgageCost = tile.mortgageValue ? Math.ceil(tile.mortgageValue * 1.1) : 0;
             const canUnmortgage =
@@ -707,6 +740,21 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                       }`}
                     >
                       Tebus {formatRupiah(unmortgageCost, true)}
+                    </button>
+                  )}
+                  {sellPropertyValue > 0 && (
+                    <button
+                      type="button"
+                      disabled={!canSellProperty}
+                      onClick={() => onAction({ action: 'sell-property', tileIndex: prop.tileIndex })}
+                      title={`Jual Properti (+${formatRupiah(sellPropertyValue)})`}
+                      className={`px-2 py-1.5 rounded-xl text-[10px] font-black cursor-pointer ${
+                        canSellProperty
+                          ? MONOPOLY_THEME.actions.warning
+                          : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
+                      }`}
+                    >
+                      Jual {formatRupiah(sellPropertyValue, true)}
                     </button>
                   )}
                 </div>

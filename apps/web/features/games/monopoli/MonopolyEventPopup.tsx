@@ -23,7 +23,6 @@ import {
   TrendingUp,
   TrendingDown,
   Building2,
-  Gavel,
   Crown,
   Lock,
   Skull,
@@ -231,12 +230,9 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       return;
     }
 
-    // 5. Property Purchase / Auction Win / Build House or Hotel / Mortgage
+    // 5. Property Purchase / Build House or Hotel / Sell / Mortgage
     const propLog = batch.logs.find(
-      (l) =>
-        l.type === 'buy' ||
-        l.type === 'build' ||
-        (l.type === 'auction' && /memenangkan lelang/i.test(l.text))
+      (l) => l.type === 'buy' || l.type === 'build'
     );
     if (propLog) {
       const targetPlayer =
@@ -246,15 +242,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       const delta = targetPlayer ? batch.cashDeltas[targetPlayer.playerId] || 0 : 0;
       soundManager.playBuildHouse();
       const isSellOrMortgage = /menjual|menggadaikan/i.test(propLog.text);
-      const isAuction = propLog.type === 'auction';
       const isBuild = propLog.type === 'build' && !isSellOrMortgage && !/menebus/i.test(propLog.text);
 
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: isSellOrMortgage ? 'gain' : 'property',
-        title: isAuction
-          ? 'Pemenang Lelang!'
-          : isBuild
+        title: isBuild
           ? /HOTEL|STASIUN|PEMBANGKIT|BENDUNGAN|LANDMARK/i.test(propLog.text)
             ? 'Bangunan Ikonik Berdiri!'
             : 'Rumah Baru Dibangun!'
@@ -263,12 +256,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
           : /menebus/i.test(propLog.text)
           ? 'Gadai Ditebus!'
           : 'Properti Dibeli!',
-        subtitle: propLog.type === 'auction' ? 'Balai Lelang Nusantara' : 'Transaksi Sertifikat',
+        subtitle: 'Transaksi Sertifikat',
         description: propLog.text,
         amount: delta !== 0 ? delta : undefined,
         secondaryNote: goNote,
         primaryPlayer: targetPlayer,
-        tileIndex: state.auction?.tileIndex ?? focusTileIdx,
+        tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
         durationMs: 5200,
       });
@@ -489,13 +482,21 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
             key={activePopup.id}
             initial={
               activePopup.kind === 'card'
-                ? { opacity: 0, scale: 0.72, rotateY: 85, y: -22 }
+                ? { opacity: 0, scale: 0.54, rotateY: 168, y: 28 }
                 : { opacity: 0, scale: 0.84, y: -28 }
             }
-            animate={{ opacity: 1, scale: 1, rotateY: 0, y: 0 }}
+            animate={
+              activePopup.kind === 'card'
+                ? { opacity: 1, scale: [0.65, 1.06, 1], rotateY: [168, -8, 0], y: 0 }
+                : { opacity: 1, scale: 1, rotateY: 0, y: 0 }
+            }
             exit={{ opacity: 0, scale: 0.9, y: -18 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-            style={{ perspective: 1000 }}
+            transition={
+              activePopup.kind === 'card'
+                ? { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
+                : { type: 'spring', stiffness: 360, damping: 24 }
+            }
+            style={{ perspective: 1200, transformStyle: 'preserve-3d' }}
             onClick={dismissPopup}
             className="pointer-events-auto cursor-pointer w-full max-w-md rounded-2xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.75)] border-2 backdrop-blur-xl relative"
           >
@@ -561,7 +562,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                     )}
                     {activePopup.kind === 'property' && (
                       <>
-                        {/Lelang/i.test(activePopup.title) ? <Gavel className="w-3 h-3" /> : <Building2 className="w-3 h-3" />}
+                        <Building2 className="w-3 h-3" />
                         {activePopup.subtitle.toUpperCase()}
                       </>
                     )}

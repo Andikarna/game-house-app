@@ -14,7 +14,6 @@ import { MONOPOLY_THEME, getMonopolyPlayerPalette } from './monopolyTheme';
 import { MonopolyBoard25D } from './MonopolyBoard25D';
 import { MonopolyDice } from './MonopolyDice';
 import { MonopolyTurnHUD } from './MonopolyTurnHUD';
-import { MonopolyAuctionPanel } from './MonopolyAuctionPanel';
 import { MonopolyTileInspectorModal, MonopolyPortfolioModal } from './MonopolyPropertyModal';
 import { MonopolyResultModal } from './MonopolyResultModal';
 import { MonopolyEventPopup } from './MonopolyEventPopup';
@@ -32,12 +31,13 @@ import {
   Building2,
   AlertTriangle,
   Sparkles,
-  Gavel,
   Eye,
   MapPin,
   Crown,
   Hammer,
   ArrowRight,
+  ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 
 export const MonopolyView: React.FC = () => {
@@ -148,11 +148,25 @@ export const MonopolyView: React.FC = () => {
   const showCenterTakeover = Boolean(
     isMyTurn && monoState.phase === 'takeover_decision' && takeoverTile && takeoverProp && !isAnimatingBoard
   );
-  const showCenterAuction = monoState.phase === 'auction';
+  const showCenterDrawCard = Boolean(
+    isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck && !isAnimatingBoard
+  );
+  const showCenterCardSwap = Boolean(
+    isMyTurn && monoState.phase === 'card_swap_decision' && monoState.pendingHeldCard && !isAnimatingBoard
+  );
+  const showCenterFineDecision = Boolean(
+    isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !isAnimatingBoard
+  );
   const showCenterDebt = Boolean(isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !isAnimatingBoard);
   const showCenterTurnEnd = Boolean(isMyTurn && monoState.phase === 'turn_end' && !isAnimatingBoard);
   const hasBlockingDecisionCard =
-    showCenterBuy || showCenterBuild || showCenterTakeover || showCenterAuction || showCenterDebt;
+    showCenterBuy ||
+    showCenterBuild ||
+    showCenterTakeover ||
+    showCenterDrawCard ||
+    showCenterCardSwap ||
+    showCenterFineDecision ||
+    showCenterDebt;
 
   const centerFeltOverlay = (
     <div
@@ -195,7 +209,7 @@ export const MonopolyView: React.FC = () => {
               label={myPlayer?.inJail && monoState.phase === 'roll' ? 'LEMPAR (CARI KEMBAR)' : undefined}
             />
 
-            {/* Jail Bail / Free Card */}
+            {/* Jail Bail / Free Cards */}
             {isMyTurn && monoState.phase === 'roll' && myPlayer?.inJail && !isAnimatingBoard && (
               <div className="w-full flex flex-wrap gap-1.5">
                 <button
@@ -210,13 +224,22 @@ export const MonopolyView: React.FC = () => {
                 >
                   💵 Jaminan ({formatRupiah(MONOPOLY_PLAYER_LIMITS.jailBail, true)})
                 </button>
-                {myPlayer.jailFreeCards > 0 && (
+                {myPlayer.heldCard === 'free_fine' && (
+                  <button
+                    type="button"
+                    onClick={() => sendAction({ action: 'resolve-fine-card', useCard: true })}
+                    className={`flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.purple}`}
+                  >
+                    🛡️ Bebas Denda 1×
+                  </button>
+                )}
+                {(myPlayer.heldCard === 'free_jail' || myPlayer.jailFreeCards > 0) && (
                   <button
                     type="button"
                     onClick={() => sendAction({ action: 'use-jail-card' })}
                     className={`flex-1 py-1.5 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.warning}`}
                   >
-                    🎫 Kartu Bebas
+                    🗝️ Bebas Penjara 1×
                   </button>
                 )}
               </div>
@@ -310,10 +333,10 @@ export const MonopolyView: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => sendAction({ action: 'start-auction' })}
-                  className={`py-2 px-2.5 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer ${MONOPOLY_THEME.actions.warning}`}
+                  onClick={() => sendAction({ action: 'skip-buy' })}
+                  className={`py-2 px-2.5 rounded-xl text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}
                 >
-                  <Gavel className="w-3.5 h-3.5" /> Lelang
+                  ⏭️ Lewati
                 </button>
               </div>
             </div>
@@ -447,19 +470,148 @@ export const MonopolyView: React.FC = () => {
           </motion.div>
         )}
 
-        {/* Decision 4: Live Auction */}
-        {showCenterAuction && (
-          <div className="w-full max-w-[335px]">
-            <MonopolyAuctionPanel
-              gameState={monoState}
-              myPlayerId={playerId}
-              onBid={(amount) => sendAction({ action: 'auction-bid', amount })}
-              onPass={() => sendAction({ action: 'auction-pass' })}
-            />
-          </div>
+        {/* Decision 4: Clickable Chance / Community Deck Stack */}
+        {showCenterDrawCard && monoState.pendingCardDeck && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.88, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="w-full max-w-[300px] flex flex-col items-center gap-2.5"
+          >
+            <motion.button
+              type="button"
+              onClick={() => sendAction({ action: 'draw-card' })}
+              whileHover={{ scale: 1.05, y: -4 }}
+              whileTap={{ scale: 0.94 }}
+              animate={{ y: [0, -5, 0] }}
+              transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
+              className={`relative w-full p-4 rounded-2xl border-2 shadow-[0_18px_42px_rgba(16,26,53,0.75)] cursor-pointer overflow-hidden ${
+                monoState.pendingCardDeck === 'chance'
+                  ? 'bg-gradient-to-br from-[#FB923C] via-[#EA580C] to-[#9A3412] border-[#FFF4D6]'
+                  : 'bg-gradient-to-br from-[#38BDF8] via-[#183B72] to-[#5146C8] border-[#FFF4D6]'
+              }`}
+            >
+              <motion.div
+                initial={{ x: '-100%' }}
+                animate={{ x: '220%' }}
+                transition={{ repeat: Infinity, duration: 2.0, ease: 'easeInOut' }}
+                className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent -skew-x-12 pointer-events-none"
+              />
+              <div className="relative flex flex-col items-center text-center gap-1.5">
+                <span className="text-3xl drop-shadow">
+                  {monoState.pendingCardDeck === 'chance' ? '❓' : '📦'}
+                </span>
+                <span className="text-xs font-black uppercase tracking-widest text-[#FFF4D6]">
+                  {monoState.pendingCardDeck === 'chance' ? 'KARTU KESEMPATAN' : 'KARTU DANA UMUM'}
+                </span>
+                <span className="px-3 py-1 rounded-full bg-[#101A35]/65 border border-[#FFF4D6]/40 text-[11px] font-black text-[#FBBF24]">
+                  ✨ Klik Tumpukan Kartu Ini!
+                </span>
+              </div>
+            </motion.button>
+            <p className="text-[10px] font-bold text-[#FDE68A] bg-[#17243D]/85 px-2.5 py-1 rounded-full border border-[#385276]">
+              Atau klik langsung kotak kartu yang menyala di papan
+            </p>
+          </motion.div>
         )}
 
-        {/* Decision 5: Debt Resolution */}
+        {/* Decision 5: Replace Held Card or Keep Old */}
+        {showCenterCardSwap && monoState.pendingHeldCard && myPlayer && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-[335px] rounded-2xl border-2 border-[#A78BFA]/85 bg-[#17243D]/95 shadow-[0_20px_50px_rgba(81,70,200,0.45)] p-3 space-y-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-[#5146C8]/40 border border-[#A78BFA]/60 flex items-center justify-center">
+                <RefreshCw className="w-4 h-4 text-[#DDD6FE]" />
+              </span>
+              <div>
+                <h4 className="text-xs font-black text-[#F8FAFC] uppercase tracking-wider">
+                  Tukar Kartu Simpanan?
+                </h4>
+                <p className="text-[10px] text-[#AFC0D8]">Maksimal 1 kartu disimpan (1× pakai)</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div className="p-2 rounded-xl bg-[#203250] border border-[#385276]">
+                <span className="text-[#AFC0D8] block font-bold">Kartu Saat Ini:</span>
+                <strong className="text-[#F8FAFC] block mt-0.5">
+                  {myPlayer.heldCard === 'free_jail' ? '🗝️ Bebas Penjara' : '🛡️ Bebas Biaya Denda'}
+                </strong>
+              </div>
+              <div className="p-2 rounded-xl bg-[#5146C8]/25 border border-[#A78BFA]/60">
+                <span className="text-[#DDD6FE] block font-bold">Kartu Baru:</span>
+                <strong className="text-[#FBBF24] block mt-0.5">
+                  {monoState.pendingHeldCard === 'free_jail' ? '🗝️ Bebas Penjara' : '🛡️ Bebas Biaya Denda'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => sendAction({ action: 'replace-held-card', replace: true })}
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.purple}`}
+              >
+                🔄 Ganti Kartu
+              </button>
+              <button
+                type="button"
+                onClick={() => sendAction({ action: 'replace-held-card', replace: false })}
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}
+              >
+                ✋ Tetap Lama
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Decision 6: Use Free-Fine Held Card (1x) or Pay Fine/Tax */}
+        {showCenterFineDecision && monoState.pendingFine && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-[335px] rounded-2xl border-2 border-[#16B981]/80 bg-[#17243D]/95 shadow-[0_20px_50px_rgba(16,26,53,0.8)] p-3 space-y-2.5"
+          >
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-[#16B981]/25 border border-[#16B981]/60 flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-[#6EE7B7]" />
+              </span>
+              <div className="min-w-0">
+                <h4 className="text-xs font-black text-[#F8FAFC] uppercase tracking-wider truncate">
+                  {monoState.pendingFine.reason}
+                </h4>
+                <p className="text-[11px] font-black text-[#FB7185]">
+                  Tagihan: {formatRupiah(monoState.pendingFine.amount)}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[10px] text-[#AFC0D8] leading-snug">
+              Anda memiliki <strong className="text-[#DDD6FE]">Kartu Bebas Biaya Denda (1×)</strong>. Gunakan untuk bebas biaya?
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => sendAction({ action: 'resolve-fine-card', useCard: true })}
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.primary}`}
+              >
+                🛡️ Pakai Kartu (Gratis)
+              </button>
+              <button
+                type="button"
+                onClick={() => sendAction({ action: 'resolve-fine-card', useCard: false })}
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.warning}`}
+              >
+                💸 Bayar {formatRupiah(monoState.pendingFine.amount, true)}
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Decision 7: Debt Resolution */}
         {showCenterDebt && monoState.debt && (
           <div className="w-full max-w-[330px] p-3 rounded-2xl bg-[#17243D]/95 border-2 border-[#FB7185]/80 flex flex-col gap-2 shadow-[0_18px_40px_rgba(244,63,94,0.28)]">
             <div className="flex items-center gap-2 text-[#FDA4AF] text-xs font-black">
@@ -469,15 +621,24 @@ export const MonopolyView: React.FC = () => {
               </span>
             </div>
             <p className="text-[10px] text-[#AFC0D8] leading-snug">
-              Tunai Anda ({formatRupiah(myPlayer?.cash || 0)}) kurang. Jual/gadai properti lewat Aset, lalu Bayar!
+              Tunai ({formatRupiah(myPlayer?.cash || 0)}) kurang. Buka <strong className="text-[#6EE7B7]">Aset</strong> untuk jual rumah/properti ke Bank. Jika memilih Bangkrut, semua bangunan dihapus jadi lahan kosong!
             </p>
+            {monoState.debt.creditorId === 'bank' && myPlayer?.heldCard === 'free_fine' && (
+              <button
+                type="button"
+                onClick={() => sendAction({ action: 'resolve-fine-card', useCard: true })}
+                className={`w-full py-1.5 px-2 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.purple}`}
+              >
+                🛡️ Pakai Kartu Bebas Biaya Denda (Gratis 1×)
+              </button>
+            )}
             <div className="grid grid-cols-3 gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsPortfolioOpen(true)}
                 className={`py-1.5 px-2 rounded-xl text-[10px] font-black cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}
               >
-                🏠 Aset
+                🏠 Jual/Aset
               </button>
               <button
                 type="button"
@@ -625,6 +786,11 @@ export const MonopolyView: React.FC = () => {
           myPlayerId={playerId}
           selectedTileIndex={selectedTileIndex}
           onSelectTile={(idx) => setSelectedTileIndex(idx)}
+          onClickDeck={(deck) => {
+            if (isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck === deck) {
+              sendAction({ action: 'draw-card' });
+            }
+          }}
           onAnimationBusyChange={setIsAnimatingBoard}
           centerOverlay={centerFeltOverlay}
         />

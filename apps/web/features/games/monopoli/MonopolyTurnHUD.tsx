@@ -143,161 +143,170 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
     }
   }, [isAnimatingBoard, gameState]);
 
-  return (
-    <div className="w-full max-w-6xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 mb-2 z-20">
-      {gameState.playerOrder.map((pId) => {
-        const p = gameState.players[pId];
-        if (!p) return null;
-        const isTurn =
-          gameState.currentTurnPlayerId === pId && !p.isBankrupt && gameState.status !== 'finished';
-        const isMe = pId === myPlayerId;
-        const playerPalette = getMonopolyPlayerPalette(p.color);
-        const ownedProps = Object.values(gameState.properties).filter((pr) => pr.ownerId === pId);
-        const tile = MONOPOLY_BOARD_TILES[p.position];
-        const visibleCash = displayedCash[pId] ?? p.cash;
-        const activeFloat = cashFloats[pId];
+  const myPlayerObj = gameState.players[myPlayerId];
+  const opponentIds = gameState.playerOrder.filter((id) => id !== myPlayerId && gameState.players[id]);
 
-        const groupCounts: Partial<Record<MonopolyColorGroup, number>> = {};
-        ownedProps.forEach((pr) => {
-          const g = MONOPOLY_BOARD_TILES[pr.tileIndex]?.group;
-          if (g) groupCounts[g] = (groupCounts[g] || 0) + 1;
-        });
+  const renderPlayerCard = (pId: string, isFeaturedSelf: boolean) => {
+    const p = gameState.players[pId];
+    if (!p) return null;
+    const isTurn =
+      gameState.currentTurnPlayerId === pId && !p.isBankrupt && gameState.status !== 'finished';
+    const isMe = pId === myPlayerId;
+    const playerPalette = getMonopolyPlayerPalette(p.color);
+    const ownedProps = Object.values(gameState.properties).filter((pr) => pr.ownerId === pId);
+    const tile = MONOPOLY_BOARD_TILES[p.position];
+    const visibleCash = displayedCash[pId] ?? p.cash;
+    const activeFloat = cashFloats[pId];
 
-        return (
-          <div key={pId} className="relative">
-            {/* Floating +/- Rupiah Animation Badge */}
-            <AnimatePresence>
-              {activeFloat && (
-                <motion.div
-                  key={activeFloat.id}
-                  initial={{ opacity: 0, y: 10, scale: 0.65 }}
-                  animate={{ opacity: [0, 1, 1, 0], y: [-6, -18, -26, -34], scale: [0.75, 1.15, 1, 0.9] }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 2.15, ease: 'easeOut' }}
-                  className={`absolute -top-3 right-1.5 z-40 px-2 py-0.5 rounded-full text-[11px] font-black border shadow-lg pointer-events-none whitespace-nowrap ${
-                    activeFloat.delta > 0
-                      ? 'bg-[#16B981] text-[#101A35] border-[#6EE7B7] shadow-[0_6px_18px_rgba(22,185,129,0.55)]'
-                      : 'bg-[#FB7185] text-[#F8FAFC] border-[#FDA4AF] shadow-[0_6px_18px_rgba(244,63,94,0.55)]'
-                  }`}
-                >
-                  {activeFloat.delta > 0 ? '+' : '-'}
-                  {formatRupiah(Math.abs(activeFloat.delta), true)}
-                </motion.div>
-              )}
-            </AnimatePresence>
+    const groupCounts: Partial<Record<MonopolyColorGroup, number>> = {};
+    ownedProps.forEach((pr) => {
+      const g = MONOPOLY_BOARD_TILES[pr.tileIndex]?.group;
+      if (g) groupCounts[g] = (groupCounts[g] || 0) + 1;
+    });
 
+    const heldCardLabel =
+      p.heldCard === 'free_fine'
+        ? '🛡️ Bebas Denda 1×'
+        : p.heldCard === 'free_jail' || p.jailFreeCards > 0
+        ? '🗝️ Bebas Penjara 1×'
+        : 'Kartu: Kosong';
+
+    return (
+      <div key={pId} className="relative h-full">
+        {/* Floating +/- Rupiah Animation Badge */}
+        <AnimatePresence>
+          {activeFloat && (
             <motion.div
-              animate={
-                activeFloat
-                  ? {
-                      scale: [1, 1.04, 1],
-                      boxShadow:
-                        activeFloat.delta > 0
-                          ? '0 0 24px rgba(16, 185, 129, 0.48)'
-                          : '0 0 24px rgba(244, 63, 94, 0.48)',
-                    }
-                  : { scale: 1 }
-              }
-              transition={{ duration: 0.45 }}
-              className={`relative rounded-2xl p-2.5 border transition-all flex flex-col gap-1.5 overflow-hidden backdrop-blur-md ${
-                p.isBankrupt
-                  ? 'bg-[#17243D]/55 border-[#385276]/50 opacity-50 grayscale'
-                  : activeFloat
-                  ? activeFloat.delta > 0
-                    ? 'bg-[#087B58]/60 border-[#16B981]'
-                    : 'bg-[#881337]/60 border-[#FB7185]'
-                  : isTurn
-                  ? 'bg-gradient-to-br from-[#203250] via-[#17243D] to-[#282B5E]'
-                  : isMe
-                  ? 'bg-[#203250]/95 shadow-lg'
-                  : 'bg-[#17243D]/90'
+              key={activeFloat.id}
+              initial={{ opacity: 0, y: 10, scale: 0.65 }}
+              animate={{ opacity: [0, 1, 1, 0], y: [-6, -18, -26, -34], scale: [0.75, 1.15, 1, 0.9] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 2.15, ease: 'easeOut' }}
+              className={`absolute -top-3 right-1.5 z-40 px-2 py-0.5 rounded-full text-[11px] font-black border shadow-lg pointer-events-none whitespace-nowrap ${
+                activeFloat.delta > 0
+                  ? 'bg-[#16B981] text-[#101A35] border-[#6EE7B7] shadow-[0_6px_18px_rgba(22,185,129,0.55)]'
+                  : 'bg-[#FB7185] text-[#F8FAFC] border-[#FDA4AF] shadow-[0_6px_18px_rgba(244,63,94,0.55)]'
               }`}
-              style={{
-                borderColor: isTurn
-                  ? playerPalette.hex
-                  : isMe
-                  ? `${playerPalette.hex}99`
-                  : '#385276',
-                boxShadow: isTurn ? `0 0 22px ${playerPalette.glow}` : undefined,
-              }}
             >
-              <span
-                className="absolute left-0 top-0 bottom-0 w-1.5"
-                style={{ backgroundColor: playerPalette.hex }}
-              />
+              {activeFloat.delta > 0 ? '+' : '-'}
+              {formatRupiah(Math.abs(activeFloat.delta), true)}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-              <div className="flex items-center gap-2 pl-1">
-                <div className="relative shrink-0">
-                  <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={34} />
-                  {isTurn && (
-                    <span
-                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-[#17243D] animate-ping"
-                      style={{ backgroundColor: playerPalette.hex }}
-                    />
-                  )}
-                </div>
+        <motion.div
+          animate={
+            activeFloat
+              ? {
+                  scale: [1, 1.04, 1],
+                  boxShadow:
+                    activeFloat.delta > 0
+                      ? '0 0 24px rgba(16, 185, 129, 0.48)'
+                      : '0 0 24px rgba(244, 63, 94, 0.48)',
+                }
+              : { scale: 1 }
+          }
+          transition={{ duration: 0.45 }}
+          className={`relative h-full rounded-2xl p-2.5 border transition-all flex flex-col justify-between gap-1.5 overflow-hidden backdrop-blur-md ${
+            p.isBankrupt
+              ? 'bg-[#17243D]/55 border-[#385276]/50 opacity-50 grayscale'
+              : activeFloat
+              ? activeFloat.delta > 0
+                ? 'bg-[#087B58]/60 border-[#16B981]'
+                : 'bg-[#881337]/60 border-[#FB7185]'
+              : isTurn
+              ? 'bg-gradient-to-br from-[#203250] via-[#17243D] to-[#282B5E]'
+              : isFeaturedSelf
+              ? 'bg-gradient-to-br from-[#203250] to-[#17243D] shadow-xl'
+              : 'bg-[#17243D]/90'
+          }`}
+          style={{
+            borderColor: isTurn
+              ? playerPalette.hex
+              : isFeaturedSelf
+              ? `${playerPalette.hex}cc`
+              : '#385276',
+            boxShadow: isTurn ? `0 0 22px ${playerPalette.glow}` : undefined,
+          }}
+        >
+          <span
+            className="absolute left-0 top-0 bottom-0 w-1.5"
+            style={{ backgroundColor: playerPalette.hex }}
+          />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-black text-[#F8FAFC] truncate">{p.nickname}</span>
-                    {isMe && (
-                      <span
-                        className="text-[8px] font-black px-1 rounded border shrink-0"
-                        style={{
-                          backgroundColor: `${playerPalette.hex}26`,
-                          color: playerPalette.light,
-                          borderColor: `${playerPalette.hex}66`,
-                        }}
-                      >
-                        YOU
-                      </span>
-                    )}
-                  </div>
+          <div className="flex items-center gap-2 pl-1">
+            <div className="relative shrink-0">
+              <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={isFeaturedSelf ? 38 : 32} />
+              {isTurn && (
+                <span
+                  className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-[#17243D] animate-ping"
+                  style={{ backgroundColor: playerPalette.hex }}
+                />
+              )}
+            </div>
 
-                  {p.isBankrupt ? (
-                    <span className="text-[10px] font-black text-[#FB7185] block">💀 Bangkrut</span>
-                  ) : (
-                    <div className="flex items-baseline justify-between gap-1">
-                      <motion.span
-                        key={`${pId}-${visibleCash}`}
-                        initial={{ scale: 1.15 }}
-                        animate={{ scale: 1 }}
-                        transition={{ duration: 0.28 }}
-                        className="text-xs font-black text-[#16B981] truncate"
-                        title={formatRupiah(visibleCash)}
-                      >
-                        {formatRupiah(visibleCash, true)}
-                      </motion.span>
-                      <span className="text-[9px] text-[#AFC0D8] font-bold shrink-0">
-                        🏠 {ownedProps.length}
-                      </span>
-                    </div>
-                  )}
-                </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <span className="text-[11px] font-black text-[#F8FAFC] truncate">{p.nickname}</span>
+                {isMe && (
+                  <span
+                    className="text-[8px] font-black px-1 rounded border shrink-0"
+                    style={{
+                      backgroundColor: `${playerPalette.hex}26`,
+                      color: playerPalette.light,
+                      borderColor: `${playerPalette.hex}66`,
+                    }}
+                  >
+                    YOU
+                  </span>
+                )}
               </div>
 
-              {!p.isBankrupt && (
-                <div className="pl-1 flex items-center justify-between gap-1 pt-1 border-t border-[#385276]/60">
-                  <span className="text-[9px] text-[#AFC0D8] truncate">
-                    {p.inJail ? '🔒 Penjara' : `${tile?.cityBadge || '📍'} ${tile?.shortName || 'START'}`}
+              {p.isBankrupt ? (
+                <span className="text-[10px] font-black text-[#FB7185] block">💀 Bangkrut</span>
+              ) : (
+                <div className="flex items-baseline justify-between gap-1">
+                  <motion.span
+                    key={`${pId}-${visibleCash}`}
+                    initial={{ scale: 1.15 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 0.28 }}
+                    className="text-xs font-black text-[#16B981] truncate"
+                    title={formatRupiah(visibleCash)}
+                  >
+                    {formatRupiah(visibleCash, true)}
+                  </motion.span>
+                  <span className="text-[9px] text-[#AFC0D8] font-bold shrink-0">
+                    🏠 {ownedProps.length}
                   </span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span
-                      title={
-                        p.hasPassedStart
-                          ? 'Sudah melewati START — boleh bangun di lahan sendiri saat menginjaknya'
-                          : 'Putaran #1: belum melewati START — hanya boleh beli lahan'
-                      }
-                      className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border ${
-                        p.hasPassedStart
-                          ? 'bg-[#16B981]/20 text-[#6EE7B7] border-[#16B981]/45'
-                          : 'bg-[#203250] text-[#AFC0D8] border-[#385276]'
-                      }`}
-                    >
-                      {p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      {Object.entries(groupCounts).slice(0, 4).map(([g, cnt]) => {
+                </div>
+              )}
+            </div>
+          </div>
+
+          {!p.isBankrupt && (
+            <div className="pl-1 flex flex-col gap-1 pt-1 border-t border-[#385276]/60">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[9px] text-[#AFC0D8] truncate">
+                  {p.inJail ? '🔒 Penjara' : `${tile?.cityBadge || '📍'} ${tile?.shortName || 'START'}`}
+                </span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <span
+                    title={
+                      p.hasPassedStart
+                        ? 'Sudah melewati START — boleh bangun di lahan sendiri saat menginjaknya'
+                        : 'Putaran #1: belum melewati START — hanya boleh beli lahan'
+                    }
+                    className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border ${
+                      p.hasPassedStart
+                        ? 'bg-[#16B981]/20 text-[#6EE7B7] border-[#16B981]/45'
+                        : 'bg-[#203250] text-[#AFC0D8] border-[#385276]'
+                    }`}
+                  >
+                    {p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}
+                  </span>
+                  <div className="flex items-center gap-0.5">
+                    {Object.entries(groupCounts).slice(0, 4).map(([g, cnt]) => {
                       const meta = MONOPOLY_GROUP_META[g as MonopolyColorGroup];
                       const isFull = cnt === meta.tileIndices.length;
                       return (
@@ -309,17 +318,66 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                         />
                       );
                     })}
-                    {p.jailFreeCards > 0 && (
-                      <span className="text-[9px] text-amber-300 font-black ml-0.5">🎫{p.jailFreeCards}</span>
-                    )}
-                    </div>
                   </div>
                 </div>
-              )}
-            </motion.div>
+              </div>
+
+              {/* Held Card Status Pill */}
+              <div className="flex items-center justify-between gap-1">
+                <span
+                  className={`text-[8px] font-black px-1.5 py-0.5 rounded-md border truncate ${
+                    p.heldCard === 'free_fine'
+                      ? 'bg-[#5146C8]/30 text-[#DDD6FE] border-[#8065D8]/60'
+                      : p.heldCard === 'free_jail' || p.jailFreeCards > 0
+                      ? 'bg-[#FBBF24]/20 text-[#FDE68A] border-[#FBBF24]/50'
+                      : 'bg-[#101A35]/40 text-[#AFC0D8]/60 border-[#385276]/40'
+                  }`}
+                >
+                  {heldCardLabel}
+                </span>
+              </div>
+            </div>
+          )}
+        </motion.div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-stretch gap-2.5 mb-2 z-20">
+      {myPlayerObj && (
+        <div className="w-full lg:w-[270px] shrink-0 flex flex-col gap-1">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#6EE7B7]">
+              👤 Kartu Saya (POV Anda)
+            </span>
           </div>
-        );
-      })}
+          {renderPlayerCard(myPlayerObj.playerId, true)}
+        </div>
+      )}
+
+      {myPlayerObj && opponentIds.length > 0 && (
+        <div className="hidden lg:block w-px bg-[#385276]/75 my-1 shrink-0" />
+      )}
+
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[10px] font-black uppercase tracking-wider text-[#AFC0D8]">
+            ⚔️ Lawan ({opponentIds.length} Pemain)
+          </span>
+        </div>
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 ${
+            opponentIds.length >= 5
+              ? 'lg:grid-cols-5'
+              : opponentIds.length === 4
+              ? 'lg:grid-cols-4'
+              : 'lg:grid-cols-3'
+          } gap-2 flex-1`}
+        >
+          {opponentIds.map((pId) => renderPlayerCard(pId, false))}
+        </div>
+      </div>
     </div>
   );
 };

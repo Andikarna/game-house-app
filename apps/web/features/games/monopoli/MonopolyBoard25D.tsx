@@ -34,6 +34,7 @@ interface MonopolyBoard25DProps {
   is25D?: boolean;
   selectedTileIndex: number | null;
   onSelectTile: (tileIndex: number) => void;
+  onClickDeck?: (deck: 'chance' | 'community') => void;
   onAnimationBusyChange?: (busy: boolean) => void;
   centerOverlay?: React.ReactNode;
 }
@@ -269,6 +270,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   myPlayerId,
   selectedTileIndex,
   onSelectTile,
+  onClickDeck,
   onAnimationBusyChange,
   centerOverlay,
 }) => {
@@ -998,6 +1000,17 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     const cam = camRef.current;
     const boardX = (screenX - BOARD_SIZE / 2) / cam.zoom + cam.x;
     const boardY = (screenY - BOARD_SIZE / 2) / cam.zoom + cam.y;
+
+    // Allow clicking directly on the Kesempatan / Dana Umum deck stack during draw_card_decision!
+    const st = gameStateRef.current;
+    if (st.phase === 'draw_card_decision' && st.pendingCardDeck && onClickDeck) {
+      const deckPt = st.pendingCardDeck === 'chance' ? { x: 218, y: 214 } : { x: 782, y: 786 };
+      if (Math.hypot(boardX - deckPt.x, boardY - deckPt.y) <= 82) {
+        onClickDeck(st.pendingCardDeck);
+        return;
+      }
+    }
+
     const idx = getTileIndexFromPoint(boardX, boardY);
     if (idx !== null) {
       onSelectTile(idx);
@@ -1058,18 +1071,51 @@ function drawDynamicTileHighlights(
     const isPendingBuy =
       state.pendingTileIndex === i &&
       (state.phase === 'buy_decision' || state.phase === 'takeover_decision' || state.phase === 'build_decision');
-    const isAuctionTarget = state.auction?.tileIndex === i && state.phase === 'auction';
-    if (!isSelected && !isPendingBuy && !isAuctionTarget) continue;
+    if (!isSelected && !isPendingBuy) continue;
 
     const r = getMonopolyTileRect(i);
     ctx.save();
-    ctx.fillStyle = isAuctionTarget
-      ? `rgba(251, 146, 60, ${0.24 * pulse})`
-      : `rgba(251, 191, 36, ${0.28 * pulse})`;
+    ctx.fillStyle = `rgba(251, 191, 36, ${0.28 * pulse})`;
     ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = isAuctionTarget ? '#FB923C' : '#FBBF24';
+    ctx.strokeStyle = '#FBBF24';
     ctx.lineWidth = 3.5;
     ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    ctx.restore();
+  }
+
+  // Interactive glowing ring on active Card Deck when player must click Kesempatan / Dana Umum
+  if (state.phase === 'draw_card_decision' && state.pendingCardDeck) {
+    const isChance = state.pendingCardDeck === 'chance';
+    const cx = isChance ? 218 : 782;
+    const cy = isChance ? 214 : 786;
+    const bounce = Math.sin(timeSec * 6.5) * 6;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.16);
+    ctx.strokeStyle = isChance ? '#FB923C' : '#38BDF8';
+    ctx.lineWidth = 4 + 2 * pulse;
+    roundRect(ctx, -64, -42, 128, 84, 14);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FFFDF6';
+    ctx.lineWidth = 2;
+    roundRect(ctx, -60, -38, 120, 76, 12);
+    ctx.stroke();
+    ctx.restore();
+
+    // Floating click indicator pill
+    ctx.save();
+    ctx.fillStyle = '#17243D';
+    ctx.strokeStyle = '#FBBF24';
+    ctx.lineWidth = 2;
+    roundRect(ctx, cx - 56, cy + (isChance ? 46 : -78) + bounce, 112, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = '900 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('👇 KLIK KARTU!', cx, cy + (isChance ? 58 : -66) + bounce);
     ctx.restore();
   }
 }

@@ -491,7 +491,8 @@ export interface MonopolyPropertyState {
     houses: number;
     isMortgaged: boolean;
 }
-export type MonopolyCardEffect = 'move_to' | 'move_nearest_railroad' | 'move_nearest_utility' | 'move_back' | 'go_to_jail' | 'gain_cash' | 'pay_cash' | 'repairs' | 'pay_each_player' | 'collect_each_player' | 'jail_free';
+export type MonopolyCardEffect = 'move_to' | 'move_nearest_railroad' | 'move_nearest_utility' | 'move_back' | 'go_to_jail' | 'gain_cash' | 'pay_cash' | 'repairs' | 'pay_each_player' | 'collect_each_player' | 'jail_free' | 'fine_free';
+export type MonopolyHeldCardType = 'free_fine' | 'free_jail';
 export interface MonopolyCardDef {
     id: string;
     deck: 'chance' | 'community';
@@ -514,6 +515,7 @@ export interface MonopolyPlayerState {
     inJail: boolean;
     jailTurns: number;
     jailFreeCards: number;
+    heldCard: MonopolyHeldCardType | null;
     isBankrupt: boolean;
     bankruptOrder?: number;
     consecutiveDoubles: number;
@@ -522,7 +524,7 @@ export interface MonopolyPlayerState {
     isConnected: boolean;
     isBot?: boolean;
 }
-export type MonopolyTurnPhase = 'roll' | 'buy_decision' | 'build_decision' | 'takeover_decision' | 'auction' | 'debt_resolution' | 'turn_end' | 'finished';
+export type MonopolyTurnPhase = 'roll' | 'draw_card_decision' | 'card_swap_decision' | 'fine_decision' | 'buy_decision' | 'build_decision' | 'takeover_decision' | 'debt_resolution' | 'turn_end' | 'finished';
 export interface MonopolyAuctionState {
     tileIndex: number;
     highestBid: number;
@@ -587,6 +589,14 @@ export interface MonopolyGameState {
     pendingTileIndex: number | null;
     takeoverCost?: number | null;
     buildableTileIndex?: number | null;
+    pendingCardDeck?: 'chance' | 'community' | null;
+    pendingHeldCard?: MonopolyHeldCardType | null;
+    pendingFine?: {
+        amount: number;
+        reason: string;
+        addToFreeParking: boolean;
+        isJailBail?: boolean;
+    } | null;
     turnTimeRemaining: number;
     turnStartedAt: number;
     moveAnimUntil: number | null;
@@ -609,13 +619,21 @@ export interface MonopolyGameState {
 export type MonopolyInput = {
     action: 'roll-dice';
 } | {
+    action: 'draw-card';
+} | {
+    action: 'replace-held-card';
+    replace: boolean;
+} | {
+    action: 'resolve-fine-card';
+    useCard: boolean;
+} | {
     action: 'pay-jail-bail';
 } | {
     action: 'use-jail-card';
 } | {
     action: 'buy-property';
 } | {
-    action: 'start-auction';
+    action: 'skip-buy';
 } | {
     action: 'acquire-property';
 } | {
@@ -623,15 +641,13 @@ export type MonopolyInput = {
 } | {
     action: 'skip-build';
 } | {
-    action: 'auction-bid';
-    amount: number;
-} | {
-    action: 'auction-pass';
-} | {
     action: 'build-house';
     tileIndex: number;
 } | {
     action: 'sell-house';
+    tileIndex: number;
+} | {
+    action: 'sell-property';
     tileIndex: number;
 } | {
     action: 'mortgage-property';

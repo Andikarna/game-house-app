@@ -1502,7 +1502,7 @@ export const MONOPOLY_CHANCE_CARDS: MonopolyCardDef[] = [
   { id: 'ch-13', deck: 'chance', title: 'Perjalanan Stasiun Gambir', description: 'Maju ke Stasiun Gambir. Jika melewati START, terima Rp 200.000.', effect: 'move_to', targetTile: 5 },
   { id: 'ch-14', deck: 'chance', title: 'Ketua Asosiasi Kota', description: 'Anda terpilih sebagai ketua! Bayar Rp 50.000 kepada setiap pemain aktif.', effect: 'pay_each_player', amount: 50_000 },
   { id: 'ch-15', deck: 'chance', title: 'Investasi Properti Matang', description: 'Hasil investasi cair! Terima Rp 150.000 dari Bank.', effect: 'gain_cash', amount: 150_000 },
-  { id: 'ch-16', deck: 'chance', title: 'Bonus Proyek Kota', description: 'Terima bonus proyek infrastruktur sebesar Rp 100.000.', effect: 'gain_cash', amount: 100_000 },
+  { id: 'ch-16', deck: 'chance', title: 'Kartu Bebas Biaya Denda', description: 'Simpan kartu ini untuk membebaskan diri 1× dari pajak, tilang, atau denda!', effect: 'fine_free' },
 ];
 
 export const MONOPOLY_COMMUNITY_CARDS: MonopolyCardDef[] = [
@@ -1520,7 +1520,7 @@ export const MONOPOLY_COMMUNITY_CARDS: MonopolyCardDef[] = [
   { id: 'cc-12', deck: 'community', title: 'Biaya Sekolah', description: 'Bayar uang pendidikan sebesar Rp 50.000.', effect: 'pay_cash', amount: 50_000 },
   { id: 'cc-13', deck: 'community', title: 'Jasa Konsultasi', description: 'Terima bayaran konsultasi sebesar Rp 25.000.', effect: 'gain_cash', amount: 25_000 },
   { id: 'cc-14', deck: 'community', title: 'Perbaikan Jalan Lingkungan', description: 'Bayar iuran jalan: Rp 40.000 per Rumah dan Rp 115.000 per Hotel.', effect: 'repairs', perHouse: 40_000, perHotel: 115_000 },
-  { id: 'cc-15', deck: 'community', title: 'Juara Lomba Kebersihan', description: 'Anda menang lomba kota! Terima hadiah Rp 10.000.', effect: 'gain_cash', amount: 10_000 },
+  { id: 'cc-15', deck: 'community', title: 'Kartu Bebas Biaya Denda', description: 'Simpan kartu ini untuk membebaskan diri 1× dari pajak, biaya denda, atau sanksi bank!', effect: 'fine_free' },
   { id: 'cc-16', deck: 'community', title: 'Warisan Keluarga', description: 'Anda menerima warisan sebesar Rp 100.000.', effect: 'gain_cash', amount: 100_000 },
 ];
 

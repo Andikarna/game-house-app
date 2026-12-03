@@ -163,28 +163,72 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     }
   });
 
-  it('should run live auction when player declines to buy and award to highest bidder', () => {
+  it('should skip buy cleanly (no auction), and allow selling owned property for cash', () => {
     const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
     const game = new MonopolyGame();
-    game.initialize('r-auc', players, baseSettings, mockIo);
+    game.initialize('r-sell', players, baseSettings, mockIo);
 
     const st = game.getState();
+    assert.strictEqual(st.players['p1'].heldCard, 'free_fine'); // Rule #2: starts with Free Fine Card
     st.phase = 'buy_decision';
     st.pendingTileIndex = 6; // Kemang (Rp 100.000)
     game.restoreState(st);
 
-    game.handleInput('p1', { action: 'start-auction' });
-    assert.strictEqual(game.getState().phase, 'auction');
+    game.handleInput('p1', { action: 'skip-buy' });
+    assert.strictEqual(game.getState().phase, 'turn_end');
+    assert.strictEqual(game.getState().properties[6].ownerId, null);
 
-    game.handleInput('p2', { action: 'auction-bid', amount: 60_000 });
-    game.handleInput('p1', { action: 'auction-pass' });
-    game.handleInput('p3', { action: 'auction-pass' });
-    game.handleInput('p4', { action: 'auction-pass' });
+    // Give p1 Kemang with 2 houses and sell whole property during debt_resolution
+    const stSell = game.getState();
+    stSell.properties[6].ownerId = 'p1';
+    stSell.properties[6].houses = 2;
+    stSell.phase = 'debt_resolution';
+    stSell.players['p1'].cash = 10_000;
+    stSell.debt = {
+      debtorId: 'p1',
+      creditorId: 'p2',
+      amount: 100_000,
+      reason: 'Sewa',
+      doublesPendingAfterPay: false,
+    };
+    game.restoreState(stSell);
 
-    const after = game.getState();
-    assert.strictEqual(after.properties[6].ownerId, 'p2');
-    assert.strictEqual(after.players['p2'].cash, 1_500_000 - 60_000);
-    assert.strictEqual(after.phase, 'turn_end');
+    game.handleInput('p1', { action: 'sell-property', tileIndex: 6 });
+    const afterSell = game.getState();
+    // 75% of 100rb = 75rb + 2 * 25rb = 125rb + 10rb = 135rb
+    assert.strictEqual(afterSell.properties[6].ownerId, null);
+    assert.strictEqual(afterSell.properties[6].houses, 0);
+    assert.strictEqual(afterSell.players['p1'].cash, 135_000);
+  });
+
+  it('should require clicking deck on Chance/Community, waive fine 1x, and prompt swap when already holding a card', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-cards', players, baseSettings, mockIo);
+
+    // Landing on Chance puts player into draw_card_decision (must click deck!)
+    (game as any).resolveLandingTile((game as any).players.get('p1'), 7, 7, 0);
+    assert.strictEqual(game.getState().phase, 'draw_card_decision');
+    assert.strictEqual(game.getState().pendingCardDeck, 'chance');
+
+    // Draw jail_free deterministically -> player already holds free_fine, so enters card_swap_decision
+    (game as any).chanceDeck = ['ch-8']; // Kartu Bebas Penjara
+    game.handleInput('p1', { action: 'draw-card' });
+    const swapState = game.getState();
+    assert.strictEqual(swapState.phase, 'card_swap_decision');
+    assert.strictEqual(swapState.pendingHeldCard, 'free_jail');
+    assert.strictEqual(swapState.players['p1'].heldCard, 'free_fine');
+
+    // Keep old card (reject swap), then use Free Fine Card 1x on Tax!
+    game.handleInput('p1', { action: 'replace-held-card', replace: false });
+    assert.strictEqual(game.getState().players['p1'].heldCard, 'free_fine');
+
+    (game as any).resolveLandingTile((game as any).players.get('p1'), 4, 4, 0); // Pajak Penghasilan Rp 200rb
+    assert.strictEqual(game.getState().phase, 'fine_decision');
+    game.handleInput('p1', { action: 'resolve-fine-card', useCard: true });
+    const afterWaive = game.getState();
+    assert.strictEqual(afterWaive.players['p1'].cash, 1_500_000);
+    assert.strictEqual(afterWaive.players['p1'].heldCard, null); // single-use consumed!
   });
 
   it('should allow hostile property acquisition after paying rent, but block takeover if Hotel (5)', () => {
@@ -258,10 +302,12 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(game.getState().players['p1'].inJail, false);
     assert.strictEqual(game.getState().players['p1'].jailFreeCards, 0);
 
-    // Put p1 in debt to p2 and declare bankruptcy -> p2 immediately wins!
+    // Put p1 in debt to p2 with a built property and declare bankruptcy -> p2 gets full debt & p1 buildings reset to empty land!
     const st2 = game.getState();
+    const p2CashBefore = st2.players['p2'].cash;
     st2.phase = 'debt_resolution';
     st2.properties[1].ownerId = 'p1';
+    st2.properties[1].houses = 3;
     st2.debt = {
       debtorId: 'p1',
       creditorId: 'p2',
@@ -275,7 +321,9 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     const finalState = game.getState();
     assert.strictEqual(game.isFinished(), true);
     assert.strictEqual(finalState.winnerId, 'p2');
-    assert.strictEqual(finalState.properties[1].ownerId, 'p2');
+    assert.strictEqual(finalState.players['p2'].cash, p2CashBefore + 2_000_000);
+    assert.strictEqual(finalState.properties[1].ownerId, null);
+    assert.strictEqual(finalState.properties[1].houses, 0);
     assert.strictEqual(finalState.rankings[0].playerId, 'p2');
   });
 
@@ -286,7 +334,7 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.start();
 
     let ticks = 0;
-    const maxTicks = 25000;
+    const maxTicks = 60000;
     while (!game.isFinished() && ticks < maxTicks) {
       // Clear move animation lock in simulation so bots proceed immediately
       const st = game.getState();
@@ -314,7 +362,7 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.start();
 
     let ticks = 0;
-    const maxTicks = 20000;
+    const maxTicks = 40000;
     while (!game.isFinished() && ticks < maxTicks) {
       const st = game.getState();
       if (st.moveAnimUntil) {
