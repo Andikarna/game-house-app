@@ -4,6 +4,7 @@ import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../../../stores/useGameStore';
 import { useEmoteStore } from '../../../stores/useEmoteStore';
+import { drawPawnChatBubble } from '../shared/Character3DPawnRenderer';
 
 interface CanvasProps {
   gameState: PanjatPinangGameState;
@@ -1071,6 +1072,30 @@ function drawRealisticClimber(
       ctx.drawImage(emoteImg, -21, -21, 42, 42);
 
       ctx.restore();
+    }
+  }
+
+  // Active Climber Live Chat Speech Bubble
+  const chatMsgs = useGameStore.getState().chatMessages;
+  if (chatMsgs && chatMsgs.length > 0) {
+    const nowWall = Date.now();
+    for (let ci = chatMsgs.length - 1; ci >= 0; ci--) {
+      const m = chatMsgs[ci];
+      if (nowWall - m.timestamp > 4500) break;
+      if (m.playerId === climber.playerId) {
+        const anchorY = climberEmote ? headY - 98 : headY - 46;
+        drawPawnChatBubble(
+          ctx,
+          0,
+          anchorY,
+          m.message,
+          m.nickname || nickname || `Player ${playerIndex + 1}`,
+          isMe ? '#FB923C' : '#38BDF8',
+          time,
+          99999
+        );
+        break;
+      }
     }
   }
 

@@ -12,12 +12,14 @@ import {
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
+import { useGameStore } from '../../../stores/useGameStore';
 import {
   PAWN_COLORS,
   DrawnPawnData,
   draw3DCharacterPawn,
   drawActiveStepPill,
   drawYouArrow,
+  drawPawnChatBubble,
   drawStar,
   roundRect,
 } from '../shared/Character3DPawnRenderer';
@@ -1129,6 +1131,34 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
           drawYouArrow(ctx, pawn, timeSec);
         }
       });
+
+      // Live chat speech bubbles directly above speaking character pawns
+      const chatMsgs = useGameStore.getState().chatMessages;
+      if (chatMsgs && chatMsgs.length > 0) {
+        const wallNow = Date.now();
+        const latestByPlayer: Record<string, (typeof chatMsgs)[number]> = {};
+        for (let ci = chatMsgs.length - 1; ci >= 0; ci--) {
+          const m = chatMsgs[ci];
+          if (wallNow - m.timestamp > 4500) break;
+          if (!latestByPlayer[m.playerId]) latestByPlayer[m.playerId] = m;
+        }
+        drawQueue.forEach((pawn) => {
+          const msg = latestByPlayer[pawn.playerId];
+          if (msg) {
+            const pPalette = PAWN_COLORS[pawn.color] || PAWN_COLORS.red;
+            drawPawnChatBubble(
+              ctx,
+              pawn.x,
+              pawn.y - 46 * pawn.scale - pawn.z,
+              msg.message,
+              pawn.nickname,
+              pPalette.main,
+              timeSec,
+              BOARD_SIZE
+            );
+          }
+        });
+      }
 
       // ------------------------------------------------------------------
       // 5. UPDATE & DRAW PARTICLES + FLOATING FX BANNERS

@@ -1102,6 +1102,97 @@ export function drawYouArrow(ctx: CanvasRenderingContext2D, pawn: DrawnPawnData,
   ctx.restore();
 }
 
+export function drawPawnChatBubble(
+  ctx: CanvasRenderingContext2D,
+  anchorX: number,
+  anchorY: number,
+  message: string,
+  nickname: string,
+  accentColor: string,
+  timeSec: number,
+  boardWidth = 1000
+) {
+  ctx.save();
+  ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+
+  // Word-wrap into at most 2 compact lines
+  const maxContentW = 148;
+  const words = message.trim().split(/\s+/);
+  const lines: string[] = [];
+  let curLine = '';
+  for (const w of words) {
+    const test = curLine ? `${curLine} ${w}` : w;
+    if (ctx.measureText(test).width > maxContentW && curLine) {
+      lines.push(curLine);
+      curLine = w;
+      if (lines.length >= 2) break;
+    } else {
+      curLine = test;
+    }
+  }
+  if (lines.length < 2 && curLine) lines.push(curLine);
+  if (lines.length === 2 && words.join(' ').length > lines.join(' ').length + 2) {
+    lines[1] = `${lines[1].slice(0, 16)}...`;
+  }
+
+  let widest = ctx.measureText(nickname).width;
+  lines.forEach((ln) => {
+    widest = Math.max(widest, ctx.measureText(ln).width);
+  });
+
+  const padX = 12;
+  const boxW = Math.max(82, Math.min(maxContentW + padX * 2, widest + padX * 2));
+  const boxH = 22 + lines.length * 15;
+  const bob = Math.sin(timeSec * 5.2) * 2.5;
+  const clampedX = Math.max(boxW / 2 + 8, Math.min(boardWidth - boxW / 2 - 8, anchorX));
+  const topY = Math.max(12, anchorY - boxH - 14 + bob);
+
+  ctx.shadowColor = 'rgba(16, 26, 53, 0.72)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 4;
+
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.96)';
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.4;
+  roundRect(ctx, clampedX - boxW / 2, topY, boxW, boxH, 12);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.stroke();
+
+  // Pointer tail aimed at character
+  const tailX = Math.max(clampedX - boxW / 2 + 14, Math.min(clampedX + boxW / 2 - 14, anchorX));
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.96)';
+  ctx.beginPath();
+  ctx.moveTo(tailX - 6, topY + boxH - 1);
+  ctx.lineTo(tailX + 6, topY + boxH - 1);
+  ctx.lineTo(tailX, topY + boxH + 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(tailX - 6, topY + boxH);
+  ctx.lineTo(tailX, topY + boxH + 8);
+  ctx.lineTo(tailX + 6, topY + boxH);
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 9.5px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = accentColor;
+  ctx.fillText(nickname, clampedX - boxW / 2 + padX, topY + 11, boxW - padX * 2);
+
+  ctx.font = '700 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#F8FAFC';
+  lines.forEach((ln, idx) => {
+    ctx.fillText(ln, clampedX - boxW / 2 + padX, topY + 25 + idx * 14, boxW - padX * 2);
+  });
+
+  ctx.restore();
+}
+
 export function drawStar(
   ctx: CanvasRenderingContext2D,
   cx: number,

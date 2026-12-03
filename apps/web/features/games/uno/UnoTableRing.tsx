@@ -10,6 +10,7 @@ import {
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import { usePlayerChatBubbles, CharacterChatBubbleOverlay } from '../shared/CharacterChatBubble';
 import { Bot, AlertTriangle, Flame, Wifi, WifiOff } from 'lucide-react';
 
 interface UnoTableRingProps {
@@ -62,6 +63,7 @@ export const UnoTableRing: React.FC<UnoTableRingProps> = ({
 }) => {
   const arenaRef = useRef<HTMLDivElement>(null);
   const [arenaSize, setArenaSize] = useState({ w: 800, h: 460 });
+  const { activeChats, dismissChat } = usePlayerChatBubbles();
 
   useEffect(() => {
     const el = arenaRef.current;
@@ -354,6 +356,13 @@ export const UnoTableRing: React.FC<UnoTableRingProps> = ({
                   : '0 8px 20px -8px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.08)',
               }}
             >
+              {/* Opponent Live Chat Speech Bubble */}
+              <CharacterChatBubbleOverlay
+                chat={activeChats[opp.playerId]}
+                accentColor={charMeta.color}
+                placement={topPct < 26 ? 'bottom' : 'top'}
+                onDismiss={() => dismissChat(opp.playerId)}
+              />
               {isTurn && (
                 <motion.div
                   initial={{ scale: 0.8, opacity: 0 }}

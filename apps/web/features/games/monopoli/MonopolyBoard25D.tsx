@@ -10,6 +10,7 @@ import {
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
+import { useGameStore } from '../../../stores/useGameStore';
 import { MONOPOLY_BUILDING_ART } from './monopolyTileMedia';
 import { MONOPOLY_THEME, getMonopolyPlayerPalette } from './monopolyTheme';
 import {
@@ -19,6 +20,7 @@ import {
   draw3DCharacterPawn,
   drawActiveStepPill,
   drawYouArrow,
+  drawPawnChatBubble,
   drawStar,
   roundRect,
 } from '../shared/Character3DPawnRenderer';
@@ -872,6 +874,33 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           drawYouArrow(ctx, pawn, timeSec);
         }
       });
+
+      // Draw live chat speech bubbles directly above speaking character pawns
+      const chatMsgs = useGameStore.getState().chatMessages;
+      if (chatMsgs && chatMsgs.length > 0) {
+        const wallNow = Date.now();
+        const latestByPlayer: Record<string, (typeof chatMsgs)[number]> = {};
+        for (let ci = chatMsgs.length - 1; ci >= 0; ci--) {
+          const m = chatMsgs[ci];
+          if (wallNow - m.timestamp > 4500) break;
+          if (!latestByPlayer[m.playerId]) latestByPlayer[m.playerId] = m;
+        }
+        drawQueue.forEach(({ pawn }) => {
+          const msg = latestByPlayer[pawn.playerId];
+          if (msg) {
+            drawPawnChatBubble(
+              ctx,
+              pawn.x,
+              pawn.y - 46 * pawn.scale - pawn.z,
+              msg.message,
+              pawn.nickname,
+              getBoardPlayerPalette(pawn.color).main,
+              timeSec,
+              BOARD_SIZE
+            );
+          }
+        });
+      }
 
       // 3. DRAW FLYING BANKNOTES & GOLD COINS (CHARACTER THROWING MONEY ANIMATION)
       moneyThrowsRef.current.forEach((mt) => {
