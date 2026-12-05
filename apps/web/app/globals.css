@@ -49,6 +49,10 @@ body {
   background: #334155;
 }
 
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* Prevent mobile tap highlights, text selection and zoom on virtual game buttons */
 .touch-control {
   touch-action: none;

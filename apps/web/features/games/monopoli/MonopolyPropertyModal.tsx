@@ -163,7 +163,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
 
   return (
     <Modal isOpen={tileIndex !== null} onClose={onClose} title="📜 Detail Kota & Sertifikat Properti">
-      <div className="flex flex-col gap-3 max-h-[75vh] overflow-y-auto pr-1">
+      <div className="space-y-3 pb-1">
         {/* Luxury Title Deed Certificate Card with Real Landmark Photo */}
         <div className="rounded-2xl overflow-hidden border-2 border-[#385276] bg-gradient-to-b from-[#203250] to-[#17243D] shadow-2xl">
           {/* Colored Group Accent Bar */}
@@ -181,7 +181,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
           />
 
           {/* Top Real City / Tile Hero Photo */}
-          <div className="relative h-44 sm:h-48 w-full overflow-hidden border-b border-white/15 bg-slate-900">
+          <div className="relative h-36 sm:h-40 w-full overflow-hidden border-b border-white/15 bg-slate-900">
             <img
               src={media.photo}
               alt={tile.name}
@@ -394,7 +394,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
             )}
 
             {tile.type === 'railroad' && (
-              <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden divide-y divide-slate-800/70 text-xs">
                 <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
                   <span>Kepemilikan Stasiun</span>
                   <span>Tarif Sewa</span>
@@ -424,7 +424,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
             )}
 
             {tile.type === 'utility' && (
-              <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
+              <div className="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden divide-y divide-slate-800/70 text-xs">
                 <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
                   <span>Kepemilikan Utilitas</span>
                   <span>Tarif Sewa</span>
@@ -669,7 +669,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="🏘️ Portofolio Properti & Bangunan">
-      <div className="flex flex-col gap-3 max-h-[68vh] overflow-y-auto pr-1">
+      <div className="space-y-3 pb-1">
         {/* Top Summary Strip */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="px-3 py-2.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
