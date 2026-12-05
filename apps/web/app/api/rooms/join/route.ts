@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { safeDbQuery, withConnection } from '../../../../lib/db';
 import { getRoomByCode, addPlayerToMemoryRoom, saveMemoryRoom, RoomEntry } from '../../../../lib/room-service';
 import { sanitizeUnoForClient } from '../../../../lib/game-runner';
+import { broadcastLobbyEvent } from '../../../../lib/lobby-realtime';
 import { AvatarId, Player, assignUniqueAvatarInRoom, normalizeAvatarId } from '../../../../shared';
 
 export const dynamic = 'force-dynamic';
@@ -232,10 +233,24 @@ export async function POST(req: Request) {
       }
     }
 
+    // Broadcast updated player count to dashboard Room List
+    const hostPlayer = updatedRoom.players.find((p) => p.isHost || p.id === updatedRoom.hostId);
+    void broadcastLobbyEvent('room:updated', {
+      code: updatedRoom.code,
+      name: updatedRoom.settings.name,
+      gameId: updatedRoom.settings.gameId,
+      gameMode: updatedRoom.settings.gameMode,
+      maxPlayers: updatedRoom.settings.maxPlayers,
+      playerCount: updatedRoom.players.length,
+      hostNickname: hostPlayer?.nickname || null,
+      createdAt: updatedRoom.createdAt,
+    }).catch(() => {});
+
     return NextResponse.json({
       success: true,
       room: updatedRoom,
       playerId: newPlayerId,
+      assignedAvatar: newPlayer.avatar,
       u: nextUpdatedAt,
     });
   } catch (err: any) {

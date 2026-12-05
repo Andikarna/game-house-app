@@ -70,6 +70,51 @@ export const GAME_AVAILABILITY: Record<GameId, { status: GameAvailabilityStatus;
   },
 };
 
+export interface GameMetaEntry {
+  title: string;
+  emoji: string;
+  category: string;
+}
+
+export const GAME_META: Record<GameId, GameMetaEntry> = {
+  'monopoli': { title: 'Monopoli Nusantara', emoji: '🎩', category: 'Classic / Strategy Board' },
+  'uno': { title: 'UNO Party Arena', emoji: '🃏', category: 'Party / Card Game' },
+  'panjat-pinang': { title: 'Panjat Pinang Battle', emoji: '🌴', category: 'Party / Competitive' },
+  'ludo': { title: 'Ludo Party', emoji: '🎲', category: 'Classic / Board Game' },
+  'snake-ladder': { title: 'Ular Tangga 2.5D', emoji: '🐍', category: 'Classic / 2.5D Board' },
+  'impostor-desa': { title: "I'amPostor", emoji: '🌾', category: 'Social Deduction / Party' },
+  'hidden-team': { title: 'Hidden Team: Secret Role', emoji: '🕵️', category: 'Strategic / Secret Role' },
+  'obstacle-race': { title: 'Obstacle Race', emoji: '🏃‍♂️', category: 'Party / Platformer' },
+  'card-battle': { title: 'Card Battle Party', emoji: '🃏', category: 'Strategy / Card Game' },
+  'mini-battle-arena': { title: 'Mini Battle Arena', emoji: '⚔️', category: 'Action / Brawler' },
+};
+
+export function getGameMeta(gameId: GameId | string): GameMetaEntry {
+  return (
+    GAME_META[gameId as GameId] || { title: gameId, emoji: '🎮', category: 'Party Game' }
+  );
+}
+
+export function getEffectiveMaxPlayers(gameId: GameId | string, settingsMaxPlayers?: number): number {
+  const max = Number(settingsMaxPlayers || 0);
+  switch (gameId) {
+    case 'hidden-team':
+      return 6;
+    case 'impostor-desa':
+      return Math.min(6, Math.max(4, max || 6));
+    case 'uno':
+      return Math.min(10, Math.max(4, max || 6));
+    case 'monopoli':
+      return Math.min(6, Math.max(4, max || 4));
+    case 'ludo':
+      return max > 4 ? 6 : 4;
+    case 'snake-ladder':
+      return Math.min(6, Math.max(2, max || 4));
+    default:
+      return max || 4;
+  }
+}
+
 export const SERVER_TICK_RATE = 20; // 20 ticks per second (50ms interval)
 export const CLIENT_INPUT_RATE = 20; // client sends input every 50ms
 

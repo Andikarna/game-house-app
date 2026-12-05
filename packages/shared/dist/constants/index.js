@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MONOPOLY_COMMUNITY_CARDS = exports.MONOPOLY_CHANCE_CARDS = exports.MONOPOLY_BOARD_TILES = exports.MONOPOLY_GROUP_META = exports.MONOPOLY_PLAYER_COLOR_META = exports.MONOPOLY_PLAYER_LIMITS = exports.UNO_COLOR_META = exports.UNO_PLAYER_LIMITS = exports.SNAKE_LADDER_SNAKES = exports.SNAKE_LADDER_LADDERS = exports.MAIN_CARDS_DECK = exports.HIDDEN_TEAM_PHASE_TIMERS = exports.HIDDEN_TEAM_ROLES_INFO = exports.HIDDEN_TEAM_CONFIG = exports.IMPOSTOR_PLAYER_LIMITS = exports.IMPOSTOR_PHASE_TIMERS = exports.IMPOSTOR_CAMOUFLAGE_THEMES = exports.IMPOSTOR_CATEGORIES = exports.EMOTE_LIST = exports.EMOTE_CATEGORIES = exports.PHYSICS_CONFIG = exports.SKILL_DEFINITIONS = exports.AVATAR_OPTIONS = exports.PRIMARY_AVATARS = exports.DEFAULT_GAME_DURATION = exports.CLIENT_INPUT_RATE = exports.SERVER_TICK_RATE = exports.GAME_AVAILABILITY = void 0;
+exports.MONOPOLY_COMMUNITY_CARDS = exports.MONOPOLY_CHANCE_CARDS = exports.MONOPOLY_BOARD_TILES = exports.MONOPOLY_GROUP_META = exports.MONOPOLY_PLAYER_COLOR_META = exports.MONOPOLY_PLAYER_LIMITS = exports.UNO_COLOR_META = exports.UNO_PLAYER_LIMITS = exports.SNAKE_LADDER_SNAKES = exports.SNAKE_LADDER_LADDERS = exports.MAIN_CARDS_DECK = exports.HIDDEN_TEAM_PHASE_TIMERS = exports.HIDDEN_TEAM_ROLES_INFO = exports.HIDDEN_TEAM_CONFIG = exports.IMPOSTOR_PLAYER_LIMITS = exports.IMPOSTOR_PHASE_TIMERS = exports.IMPOSTOR_CAMOUFLAGE_THEMES = exports.IMPOSTOR_CATEGORIES = exports.EMOTE_LIST = exports.EMOTE_CATEGORIES = exports.PHYSICS_CONFIG = exports.SKILL_DEFINITIONS = exports.AVATAR_OPTIONS = exports.PRIMARY_AVATARS = exports.DEFAULT_GAME_DURATION = exports.CLIENT_INPUT_RATE = exports.SERVER_TICK_RATE = exports.GAME_META = exports.GAME_AVAILABILITY = void 0;
+exports.getGameMeta = getGameMeta;
+exports.getEffectiveMaxPlayers = getEffectiveMaxPlayers;
 exports.normalizeAvatarId = normalizeAvatarId;
 exports.findAvailableRoomAvatar = findAvailableRoomAvatar;
 exports.assignUniqueAvatarInRoom = assignUniqueAvatarInRoom;
@@ -53,6 +55,40 @@ exports.GAME_AVAILABILITY = {
         reason: 'Game Mini Battle Arena belum tersedia (Coming Soon).',
     },
 };
+exports.GAME_META = {
+    'monopoli': { title: 'Monopoli Nusantara', emoji: '🎩', category: 'Classic / Strategy Board' },
+    'uno': { title: 'UNO Party Arena', emoji: '🃏', category: 'Party / Card Game' },
+    'panjat-pinang': { title: 'Panjat Pinang Battle', emoji: '🌴', category: 'Party / Competitive' },
+    'ludo': { title: 'Ludo Party', emoji: '🎲', category: 'Classic / Board Game' },
+    'snake-ladder': { title: 'Ular Tangga 2.5D', emoji: '🐍', category: 'Classic / 2.5D Board' },
+    'impostor-desa': { title: "I'amPostor", emoji: '🌾', category: 'Social Deduction / Party' },
+    'hidden-team': { title: 'Hidden Team: Secret Role', emoji: '🕵️', category: 'Strategic / Secret Role' },
+    'obstacle-race': { title: 'Obstacle Race', emoji: '🏃‍♂️', category: 'Party / Platformer' },
+    'card-battle': { title: 'Card Battle Party', emoji: '🃏', category: 'Strategy / Card Game' },
+    'mini-battle-arena': { title: 'Mini Battle Arena', emoji: '⚔️', category: 'Action / Brawler' },
+};
+function getGameMeta(gameId) {
+    return (exports.GAME_META[gameId] || { title: gameId, emoji: '🎮', category: 'Party Game' });
+}
+function getEffectiveMaxPlayers(gameId, settingsMaxPlayers) {
+    const max = Number(settingsMaxPlayers || 0);
+    switch (gameId) {
+        case 'hidden-team':
+            return 6;
+        case 'impostor-desa':
+            return Math.min(6, Math.max(4, max || 6));
+        case 'uno':
+            return Math.min(10, Math.max(4, max || 6));
+        case 'monopoli':
+            return Math.min(6, Math.max(4, max || 4));
+        case 'ludo':
+            return max > 4 ? 6 : 4;
+        case 'snake-ladder':
+            return Math.min(6, Math.max(2, max || 4));
+        default:
+            return max || 4;
+    }
+}
 exports.SERVER_TICK_RATE = 20; // 20 ticks per second (50ms interval)
 exports.CLIENT_INPUT_RATE = 20; // client sends input every 50ms
 exports.DEFAULT_GAME_DURATION = {
