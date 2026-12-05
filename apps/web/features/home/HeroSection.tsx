@@ -1,75 +1,213 @@
 'use client';
 
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
-import { Sparkles, LogIn } from 'lucide-react';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { GameObjectProp, NusantaraSkyBackdrop } from '../../components/design/DesignAssets';
 import { GameId } from '@gamehouse/shared';
+import { Sparkles, Users, Gamepad2, Zap, KeyRound } from 'lucide-react';
 
-interface HeroProps {
+interface HeroSectionProps {
   onCreateRoom: (gameId?: GameId) => void;
   onJoinRoom: () => void;
   onlinePlayers?: number;
   activeRooms?: number;
 }
 
-export const HeroSection: React.FC<HeroProps> = ({
+export const HeroSection: React.FC<HeroSectionProps> = ({
   onCreateRoom,
   onJoinRoom,
-  onlinePlayers = 16,
+  onlinePlayers = 24,
   activeRooms = 4,
 }) => {
   return (
-    <section className="relative w-full pt-6 sm:pt-12 pb-10 sm:pb-16 px-3 sm:px-8 max-w-7xl mx-auto flex flex-col items-center text-center overflow-hidden">
-      {/* Background radial gradient glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[700px] h-[260px] sm:h-[400px] bg-gradient-to-tr from-indigo-600/25 via-purple-600/20 to-orange-500/20 rounded-full blur-3xl pointer-events-none" />
+    <section className="relative overflow-hidden pt-6 pb-12 sm:pt-10 sm:pb-16">
+      <NusantaraSkyBackdrop className="absolute inset-0" />
 
-      {/* Online indicator badge */}
-      <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-surface-elevated/90 border border-indigo-500/30 text-[11px] sm:text-xs font-bold text-slate-200 mb-6 backdrop-blur-md shadow-xl">
-        <span className="flex h-2 w-2 relative">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-        </span>
-        <span className="text-white font-black">{onlinePlayers} Climbers & Gamers</span>
-        <span className="text-slate-600">•</span>
-        <span className="text-amber-400 font-bold">{activeRooms} Room Aktif</span>
-        <span className="text-slate-600 hidden sm:inline">•</span>
-        <span className="text-emerald-400 font-bold hidden sm:inline">100% In-Browser Party</span>
-      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          {/* Left Column: Playful Headline, Badges & Primary Actions */}
+          <div className="lg:col-span-7 text-center lg:text-left">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-5"
+            >
+              <StatusBadge tone="green" pulse>
+                <Users className="w-3.5 h-3.5 inline mr-1" />
+                {onlinePlayers} Pemain Online • {activeRooms} Room Aktif
+              </StatusBadge>
+              <StatusBadge tone="orange" icon={<Sparkles className="w-3.5 h-3.5" />}>
+                Nusantara Fantasy Arena
+              </StatusBadge>
+            </motion.div>
 
-      {/* Main Tagline & Brand Headline */}
-      <h1 className="text-3xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.12] max-w-4xl mb-4 sm:mb-6">
-        Play Together.{' '}
-        <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-pink-400 to-indigo-400 drop-shadow-sm">
-          Compete Together.
-        </span>
-      </h1>
+            <motion.h1
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.05 }}
+              className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#26324A] leading-[1.08]"
+            >
+              Main Bareng.{' '}
+              <span className="block sm:inline text-[#287BFA]">
+                Seru-seruan
+              </span>{' '}
+              <span className="text-[#FF8A26]">Bareng!</span>
+            </motion.h1>
 
-      <p className="text-xs sm:text-lg font-medium text-slate-300 max-w-2xl mb-8 leading-relaxed px-2">
-        Platform party game browser multiplayer seru tanpa download. Buat room dalam hitungan detik, bagikan link ke teman, dan langsung mainkan game favoritmu!
-      </p>
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+              className="mt-4 sm:mt-5 max-w-xl mx-auto lg:mx-0 text-sm sm:text-base md:text-lg text-[#566582] font-bold leading-relaxed"
+            >
+              Kumpulkan temanmu di dunia pulau ceria GameHouse! Mainkan Monopoli Nusantara, UNO Party, Ludo, hingga Ular Tangga 2.5D langsung dari browser tanpa instalasi.
+            </motion.p>
 
-      {/* Action CTA Buttons */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full sm:w-auto px-4">
-        <Button
-          variant="orange"
-          size="xl"
-          glow
-          onClick={() => onCreateRoom()}
-          icon={<Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />}
-          className="w-full sm:w-auto font-black shadow-glow-orange py-3.5 text-base sm:text-lg"
-        >
-          Buat Party Room
-        </Button>
+            {/* Primary & Secondary 3D Tactile Buttons */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.15 }}
+              className="mt-7 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5"
+            >
+              <Button
+                tone="playful"
+                variant="orange"
+                size="xl"
+                onClick={() => onCreateRoom()}
+                icon={<Gamepad2 className="w-5 h-5" />}
+                className="w-full sm:w-auto"
+              >
+                Buat Party Room
+              </Button>
 
-        <Button
-          variant="secondary"
-          size="xl"
-          onClick={onJoinRoom}
-          icon={<LogIn className="w-5 h-5 text-indigo-400" />}
-          className="w-full sm:w-auto font-bold py-3.5 text-base sm:text-lg"
-        >
-          Masuk dengan Kode Room
-        </Button>
+              <Button
+                tone="playful"
+                variant="secondary"
+                size="xl"
+                onClick={onJoinRoom}
+                icon={<KeyRound className="w-5 h-5 text-[#287BFA]" />}
+                className="w-full sm:w-auto"
+              >
+                Masuk Pakai Kode
+              </Button>
+            </motion.div>
+
+            {/* Friendly Highlight Pills */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.45, delay: 0.25 }}
+              className="mt-7 flex flex-wrap items-center justify-center lg:justify-start gap-3"
+            >
+              {[
+                { label: 'Gratis & Tanpa Install', color: 'bg-[#E7F9F2] text-[#0E8F63] border-[#A7EBCE]', icon: '⚡' },
+                { label: 'Support Bot AI Pintar', color: 'bg-[#F5EDFF] text-[#8B35E0] border-[#DFC4FE]', icon: '🤖' },
+                { label: 'Main di HP & Desktop', color: 'bg-[#FFEAF1] text-[#D63B6F] border-[#FFC0D4]', icon: '📱' },
+              ].map((pill) => (
+                <span
+                  key={pill.label}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-extrabold shadow-sm ${pill.color}`}
+                >
+                  <span>{pill.icon}</span>
+                  {pill.label}
+                </span>
+              ))}
+            </motion.div>
+          </div>
+
+          {/* Right Column: Toy-Box Casual Party Showcase Card (Game Objects + Chibi Squad) */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.12 }}
+            className="lg:col-span-5"
+          >
+            <div className="relative rounded-3xl bg-white/95 border-2 border-[#C7D8F4] p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(38,50,74,0.16),0_6px_0_0_#C7D8F4]">
+              {/* Top Floating Ribbon Badge */}
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <StatusBadge tone="purple" icon={<Zap className="w-3.5 h-3.5" />}>
+                  Arena Pesta Real-Time
+                </StatusBadge>
+                <span className="text-xs font-extrabold text-[#566582]">
+                  Hingga 10 Pemain
+                </span>
+              </div>
+
+              {/* Playful Stage Box with Chibi Mascot + Game Objects */}
+              <div className="relative rounded-2xl bg-[#EAF3FF] border-2 border-[#D5E3FA] p-4 sm:p-5 overflow-hidden">
+                <div className="flex items-center justify-between gap-3 relative z-10">
+                  <div className="flex items-center -space-x-3">
+                    {['budi', 'rara', 'koko', 'siti'].map((charId, idx) => (
+                      <div
+                        key={charId}
+                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 border-white bg-white shadow-md overflow-hidden"
+                        style={{ zIndex: 10 - idx }}
+                      >
+                        <img
+                          src={`/assets/characters/${charId}/avatar.png`}
+                          alt={charId}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <motion.div
+                    animate={{ y: [0, -6, 0] }}
+                    transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                  >
+                    <GameObjectProp kind="starsConfetti" alt="Bintang dan konfeti" size={68} />
+                  </motion.div>
+                </div>
+
+                {/* Isolated 3D Game Object Tray */}
+                <div className="mt-4 pt-3.5 border-t-2 border-white/80 grid grid-cols-4 gap-2">
+                  {[
+                    { kind: 'dice' as const, label: 'Dadu', bg: 'bg-white' },
+                    { kind: 'coins' as const, label: 'Koin', bg: 'bg-white' },
+                    { kind: 'trophy' as const, label: 'Trofi', bg: 'bg-white' },
+                    { kind: 'chest' as const, label: 'Harta', bg: 'bg-white' },
+                  ].map((obj) => (
+                    <div
+                      key={obj.kind}
+                      className={`${obj.bg} rounded-2xl p-2 border border-[#D5E3FA] flex flex-col items-center justify-center shadow-sm hover:-translate-y-0.5 transition-transform`}
+                    >
+                      <GameObjectProp kind={obj.kind} alt={obj.label} size={42} />
+                      <span className="mt-1 text-[10px] font-extrabold text-[#26324A]">
+                        {obj.label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Start Shortcut Footer */}
+              <div className="mt-4 flex items-center justify-between gap-3 px-1">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <GameObjectProp kind="crown" alt="Juara" size={34} />
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-[#26324A] truncate">
+                      Langsung Mabar atau Solo AI
+                    </p>
+                    <p className="text-[11px] font-bold text-[#566582] truncate">
+                      Bagikan kode 5 digit atau gabung room publik
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="#room-list"
+                  className="shrink-0 px-3 py-1.5 rounded-xl bg-[#EAF3FF] hover:bg-[#DCEBFF] text-[#287BFA] text-xs font-extrabold border border-[#B6CEF5] transition-colors"
+                >
+                  Lihat Room →
+                </a>
+              </div>
+            </div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );

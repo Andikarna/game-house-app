@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GameHouseLogo } from '../../components/branding/GameHouseLogo';
 import { Button } from '../../components/ui/Button';
+import { MusicControl } from '../../components/audio/MusicControl';
 import { HeroSection } from './HeroSection';
 import { PlayableGamesShowcase } from './PlayableGamesShowcase';
 import { RoomList } from './RoomList';
@@ -15,30 +16,28 @@ import { ToastContainer } from '../../components/ui/ToastContainer';
 import { useSocket } from '../../hooks/useSocket';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { soundManager } from '../../components/audio/SoundManager';
-import { MusicControl } from '../../components/audio/MusicControl';
-import { Sparkles, LogIn, Heart } from 'lucide-react';
-import { GameId, PublicRoomSummary } from '../../shared';
+import { GameId, PublicRoomSummary } from '@gamehouse/shared';
+import { Plus, LogIn, Heart } from 'lucide-react';
+import { GameObjectProp } from '../../components/design/DesignAssets';
 
 export const HomeContent: React.FC = () => {
-  const socket = useSocket();
+  useSocket();
   const { isMuted } = useSettingsStore();
-
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isJoinOpen, setIsJoinOpen] = useState(false);
-  const [joinRoomCode, setJoinRoomCode] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createInitialGameId, setCreateInitialGameId] = useState<GameId>('uno');
+  const [createAutoFillBots, setCreateAutoFillBots] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const [joinInitialCode, setJoinInitialCode] = useState('');
   const [joinRoomPreview, setJoinRoomPreview] = useState<PublicRoomSummary | null>(null);
   const [removedRoomCode, setRemovedRoomCode] = useState<string | null>(null);
-  const [selectedGameForModal, setSelectedGameForModal] = useState<GameId>('uno');
   const [stats, setStats] = useState({ onlinePlayers: 18, activeRooms: 4 });
 
-  // Auto-play default party background music on enter
   useEffect(() => {
     if (!isMuted) {
       soundManager.startBGM();
     }
   }, [isMuted]);
 
-  // Periodically fetch live server stats if available
   useEffect(() => {
     const fetchStats = async () => {
       try {
@@ -53,7 +52,7 @@ export const HomeContent: React.FC = () => {
           }
         }
       } catch {
-        // Fallback to active demo simulation numbers
+        // Fallback to active demo numbers
       }
     };
 
@@ -62,156 +61,169 @@ export const HomeContent: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const handleSelectGame = (gameId: GameId) => {
-    setSelectedGameForModal(gameId);
-    setIsCreateOpen(true);
+  const handleOpenCreate = (gameId?: GameId, autoFillBots?: boolean) => {
+    setCreateInitialGameId(gameId || 'uno');
+    setCreateAutoFillBots(Boolean(autoFillBots));
+    setCreateOpen(true);
   };
 
-  const handleCreateRoom = (gameId?: GameId) => {
-    if (gameId) {
-      setSelectedGameForModal(gameId);
-    }
-    setIsCreateOpen(true);
-  };
-
-  const handleJoinFromList = (roomSummary: PublicRoomSummary) => {
-    setJoinRoomCode(roomSummary.code);
-    setJoinRoomPreview(roomSummary);
-    setIsJoinOpen(true);
-  };
-
-  const handleOpenJoin = () => {
-    setJoinRoomCode('');
-    setJoinRoomPreview(null);
-    setIsJoinOpen(true);
+  const handleOpenJoin = (code?: string, room?: PublicRoomSummary) => {
+    setJoinInitialCode(code || '');
+    setJoinRoomPreview(room || null);
+    setJoinOpen(true);
   };
 
   return (
-    <div className="min-h-screen bg-background text-white flex flex-col relative selection:bg-indigo-500 selection:text-white pb-20 sm:pb-0">
-      {/* Navigation Bar */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-md bg-background/90 border-b border-slate-800 shadow-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
-          <GameHouseLogo size="sm" className="scale-90 sm:scale-100 origin-left" />
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col relative selection:bg-[#287BFA] selection:text-white">
+      <ToastContainer />
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Music Track Switcher & Mute */}
-            <MusicControl />
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3 pointer-events-none">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 h-16 sm:h-[70px] flex items-center justify-between rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_24px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] pointer-events-auto">
+          <GameHouseLogo size="sm" tone="playful" />
 
+          {/* Desktop Center Anchor Nav */}
+          <nav className="hidden lg:flex items-center gap-1.5 text-sm font-extrabold text-[#566582]">
+            {[
+              { href: '#games-showcase', label: 'Koleksi Game' },
+              { href: '#room-list', label: 'Daftar Room' },
+              { href: '#characters', label: 'Karakter' },
+              { href: '#how-to-play', label: 'Cara Main' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="px-3.5 py-2 rounded-2xl hover:bg-[#EAF3FF] hover:text-[#287BFA] transition-colors"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <MusicControl variant="playful" compact />
             <Button
+              tone="playful"
               variant="secondary"
               size="sm"
-              onClick={handleOpenJoin}
-              icon={<LogIn className="w-4 h-4 text-indigo-400" />}
-              className="text-xs sm:text-sm"
+              onClick={() => handleOpenJoin()}
+              icon={<LogIn className="w-4 h-4 text-[#287BFA]" />}
             >
-              <span className="hidden sm:inline">Join Room</span>
-              <span className="sm:hidden">Join</span>
+              <span className="hidden sm:inline">Masuk Room</span>
+              <span className="sm:hidden">Masuk</span>
             </Button>
-
             <Button
+              tone="playful"
               variant="orange"
               size="sm"
-              glow
-              onClick={() => handleCreateRoom()}
-              icon={<Sparkles className="w-4 h-4" />}
-              className="font-black text-xs sm:text-sm"
+              onClick={() => handleOpenCreate()}
+              icon={<Plus className="w-4 h-4" />}
             >
-              <span className="hidden sm:inline">Create Room</span>
-              <span className="sm:hidden">Create</span>
+              <span className="hidden sm:inline">Buat Room</span>
+              <span className="sm:hidden">Buat</span>
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Main Sections */}
-      <main className="flex-1 flex flex-col">
-        {/* 1. Hero Section with quick game launcher */}
+      {/* Main Content */}
+      <main className="flex-1 pb-24 sm:pb-12">
         <HeroSection
-          onCreateRoom={handleCreateRoom}
-          onJoinRoom={handleOpenJoin}
+          onCreateRoom={(id) => handleOpenCreate(id)}
+          onJoinRoom={() => handleOpenJoin()}
           onlinePlayers={stats.onlinePlayers}
           activeRooms={stats.activeRooms}
         />
 
-        {/* 2. Playable Games Showcase (Panjat Pinang Battle & Ludo Party) */}
-        <PlayableGamesShowcase onSelectGame={handleSelectGame} />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-20 sm:space-y-24 mt-6">
+          {/* Playable Mini-Game Showcase */}
+          <section id="games-showcase" className="scroll-mt-24">
+            <PlayableGamesShowcase
+              onSelectGame={(gameId) => handleOpenCreate(gameId)}
+            />
+          </section>
 
-        {/* 3. Live Room List (join existing rooms) */}
-        <RoomList
-          onCreateRoom={() => handleCreateRoom()}
-          onJoinRoom={handleJoinFromList}
-          removedCode={removedRoomCode}
-        />
+          {/* Active Public Rooms */}
+          <section id="room-list" className="scroll-mt-24">
+            <RoomList
+              onCreateRoom={() => handleOpenCreate()}
+              onJoinRoom={(room) => handleOpenJoin(room.code, room)}
+              removedCode={removedRoomCode}
+            />
+          </section>
 
-        {/* 4. Character & Emotes Showcase (8 Avatars & 24 Emotes) */}
-        <CharacterShowcase />
+          {/* Character Lineup & Expression Stage */}
+          <section id="characters" className="scroll-mt-24">
+            <CharacterShowcase />
+          </section>
 
-        {/* 4. Explore Games Section (Playable vs Coming Soon Roadmap) */}
-        <ExploreGames onSelectGame={handleSelectGame} />
+          {/* Other Party Games Catalog */}
+          <ExploreGames onSelectGame={(gameId) => handleOpenCreate(gameId)} />
 
-        {/* 5. How To Play Section (Party Flow & Gameplay Tips) */}
-        <HowToPlay />
+          {/* How To Play & Tips */}
+          <HowToPlay />
+        </div>
       </main>
 
-      {/* Footer */}
-      <footer className="w-full border-t border-slate-800 bg-surface/50 py-8 sm:py-10 px-4 sm:px-8 mt-12 sm:mt-16">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6 text-center sm:text-left">
-          <GameHouseLogo size="sm" />
-
-          <p className="text-xs text-slate-400 flex items-center justify-center gap-1">
-            Built with <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> for multiplayer party fun. Play Together. Compete Together.
-          </p>
-
-          <span className="text-xs text-slate-500">
-            © 2026 GameHouse. All rights reserved.
-          </span>
-        </div>
-      </footer>
-
-      {/* Mobile Floating Bottom Bar for Quick Match Creation */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 bg-surface/95 backdrop-blur-md border-t border-slate-800 p-3 pb-safe z-30 flex items-center gap-2 shadow-2xl">
+      {/* Mobile Sticky Bottom CTA */}
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 p-3 bg-white/95 border-t-2 border-[#D5E3FA] z-30 flex items-center gap-2.5 pb-safe shadow-[0_-8px_24px_rgba(38,50,74,0.08)]">
         <Button
+          tone="playful"
           variant="secondary"
           size="md"
-          onClick={handleOpenJoin}
-          icon={<LogIn className="w-4 h-4 text-indigo-400" />}
-          className="flex-1 font-bold"
+          onClick={() => handleOpenJoin()}
+          icon={<LogIn className="w-4 h-4 text-[#287BFA]" />}
+          className="flex-1"
         >
-          Join Room
+          Masuk Room
         </Button>
-
         <Button
+          tone="playful"
           variant="orange"
           size="md"
-          glow
-          onClick={() => handleCreateRoom()}
-          icon={<Sparkles className="w-4 h-4" />}
-          className="flex-1 font-black shadow-glow-orange"
+          onClick={() => handleOpenCreate()}
+          icon={<Plus className="w-4 h-4" />}
+          className="flex-1"
         >
-          Create Party
+          Buat Room
         </Button>
       </div>
 
+      {/* Footer */}
+      <footer className="mt-16 border-t-2 border-[#D5E3FA] py-8 px-4 sm:px-6 bg-white">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <GameObjectProp kind="crown" alt="Mahkota GameHouse" size={32} />
+            <GameHouseLogo size="sm" tone="playful" />
+          </div>
+          <p className="text-xs font-bold text-[#566582] flex items-center gap-1.5 text-center">
+            Dibuat dengan <Heart className="w-3.5 h-3.5 text-[#FF6B9A] fill-[#FF6B9A]" /> untuk mabar seru GameHouse Nusantara.
+          </p>
+        </div>
+      </footer>
+
       {/* Modals */}
       <CreateRoomModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        initialGameId={selectedGameForModal}
+        isOpen={createOpen}
+        onClose={() => setCreateOpen(false)}
+        initialGameId={createInitialGameId}
+        initialAutoFillBots={createAutoFillBots}
       />
 
       <JoinRoomModal
-        isOpen={isJoinOpen}
+        isOpen={joinOpen}
         onClose={() => {
-          setIsJoinOpen(false);
+          setJoinOpen(false);
           setJoinRoomPreview(null);
         }}
-        initialCode={joinRoomCode}
+        initialCode={joinInitialCode}
         roomPreview={joinRoomPreview}
-        onRoomUnavailable={(code) => setRemovedRoomCode(code)}
+        onRoomUnavailable={(code) => {
+          setRemovedRoomCode(code);
+          setJoinOpen(false);
+          setJoinRoomPreview(null);
+        }}
       />
-
-      {/* Notification Toasts */}
-      <ToastContainer />
     </div>
   );
 };

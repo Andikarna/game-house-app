@@ -1,21 +1,33 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ClimberAvatarIcon } from '../../components/ui/AvatarSelector';
-import { PublicRoomSummary, getGameMeta } from '../../shared';
+import { GameObjectProp } from '../../components/design/DesignAssets';
 import { lobbyRealtime } from '../../lib/lobby-realtime';
+import { PublicRoomSummary, getGameMeta, GameId } from '../../shared';
 import {
   Users,
   RefreshCw,
-  DoorOpen,
-  Radio,
-  LogIn,
-  Crown,
   Search,
+  LogIn,
+  Plus,
+  Crown,
   ChevronLeft,
   ChevronRight,
+  Radio,
+  Gamepad2,
 } from 'lucide-react';
+
+interface RoomListProps {
+  onCreateRoom: () => void;
+  onJoinRoom: (room: PublicRoomSummary) => void;
+  removedCode?: string | null;
+}
+
+const ROOMS_PER_PAGE = 6;
 
 const GAME_MODE_LABELS: Record<string, string> = {
   classic: 'Klasik',
@@ -30,7 +42,13 @@ const GAME_MODE_LABELS: Record<string, string> = {
   'snake-hard': 'Ular Tangga Hard',
 };
 
-const ROOMS_PER_PAGE = 6;
+const GAME_FILTERS: { id: 'all' | GameId; label: string; emoji: string }[] = [
+  { id: 'all', label: 'Semua Room', emoji: '🌐' },
+  { id: 'uno', label: 'UNO', emoji: '🃏' },
+  { id: 'monopoli', label: 'Monopoli', emoji: '🎩' },
+  { id: 'ludo', label: 'Ludo', emoji: '🎲' },
+  { id: 'snake-ladder', label: 'Ular Tangga', emoji: '🐍' },
+];
 
 function timeAgo(ts: number): string {
   const diff = Math.max(0, Date.now() - ts);
@@ -56,36 +74,28 @@ function getStandaloneServerUrl(): string | null {
   return isLocal ? `http://${hostname || 'localhost'}:4000` : null;
 }
 
-interface RoomListProps {
-  onCreateRoom: () => void;
-  onJoinRoom: (room: PublicRoomSummary) => void;
-  removedCode?: string | null;
-}
-
 export const RoomList: React.FC<RoomListProps> = ({
   onCreateRoom,
   onJoinRoom,
   removedCode,
 }) => {
   const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [gameFilter, setGameFilter] = useState<string>('all');
-  const [page, setPage] = useState(1);
+  const [gameFilter, setGameFilter] = useState<'all' | GameId>('all');
+  const [page, setPage] = useState(0);
 
   const fetchRooms = useCallback(async (silent = false) => {
     if (!silent) setIsRefreshing(true);
     try {
       const merged = new Map<string, PublicRoomSummary>();
 
-      // 1. Primary Next.js / MySQL + Memory API
       const apiPromise = fetch('/api/rooms', { cache: 'no-store' })
         .then(async (res) => (res.ok ? res.json() : null))
         .catch(() => null);
 
-      // 2. Standalone Socket.IO game-server (when running locally or configured)
       const standaloneUrl = getStandaloneServerUrl();
       const standalonePromise = standaloneUrl
         ? (() => {
@@ -117,19 +127,20 @@ export const RoomList: React.FC<RoomListProps> = ({
       if (!apiData?.success && !standaloneData?.success) {
         setFetchError('Tidak dapat memuat daftar room saat ini.');
       } else {
-        const list = Array.from(merged.values()).sort((a, b) => b.createdAt - a.createdAt);
+        const list = Array.from(merged.values()).sort(
+          (a, b) => (b.createdAt || 0) - (a.createdAt || 0)
+        );
         setRooms(list);
-        setLastUpdated(Date.now());
         setFetchError(null);
       }
     } catch {
       setFetchError('Tidak dapat terhubung ke server room.');
     } finally {
+      setIsLoading(false);
       if (!silent) setTimeout(() => setIsRefreshing(false), 300);
     }
   }, []);
 
-  // Poll every 5s + subscribe to instant Supabase lobby broadcasts
   useEffect(() => {
     fetchRooms(true);
     const interval = setInterval(() => fetchRooms(true), 5000);
@@ -146,7 +157,6 @@ export const RoomList: React.FC<RoomListProps> = ({
     };
   }, [fetchRooms]);
 
-  // Remove stale room immediately if JoinRoomModal reported 404
   useEffect(() => {
     if (removedCode) {
       setRooms((prev) => prev.filter((r) => r.code !== removedCode));
@@ -158,304 +168,263 @@ export const RoomList: React.FC<RoomListProps> = ({
     return rooms.filter((r) => {
       if (gameFilter !== 'all' && r.gameId !== gameFilter) return false;
       if (!q) return true;
+      const meta = getGameMeta(r.gameId);
       return (
         r.name.toLowerCase().includes(q) ||
         r.code.toLowerCase().includes(q) ||
-        (r.hostNickname || '').toLowerCase().includes(q)
+        (r.hostNickname || '').toLowerCase().includes(q) ||
+        meta.title.toLowerCase().includes(q)
       );
     });
-  }, [rooms, searchQuery, gameFilter]);
+  }, [rooms, gameFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ROOMS_PER_PAGE));
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const visibleRooms = useMemo(
-    () => filteredRooms.slice((page - 1) * ROOMS_PER_PAGE, page * ROOMS_PER_PAGE),
-    [filteredRooms, page]
+  const currentPage = Math.min(page, totalPages - 1);
+  const pagedRooms = useMemo(
+    () =>
+      filteredRooms.slice(
+        currentPage * ROOMS_PER_PAGE,
+        (currentPage + 1) * ROOMS_PER_PAGE
+      ),
+    [filteredRooms, currentPage]
   );
 
-  const joinableCount = rooms.filter((r) => r.playerCount < r.maxPlayers).length;
-
   return (
-    <section className="w-full py-10 sm:py-12 px-3 sm:px-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-5 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3.5">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black uppercase tracking-wider mb-2">
-            <Radio className="w-3.5 h-3.5 animate-pulse" />
-            Live Room List
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Room Aktif Saat Ini
+    <section className="space-y-6">
+      {/* Section Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <StatusBadge tone="green" pulse icon={<Radio className="w-3.5 h-3.5" />}>
+            Live Party Room Browser
+          </StatusBadge>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#26324A] tracking-tight">
+            Gabung <span className="text-[#20B981]">Room Terbuka</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Pilih room yang sudah dibuat lalu klik <strong className="text-emerald-300">Join Room</strong> untuk langsung bergabung.
-            {lastUpdated && (
-              <span className="ml-1.5 text-slate-500">
-                • Update{' '}
-                {new Date(lastUpdated).toLocaleTimeString('id-ID', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })}
-              </span>
-            )}
+          <p className="text-sm sm:text-base text-[#566582] font-semibold max-w-2xl">
+            Lihat daftar room yang sedang menunggu pemain dan langsung klik{' '}
+            <strong className="text-[#287BFA]">Gabung</strong> tanpa repot mengetik kode manual!
           </p>
         </div>
 
-        {/* Search, Filter & Refresh Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:flex-initial min-w-[175px]">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Cari nama / kode room..."
-              className="w-full sm:w-48 pl-8 pr-3 py-1.5 rounded-xl bg-surface-elevated border border-slate-700/80 text-xs font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
-            />
-          </div>
-
-          <select
-            value={gameFilter}
-            onChange={(e) => {
-              setGameFilter(e.target.value);
-              setPage(1);
-            }}
-            aria-label="Filter game room"
-            className="px-3 py-1.5 rounded-xl bg-surface-elevated border border-slate-700/80 text-xs font-bold text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer"
-          >
-            <option value="all">Semua Game ({rooms.length})</option>
-            <option value="uno">🃏 UNO Party</option>
-            <option value="monopoli">🎩 Monopoli</option>
-            <option value="ludo">🎲 Ludo Party</option>
-            <option value="snake-ladder">🐍 Ular Tangga</option>
-          </select>
-
-          <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1.5 rounded-xl">
-            <Users className="w-3.5 h-3.5" />
-            {joinableCount} Tersedia
-          </span>
-
+        <div className="flex items-center gap-2.5 self-start md:self-auto">
           <Button
+            tone="playful"
             variant="secondary"
             size="sm"
-            onClick={() => fetchRooms()}
+            onClick={() => fetchRooms(false)}
             icon={
               <RefreshCw
-                className={`w-3.5 h-3.5 text-indigo-400 ${isRefreshing ? 'animate-spin' : ''}`}
+                className={`w-4 h-4 text-[#287BFA] ${isRefreshing ? 'animate-spin' : ''}`}
               />
             }
-            className="font-bold text-xs"
           >
-            Refresh
+            Muat Ulang
+          </Button>
+          <Button
+            tone="playful"
+            variant="primary"
+            size="sm"
+            onClick={onCreateRoom}
+            icon={<Plus className="w-4 h-4" />}
+          >
+            Buat Room Baru
           </Button>
         </div>
       </div>
 
-      {/* Error banner (fetch-level) */}
-      {fetchError && rooms.length === 0 && (
-        <div className="p-6 rounded-2xl bg-surface border border-slate-800 text-center mb-4">
-          <p className="text-sm text-slate-400 font-semibold">{fetchError}</p>
+      {/* Filter & Search Bar Card */}
+      <div className="rounded-3xl bg-white border-2 border-[#D5E3FA] p-3.5 sm:p-4 shadow-[0_6px_0_0_#D5E3FA] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-[#7B8AA6] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(0);
+            }}
+            placeholder="Cari nama room, kode 5 digit, atau host..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[#F3F7FE] border-2 border-[#D5E3FA] text-sm font-bold text-[#26324A] placeholder-[#7B8AA6] focus:outline-none focus:border-[#287BFA] focus:bg-white transition-colors"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {GAME_FILTERS.map((f) => {
+            const active = gameFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => {
+                  setGameFilter(f.id);
+                  setPage(0);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer border-2 ${
+                  active
+                    ? 'bg-[#287BFA] border-[#1B64D8] text-white shadow-[0_3px_0_0_#1554BD]'
+                    : 'bg-[#F3F7FE] border-transparent text-[#566582] hover:text-[#26324A] hover:border-[#D5E3FA]'
+                }`}
+              >
+                <span>{f.emoji}</span>
+                <span>{f.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {fetchError && rooms.length === 0 && !isLoading && (
+        <div className="rounded-2xl bg-[#FFF3E6] border-2 border-[#FFD3AC] px-4 py-3 text-xs font-bold text-[#D46000]">
+          {fetchError}
+        </div>
+      )}
+
+      {/* Room Cards Grid */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[0, 1, 2].map((skeleton) => (
+            <div
+              key={skeleton}
+              className="h-48 rounded-3xl bg-white border-2 border-[#D5E3FA] animate-pulse p-5"
+            />
+          ))}
+        </div>
+      ) : pagedRooms.length === 0 ? (
+        <div className="rounded-3xl bg-white border-2 border-dashed border-[#B6CEF5] p-8 sm:p-10 text-center flex flex-col items-center justify-center gap-4 shadow-[0_8px_22px_-8px_rgba(38,50,74,0.08)]">
+          <GameObjectProp kind="chest" alt="Belum ada room" size={72} />
+          <div className="space-y-1 max-w-md">
+            <h3 className="font-display text-xl font-bold text-[#26324A]">
+              {rooms.length === 0
+                ? 'Belum Ada Party Room Aktif'
+                : 'Room Tidak Ditemukan'}
+            </h3>
+            <p className="text-xs sm:text-sm font-semibold text-[#566582]">
+              {rooms.length === 0
+                ? 'Jadilah host pertama! Buat room dan bagikan kode ke teman atau ajak Bot AI bermain.'
+                : 'Coba ubah filter permainan atau kata kunci pencarianmu.'}
+            </p>
+          </div>
           <Button
-            variant="secondary"
-            size="sm"
-            className="mt-3 font-bold text-xs"
-            onClick={() => fetchRooms()}
+            tone="playful"
+            variant="orange"
+            size="md"
+            onClick={onCreateRoom}
+            icon={<Gamepad2 className="w-4 h-4" />}
           >
-            Coba Lagi
+            Buat Room Pertama
           </Button>
         </div>
-      )}
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {pagedRooms.map((room, idx) => {
+            const meta = getGameMeta(room.gameId);
+            const isFull = room.playerCount >= room.maxPlayers;
+            const modeLabel = GAME_MODE_LABELS[room.gameMode] || room.gameMode;
 
-      {/* Empty state */}
-      {filteredRooms.length === 0 && !fetchError && (
-        <div className="p-7 rounded-3xl bg-surface/60 border border-dashed border-slate-700/80 text-center">
-          <span className="text-3xl block mb-2">🚪</span>
-          <p className="text-sm sm:text-base font-black text-white mb-1">
-            {rooms.length === 0
-              ? 'Belum ada room aktif saat ini'
-              : 'Tidak ada room yang cocok dengan pencarianmu'}
-          </p>
-          <p className="text-xs text-slate-400 mb-4">
-            {rooms.length === 0
-              ? 'Jadilah host pertama! Buat room, lalu teman-temanmu bisa menemukan roommu di daftar ini.'
-              : 'Coba ubah filter game atau hapus kata kunci pencarian.'}
-          </p>
-          {rooms.length === 0 ? (
-            <Button
-              variant="orange"
-              size="sm"
-              glow
-              onClick={onCreateRoom}
-              icon={<DoorOpen className="w-4 h-4" />}
-              className="font-black text-xs"
-            >
-              Buat Room Sekarang
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setSearchQuery('');
-                setGameFilter('all');
-              }}
-              className="font-bold text-xs"
-            >
-              Reset Filter
-            </Button>
-          )}
+            return (
+              <motion.div
+                key={room.code}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.04 }}
+                className="rounded-3xl bg-white border-2 border-[#C7D8F4] hover:border-[#287BFA] p-5 flex flex-col justify-between gap-4 shadow-[0_8px_20px_-6px_rgba(38,50,74,0.09),0_5px_0_0_#D5E3FA] transition-all"
+              >
+                {/* Header */}
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-[#EAF3FF] border-2 border-[#B6CEF5] flex items-center justify-center text-2xl shrink-0">
+                        {meta.emoji}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-display text-base sm:text-lg font-bold text-[#26324A] truncate">
+                          {room.name}
+                        </h3>
+                        <p className="text-xs font-extrabold text-[#287BFA] truncate">
+                          {meta.title} • {modeLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="inline-block px-2.5 py-1 rounded-xl bg-[#FFF3E6] border border-[#FFD3AC] text-[#D46000] font-mono font-black text-xs tracking-wider">
+                        #{room.code}
+                      </span>
+                      <span className="block text-[10px] font-bold text-[#7B8AA6] mt-0.5">
+                        {timeAgo(room.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Host & Players Stack */}
+                  <div className="rounded-2xl bg-[#F3F7FE] border border-[#D5E3FA] p-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center -space-x-2">
+                        {(room.playersPreview || []).slice(0, 4).map((p, i) => (
+                          <div
+                            key={`${room.code}-${i}`}
+                            className="rounded-xl border-2 border-white bg-white shadow-sm overflow-hidden"
+                          >
+                            <ClimberAvatarIcon avatar={p.avatar} size={28} />
+                          </div>
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-bold text-[#566582] truncate inline-flex items-center gap-1">
+                        <Crown className="w-3 h-3 text-[#FF8A26] shrink-0" />
+                        {room.hostNickname || 'Host'}
+                      </span>
+                    </div>
+
+                    <StatusBadge
+                      tone={isFull ? 'orange' : 'green'}
+                      icon={<Users className="w-3 h-3" />}
+                    >
+                      {room.playerCount}/{room.maxPlayers}
+                    </StatusBadge>
+                  </div>
+                </div>
+
+                {/* Join CTA */}
+                <Button
+                  tone="playful"
+                  variant={isFull ? 'secondary' : 'primary'}
+                  size="sm"
+                  disabled={isFull}
+                  onClick={() => onJoinRoom(room)}
+                  icon={<LogIn className="w-4 h-4" />}
+                  className="w-full"
+                >
+                  {isFull ? 'Room Penuh' : 'Gabung Sekarang'}
+                </Button>
+              </motion.div>
+            );
+          })}
         </div>
       )}
 
-      {/* Compact Room Grid */}
-      {visibleRooms.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-            {visibleRooms.map((room) => {
-              const meta = getGameMeta(room.gameId);
-              const isFull = room.playerCount >= room.maxPlayers;
-
-              return (
-                <div
-                  key={room.code}
-                  className={`p-4 rounded-2xl bg-surface border transition-all duration-200 flex flex-col justify-between ${
-                    isFull
-                      ? 'border-slate-800 opacity-75'
-                      : 'border-slate-700/80 hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-500/10'
-                  }`}
-                >
-                  <div>
-                    {/* Top Row: Game Icon, Room Name & Status */}
-                    <div className="flex items-start justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xl p-2 rounded-xl bg-surface-elevated border border-slate-700 shrink-0">
-                          {meta.emoji}
-                        </span>
-                        <div className="min-w-0">
-                          <h4 className="text-sm font-black text-white truncate">{room.name}</h4>
-                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
-                            <span className="truncate">{meta.title}</span>
-                            <span>•</span>
-                            <span className="text-amber-300 font-mono">#{room.code}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${
-                          isFull
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                        }`}
-                      >
-                        {isFull ? 'Penuh' : 'Terbuka'}
-                      </span>
-                    </div>
-
-                    {/* Meta Row */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-400 mb-3">
-                      {room.hostNickname && (
-                        <span className="flex items-center gap-1 text-slate-300">
-                          <Crown className="w-3 h-3 text-amber-400 shrink-0" />
-                          <span className="truncate max-w-[100px]">{room.hostNickname}</span>
-                        </span>
-                      )}
-                      <span className="px-2 py-0.5 rounded-md bg-slate-800/90 text-slate-300 text-[10px]">
-                        {GAME_MODE_LABELS[room.gameMode] || room.gameMode}
-                      </span>
-                      <span className="text-slate-500 text-[10px]">{timeAgo(room.createdAt)}</span>
-                    </div>
-
-                    {/* Players Avatar Preview Strip */}
-                    <div className="flex items-center justify-between bg-surface-elevated/60 border border-slate-800/80 rounded-xl px-2.5 py-2">
-                      <div className="flex items-center -space-x-1.5">
-                        {room.playersPreview && room.playersPreview.length > 0 ? (
-                          room.playersPreview.map((p, idx) => (
-                            <div
-                              key={`${room.code}-p-${idx}`}
-                              title={`${p.nickname}${p.isHost ? ' (Host)' : ''}`}
-                              className="ring-2 ring-surface rounded-full"
-                            >
-                              <ClimberAvatarIcon avatar={p.avatar} size={24} shape="circle" />
-                            </div>
-                          ))
-                        ) : (
-                          <Users className="w-4 h-4 text-indigo-400" />
-                        )}
-                      </div>
-
-                      <span className="text-xs font-black flex items-center gap-1">
-                        <span className={isFull ? 'text-rose-300' : 'text-emerald-300'}>
-                          {room.playerCount}/{room.maxPlayers}
-                        </span>
-                        <span className="text-slate-400 font-semibold text-[11px]">pemain</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Join Action */}
-                  <div className="pt-3 mt-3 border-t border-slate-800/80">
-                    {isFull ? (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled
-                        className="w-full font-black text-xs opacity-60 cursor-not-allowed bg-slate-800 text-slate-400 border-slate-700"
-                      >
-                        Room Penuh
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        glow
-                        onClick={() => onJoinRoom(room)}
-                        icon={<LogIn className="w-3.5 h-3.5" />}
-                        className="w-full font-black text-xs"
-                      >
-                        Join Room
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Pagination Bar when > 6 active rooms */}
-          {totalPages > 1 && (
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                aria-label="Halaman room sebelumnya"
-                className="p-2 rounded-xl bg-surface-elevated border border-slate-700 text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs font-bold text-slate-400 px-2">
-                {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                aria-label="Halaman room berikutnya"
-                className="p-2 rounded-xl bg-surface-elevated border border-slate-700 text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-        </>
+      {/* Pagination Footer */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-xs font-extrabold text-[#566582] mr-1">
+            Halaman {currentPage + 1} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={currentPage === 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border-2 border-[#D5E3FA] text-xs font-extrabold text-[#26324A] hover:border-[#287BFA] disabled:opacity-40 cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" /> Prev
+          </button>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#287BFA] border-2 border-[#1B64D8] text-xs font-extrabold text-white shadow-[0_3px_0_0_#1554BD] disabled:opacity-40 cursor-pointer"
+          >
+            Next <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
     </section>
   );

@@ -28,12 +28,14 @@ interface HiddenTeamRulesModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: HiddenTeamRulesTab;
+  tone?: 'dark' | 'playful';
 }
 
 export const HiddenTeamRulesModal: React.FC<HiddenTeamRulesModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'flow',
+  tone = 'dark',
 }) => {
   const [activeTab, setActiveTab] = useState<HiddenTeamRulesTab>(initialTab);
 
@@ -176,9 +178,10 @@ export const HiddenTeamRulesModal: React.FC<HiddenTeamRulesModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      tone={tone}
       title="🕵️ Panduan Lengkap Hidden Team: Secret Role"
     >
-      <div className="p-4 sm:p-6 space-y-5 text-slate-200 text-xs sm:text-sm max-h-[78vh] overflow-y-auto pr-2">
+      <div className={`space-y-5 text-xs sm:text-sm ${tone === 'playful' ? 'bg-[#171E34] text-slate-200 p-4 rounded-2xl border border-[#D5E3FA]' : 'text-slate-200'}`}>
         {/* Navigation Tabs */}
         <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-surface-elevated/90 border border-slate-700/80 backdrop-blur-md">
           <button

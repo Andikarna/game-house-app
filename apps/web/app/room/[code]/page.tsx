@@ -6,11 +6,16 @@ const RoomContainer = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="min-h-screen bg-background text-white flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-indigo-600/30 border border-indigo-500/50 flex items-center justify-center animate-pulse mb-3">
-          <span className="text-xl">🎮</span>
+      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-4">
+        <div className="w-16 h-16 rounded-3xl bg-white border-2 border-[#C7D8F4] shadow-[0_6px_0_0_#D5E3FA] flex items-center justify-center animate-bounce mb-4">
+          <span className="text-3xl">🎮</span>
         </div>
-        <p className="text-slate-400 text-sm font-semibold animate-pulse">Entering Game Room...</p>
+        <p className="font-display text-lg font-bold text-[#26324A]">
+          Memasuki Room GameHouse...
+        </p>
+        <p className="text-xs font-bold text-[#566582] mt-1">
+          Menyiapkan arena bermain
+        </p>
       </div>
     ),
   }

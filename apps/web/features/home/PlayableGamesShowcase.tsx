@@ -1,489 +1,458 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { GameId } from '@gamehouse/shared';
+import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge, StatusBadgeTone } from '../../components/ui/StatusBadge';
+import { GameId } from '@gamehouse/shared';
+import { HiddenTeamRulesModal } from '../games/hidden-team/components/HiddenTeamRulesModal';
+import { GameObjectProp, GameObjectKind } from '../../components/design/DesignAssets';
 import {
-  Play,
   Users,
+  Sparkles,
+  BookOpen,
   Wrench,
   Clock,
-  BookOpen,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
+  Play,
 } from 'lucide-react';
-import {
-  HiddenTeamRulesModal,
-  HiddenTeamRulesTab,
-} from '../games/hidden-team/components/HiddenTeamRulesModal';
 
-interface PlayableGamesProps {
+interface PlayableGamesShowcaseProps {
   onSelectGame: (gameId: GameId) => void;
 }
 
-type FilterTab = 'all' | 'playable' | 'board' | 'party' | 'upcoming';
+type FilterId = 'all' | GameId;
+type GameStatus = 'playable' | 'maintenance' | 'coming-soon';
 
-interface GameCardConfig {
+interface ShowcaseGame {
   id: GameId;
   title: string;
-  emoji: string;
   subtitle: string;
   description: string;
-  banner: string;
+  emoji: string;
   players: string;
-  categoryGroup: 'board' | 'party';
-  status: 'playable' | 'maintenance' | 'coming-soon';
-  accentGradient: string;
-  borderClass: string;
-  subtitleColor: string;
-  chips: string[];
-  ctaLabel: string;
-  hasRulesModal?: boolean;
+  category: string;
+  banner: string;
+  status: GameStatus;
+  objectProp: GameObjectKind;
+  accentHex: string;
+  tone: 'blue' | 'purple' | 'orange' | 'green' | 'pink';
+  badgeText: string;
+  buttonVariant: 'primary' | 'orange' | 'success' | 'purple' | 'pink';
 }
 
+/** Maximum cards visible per page (4 columns x 2 rows on desktop). */
 const PAGE_SIZE = 8;
 
-const GAMES_LIST: GameCardConfig[] = [
-  {
-    id: 'uno',
-    title: 'UNO Party Arena',
-    emoji: '🃏',
-    subtitle: 'Kartu Foil 3D & Efek VFX',
-    description: 'Pertarungan kartu hingga 10 pemain! Wild +4, Turbo Stack, Chaos 7-0, & leaderboard.',
-    banner: '/assets/gameplay/uno_party_banner.jpg',
-    players: '4-10 Pemain',
-    categoryGroup: 'party',
-    status: 'playable',
-    accentGradient: 'from-rose-500 via-amber-400 to-cyan-400',
-    borderClass: 'border-rose-500/40 hover:border-rose-400',
-    subtitleColor: 'text-rose-300',
-    chips: ['Classic', 'Turbo +2/+4', 'Chaos 7-0'],
-    ctaLabel: 'Buat Room UNO',
-  },
+const GAMES: ShowcaseGame[] = [
   {
     id: 'monopoli',
     title: 'Monopoli Nusantara',
+    subtitle: '40 Petak Kota & Aset',
+    description:
+      'Beli kota ikonik Nusantara, bangun rumah & hotel, lelang properti seru, hingga trade aset bareng teman!',
     emoji: '🎩',
-    subtitle: 'Beli Kota Rupiah & Hotel',
-    description: 'Papan 40 petak Nusantara! Lelang properti, bangun hotel, gadai & negosiasi trade.',
+    players: '4–6 Pemain',
+    category: 'Strategy Board',
     banner: '/assets/gameplay/monopoli_party_banner.jpg',
-    players: '4-6 Pemain',
-    categoryGroup: 'board',
     status: 'playable',
-    accentGradient: 'from-amber-500 via-yellow-400 to-emerald-400',
-    borderClass: 'border-amber-500/40 hover:border-amber-400',
-    subtitleColor: 'text-amber-300',
-    chips: ['Klasik Rp 1,5Jt', 'Mode Cepat', 'Lelang & Trade'],
-    ctaLabel: 'Buat Room Monopoli',
+    objectProp: 'coins',
+    accentHex: '#FF8A26',
+    tone: 'orange',
+    badgeText: 'TERSEDIA',
+    buttonVariant: 'orange',
+  },
+  {
+    id: 'uno',
+    title: 'UNO Party Arena',
+    subtitle: 'Kartu Foil & Chaos 7-0',
+    description:
+      'Pertarungan kartu hingga 10 pemain! Tumpuk Wild +4, kejar tombol UNO, dan kuasai leaderboard global.',
+    emoji: '🃏',
+    players: '4–10 Pemain',
+    category: 'Party Card',
+    banner: '/assets/gameplay/uno_party_banner.jpg',
+    status: 'playable',
+    objectProp: 'starsConfetti',
+    accentHex: '#FF6B9A',
+    tone: 'pink',
+    badgeText: 'POPULER',
+    buttonVariant: 'pink',
   },
   {
     id: 'ludo',
     title: 'Ludo Party',
+    subtitle: 'Mode 4 & 6 Board',
+    description:
+      'Lempar dadu 3D, keluarkan bidak dari markas, tendang lawan di tengah jalan, dan rebut mahkota juara!',
     emoji: '🎲',
-    subtitle: 'Papan Klasik & Dadu 3D',
-    description: 'Lempar dadu 6 untuk keluar base, tendang bidak lawan & kejar petak finis!',
+    players: '2–6 Pemain',
+    category: 'Classic Board',
     banner: '/assets/gameplay/ludo_party_banner.jpg',
-    players: '2-6 Pemain',
-    categoryGroup: 'board',
     status: 'playable',
-    accentGradient: 'from-blue-500 via-indigo-500 to-purple-500',
-    borderClass: 'border-indigo-500/40 hover:border-indigo-400',
-    subtitleColor: 'text-indigo-300',
-    chips: ['Dadu 3D', 'Classic 4 Bidak', 'Quick 2 Bidak'],
-    ctaLabel: 'Buat Room Ludo',
+    objectProp: 'dice',
+    accentHex: '#287BFA',
+    tone: 'blue',
+    badgeText: 'SIAP MAIN',
+    buttonVariant: 'primary',
   },
   {
     id: 'snake-ladder',
     title: 'Ular Tangga 2.5D',
+    subtitle: 'Papan Balap 1–100',
+    description:
+      'Naiki tangga kejayaan atau tergelincir ular raksasa di arena 2.5D dengan mode Klasik, Cepat, dan Evolusi!',
     emoji: '🐍',
-    subtitle: 'Ular Hidup & Efek Naik Tangga',
-    description: 'Balapan seru 1–100 bersama hingga 6 pemain dengan animasi 2.5D & mode evolusi.',
+    players: '2–6 Pemain',
+    category: '2.5D Race',
     banner: '/assets/gameplay/snake_ladder_banner.jpg',
-    players: '2-6 Pemain',
-    categoryGroup: 'board',
     status: 'playable',
-    accentGradient: 'from-emerald-500 via-teal-400 to-amber-400',
-    borderClass: 'border-emerald-500/40 hover:border-emerald-400',
-    subtitleColor: 'text-emerald-300',
-    chips: ['Klasik 100', 'Mode Cepat', 'Mode Sulit 🔥'],
-    ctaLabel: 'Buat Room Ular Tangga',
+    objectProp: 'trophy',
+    accentHex: '#20B981',
+    tone: 'green',
+    badgeText: 'SIAP MAIN',
+    buttonVariant: 'success',
   },
   {
     id: 'panjat-pinang',
     title: 'Panjat Pinang Battle',
+    subtitle: 'Lomba Tiang Licin 17-an',
+    description:
+      'Jaga keseimbangan di atas tiang berlumur oli, gunakan skill Iron Grip, dan rebut hadiah di puncak!',
     emoji: '🌴',
-    subtitle: 'Lomba Panjat Tiang 17-an',
-    description: 'Jaga keseimbangan di tiang oli licin, pasang jebakan & rebut hadiah puncak!',
+    players: '2–8 Pemain',
+    category: 'Arcade Climb',
     banner: '/assets/gameplay/panjat_pinang_battle_banner.jpg',
-    players: '2-8 Pemain',
-    categoryGroup: 'party',
     status: 'maintenance',
-    accentGradient: 'from-amber-500 via-orange-500 to-amber-600',
-    borderClass: 'border-amber-500/35 hover:border-amber-400/60',
-    subtitleColor: 'text-amber-300',
-    chips: ['6 Skill Taktis', '3 Mode Lomba'],
-    ctaLabel: 'Sedang Maintenance',
+    objectProp: 'crown',
+    accentHex: '#FF8A26',
+    tone: 'orange',
+    badgeText: 'MAINTENANCE',
+    buttonVariant: 'orange',
   },
   {
     id: 'impostor-desa',
     title: "I'amPostor",
+    subtitle: 'Tebak Kata Pedesaan',
+    description:
+      'Semua warga memegang kata rahasia kecuali penyusup! Diskusikan dan voting impostor sebelum terlambat.',
     emoji: '🌾',
-    subtitle: 'Social Deduction Pedesaan',
-    description: 'Satu kata rahasia desa, beri petunjuk bergiliran, & tangkap impostor sebelum menebak!',
+    players: '4–6 Pemain',
+    category: 'Social Deduction',
     banner: '/assets/gameplay/impostor_desa_banner.jpg',
-    players: '4-6 Pemain',
-    categoryGroup: 'party',
     status: 'coming-soon',
-    accentGradient: 'from-emerald-500 via-teal-400 to-sky-400',
-    borderClass: 'border-sky-500/35 hover:border-sky-400/60',
-    subtitleColor: 'text-emerald-300',
-    chips: ['Kata Rahasia', 'Voting & Revote'],
-    ctaLabel: 'Coming Soon',
+    objectProp: 'chest',
+    accentHex: '#20B981',
+    tone: 'green',
+    badgeText: 'COMING SOON',
+    buttonVariant: 'success',
   },
   {
     id: 'hidden-team',
-    title: 'Hidden Team: Secret Role',
+    title: 'Hidden Team',
+    subtitle: 'Dewan Peran Rahasia',
+    description:
+      '6 pemain dalam dewan rahasia penuh manipulasi suara, penukaran peran taktis, dan perang faksi!',
     emoji: '🕵️',
-    subtitle: 'Dewan Rahasia 3 Faksi',
-    description: 'Enam pemain, 3 tim rahasia (Red/Blue/Neutral), 6 role unik & voting dewan.',
+    players: 'Tepat 6 Pemain',
+    category: 'Secret Role',
     banner: '/assets/gameplay/hidden_team_banner.jpg',
-    players: '6 Pemain',
-    categoryGroup: 'party',
     status: 'coming-soon',
-    accentGradient: 'from-rose-500 via-purple-500 to-indigo-500',
-    borderClass: 'border-purple-500/35 hover:border-purple-400/60',
-    subtitleColor: 'text-rose-300',
-    chips: ['3 Tim', '6 Secret Roles'],
-    ctaLabel: 'Coming Soon',
-    hasRulesModal: true,
+    objectProp: 'crown',
+    accentHex: '#A855F7',
+    tone: 'purple',
+    badgeText: 'COMING SOON',
+    buttonVariant: 'purple',
   },
 ];
 
-export const PlayableGamesShowcase: React.FC<PlayableGamesProps> = ({ onSelectGame }) => {
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
-  const [page, setPage] = useState(1);
-  const [isHiddenTeamRulesOpen, setIsHiddenTeamRulesOpen] = useState(false);
-  const [hiddenTeamRulesTab, setHiddenTeamRulesTab] = useState<HiddenTeamRulesTab>('flow');
+const FILTER_OPTIONS: { id: FilterId; label: string; emoji: string; tag?: string }[] = [
+  { id: 'all', label: `Semua (${GAMES.length})`, emoji: '🎮' },
+  { id: 'monopoli', label: 'Monopoli', emoji: '🎩' },
+  { id: 'uno', label: 'UNO Party', emoji: '🃏' },
+  { id: 'ludo', label: 'Ludo Party', emoji: '🎲' },
+  { id: 'snake-ladder', label: 'Ular Tangga', emoji: '🐍' },
+  { id: 'panjat-pinang', label: 'Panjat Pinang', emoji: '🌴', tag: 'MAINT' },
+  { id: 'impostor-desa', label: "I'amPostor", emoji: '🌾', tag: 'SOON' },
+  { id: 'hidden-team', label: 'Hidden Team', emoji: '🕵️', tag: 'SOON' },
+];
 
-  const openHiddenTeamRules = (tab: HiddenTeamRulesTab = 'flow') => {
-    setHiddenTeamRulesTab(tab);
-    setIsHiddenTeamRulesOpen(true);
-  };
+export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
+  onSelectGame,
+}) => {
+  const [selectedFilter, setSelectedFilter] = useState<FilterId>('all');
+  const [page, setPage] = useState(0);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
 
-  const filteredGames = useMemo(() => {
-    switch (activeTab) {
-      case 'playable':
-        return GAMES_LIST.filter((g) => g.status === 'playable');
-      case 'board':
-        return GAMES_LIST.filter((g) => g.categoryGroup === 'board');
-      case 'party':
-        return GAMES_LIST.filter((g) => g.categoryGroup === 'party');
-      case 'upcoming':
-        return GAMES_LIST.filter((g) => g.status !== 'playable');
-      default:
-        return GAMES_LIST;
-    }
-  }, [activeTab]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredGames.length / PAGE_SIZE));
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const visibleGames = useMemo(
-    () => filteredGames.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [filteredGames, page]
+  const filteredGames = useMemo(
+    () =>
+      selectedFilter === 'all'
+        ? GAMES
+        : GAMES.filter((game) => game.id === selectedFilter),
+    [selectedFilter]
   );
 
-  const handleTabChange = (tab: FilterTab) => {
-    setActiveTab(tab);
-    setPage(1);
+  const totalPages = Math.max(1, Math.ceil(filteredGames.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pagedGames = useMemo(
+    () => filteredGames.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE),
+    [filteredGames, currentPage]
+  );
+
+  const handleSelectFilter = (filterId: FilterId) => {
+    setSelectedFilter(filterId);
+    setPage(0);
   };
 
-  const playableCount = GAMES_LIST.filter((g) => g.status === 'playable').length;
-  const upcomingCount = GAMES_LIST.filter((g) => g.status !== 'playable').length;
-
   return (
-    <section className="w-full py-10 sm:py-14 px-3 sm:px-8 max-w-7xl mx-auto relative">
-      {/* Subtle Ambient Glow */}
-      <div className="absolute top-1/4 left-10 w-80 h-80 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-10 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
-      {/* Header & Compact Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6 sm:mb-8">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black uppercase tracking-wider mb-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            🎮 Koleksi Mini-Game GameHouse
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            Pilih Game &amp;{' '}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-pink-400 to-indigo-400">
-              Main Bareng
-            </span>
+    <section className="space-y-6 sm:space-y-8">
+      {/* Section Header & Category Filter Strip */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="space-y-2.5">
+          <StatusBadge tone="blue" pulse icon={<Sparkles className="w-3.5 h-3.5" />}>
+            Koleksi Mini-Game Pilihan
+          </StatusBadge>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#26324A] tracking-tight">
+            Pilih Arena <span className="text-[#287BFA]">GameHouse</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl mt-1">
-            Mainkan <strong className="text-rose-300">UNO Party</strong>, <strong className="text-amber-300">Monopoli</strong>, <strong className="text-indigo-300">Ludo Party</strong>, &amp; <strong className="text-emerald-300">Ular Tangga 2.5D</strong> langsung di browser!
+          <p className="text-sm sm:text-base text-[#566582] font-semibold max-w-2xl">
+            Mainkan{' '}
+            <strong className="text-[#FF8A26]">Monopoli Nusantara</strong>,{' '}
+            <strong className="text-[#FF6B9A]">UNO Party</strong>,{' '}
+            <strong className="text-[#287BFA]">Ludo Party</strong>, dan{' '}
+            <strong className="text-[#20B981]">Ular Tangga 2.5D</strong> langsung di browser!
           </p>
         </div>
 
-        {/* Compact Single-Row Filter Pills + Pagination Indicator */}
-        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
-          <div className="inline-flex p-1 bg-surface-elevated/85 border border-slate-700/80 rounded-2xl backdrop-blur-md flex-wrap gap-1">
-            {[
-              { id: 'all' as FilterTab, label: `Semua (${GAMES_LIST.length})` },
-              { id: 'playable' as FilterTab, label: `🟢 Siap Main (${playableCount})` },
-              { id: 'board' as FilterTab, label: '🎲 Board' },
-              { id: 'party' as FilterTab, label: '🃏 Kartu & Party' },
-              { id: 'upcoming' as FilterTab, label: `🕒 Maint / Soon (${upcomingCount})` },
-            ].map((tab) => (
+        {/* Playful White Pill Bar for Filtering */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#D5E3FA]">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = selectedFilter === opt.id;
+            return (
               <button
-                key={tab.id}
+                key={opt.id}
                 type="button"
-                onClick={() => handleTabChange(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === tab.id
-                    ? 'bg-indigo-600 text-white shadow-glow-primary'
-                    : 'text-slate-400 hover:text-white'
+                onClick={() => handleSelectFilter(opt.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                  active
+                    ? 'bg-[#287BFA] text-white shadow-[0_3px_0_0_#1554BD]'
+                    : 'text-[#566582] hover:text-[#26324A] hover:bg-[#EAF3FF]'
                 }`}
               >
-                {tab.label}
+                <span>{opt.emoji}</span>
+                <span>{opt.label}</span>
+                {opt.tag && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
+                      active
+                        ? 'bg-white/25 text-white'
+                        : opt.tag === 'MAINT'
+                          ? 'bg-[#FFF3E6] text-[#D46000]'
+                          : 'bg-[#F5EDFF] text-[#8B35E0]'
+                    }`}
+                  >
+                    {opt.tag}
+                  </span>
+                )}
               </button>
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="inline-flex items-center gap-1 bg-surface-elevated/85 border border-slate-700/80 rounded-xl p-1">
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                aria-label="Halaman sebelumnya"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-[11px] font-black text-slate-300 px-1.5">
-                {page}/{totalPages}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                aria-label="Halaman berikutnya"
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          )}
+            );
+          })}
         </div>
       </div>
 
-      {/* Compact 4-Column Grid (Max 8 cards per page) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        {visibleGames.map((game) => {
-          const isPlayable = game.status === 'playable';
+      {/* 4-Column Compact Toy-Card Grid (max 8 per page) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {pagedGames.map((game, idx) => {
           const isMaintenance = game.status === 'maintenance';
           const isComingSoon = game.status === 'coming-soon';
+          const isBlocked = isMaintenance || isComingSoon;
+
+          const statusTone: StatusBadgeTone = isMaintenance
+            ? 'orange'
+            : isComingSoon
+              ? 'purple'
+              : game.tone;
 
           return (
-            <div
+            <motion.div
               key={game.id}
-              className={`group relative bg-surface border rounded-2xl overflow-hidden shadow-xl transition-all duration-300 flex flex-col justify-between ${
-                game.borderClass
-              } ${!isPlayable ? 'opacity-90' : ''}`}
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.1 }}
+              transition={{ duration: 0.25, delay: idx * 0.04 }}
+              className={`group rounded-3xl bg-white border-2 p-4 flex flex-col justify-between transition-all duration-200 ${
+                isBlocked
+                  ? 'border-[#D5E3FA] opacity-90'
+                  : 'border-[#C7D8F4] hover:border-[#287BFA] hover:-translate-y-1 shadow-[0_8px_22px_-6px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA]'
+              }`}
             >
-              {/* Top Gradient Accent Bar */}
-              <div className={`absolute top-0 inset-x-0 h-1 bg-gradient-to-r ${game.accentGradient} z-20`} />
-
-              <div className="flex flex-col flex-1">
-                {/* Compact Visual Banner */}
-                <div className="relative w-full h-36 bg-slate-950 overflow-hidden">
+              <div>
+                {/* Rounded Illustration Artwork Header */}
+                <div className="relative h-36 rounded-2xl overflow-hidden border-2 border-[#EAF3FF] bg-[#EAF3FF] mb-3.5">
                   <img
                     src={game.banner}
                     alt={game.title}
-                    className={`w-full h-full object-cover transition-transform duration-500 ${
-                      isPlayable
-                        ? 'group-hover:scale-105 opacity-95'
-                        : 'opacity-60 grayscale-[0.25]'
+                    className={`w-full h-full object-cover object-center transition-transform duration-500 ${
+                      isBlocked ? 'grayscale-[65%] brightness-75' : 'group-hover:scale-105'
                     }`}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/35 to-transparent z-10" />
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-transparent z-10 pointer-events-none" />
-
-                  {/* Maintenance / Coming Soon Center Pill */}
-                  {!isPlayable && (
-                    <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-[1px] flex items-center justify-center z-20 pointer-events-none">
-                      <span
-                        className={`px-3 py-1 rounded-full font-black text-[10px] uppercase tracking-wider shadow-lg flex items-center gap-1 border ${
-                          isMaintenance
-                            ? 'bg-amber-500 text-slate-950 border-amber-300'
-                            : 'bg-slate-900/90 text-sky-200 border-sky-400/50'
-                        }`}
-                      >
-                        {isMaintenance ? (
-                          <Wrench className="w-3 h-3" />
-                        ) : (
-                          <Clock className="w-3 h-3 text-sky-400" />
-                        )}
-                        {isMaintenance ? 'Maintenance' : 'Coming Soon'}
-                      </span>
-                    </div>
-                  )}
 
                   {/* Top Badges */}
-                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-20">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider backdrop-blur-md shadow flex items-center gap-1 ${
-                        isPlayable
-                          ? 'bg-emerald-500/90 text-white'
-                          : isMaintenance
-                          ? 'bg-amber-500 text-slate-950'
-                          : 'bg-sky-500/90 text-white'
-                      }`}
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
+                    <StatusBadge
+                      tone={statusTone}
+                      pulse={!isBlocked}
+                      icon={
+                        isMaintenance ? (
+                          <Wrench className="w-3 h-3" />
+                        ) : isComingSoon ? (
+                          <Clock className="w-3 h-3" />
+                        ) : undefined
+                      }
+                      className="text-[10px] py-0.5 px-2 bg-white/95"
                     >
-                      {isPlayable && <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />}
-                      {isPlayable ? 'Siap' : isMaintenance ? 'Maint' : 'Soon'}
-                    </span>
+                      {game.badgeText}
+                    </StatusBadge>
 
-                    <span className="px-2 py-0.5 rounded-full bg-slate-950/80 text-slate-200 text-[10px] font-bold backdrop-blur-md border border-white/15 flex items-center gap-1">
-                      <Users className="w-2.5 h-2.5 text-indigo-300" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 border border-[#D5E3FA] text-[#26324A] text-[10px] font-extrabold shadow-sm">
+                      <Users className="w-3 h-3 text-[#287BFA]" />
                       {game.players}
                     </span>
                   </div>
 
-                  {/* Bottom Title over Banner */}
-                  <div className="absolute bottom-2 left-3 right-3 z-20 flex items-center gap-1.5">
-                    <span className="text-xl drop-shadow">{game.emoji}</span>
-                    <h3 className="text-base font-black text-white tracking-tight truncate drop-shadow">
-                      {game.title}
-                    </h3>
+                  {/* Blocked Banner Overlay */}
+                  {isBlocked && (
+                    <div className="absolute inset-0 bg-[#26324A]/35 flex items-center justify-center p-2">
+                      <span
+                        className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border-2 bg-white shadow-md ${
+                          isMaintenance
+                            ? 'text-[#D46000] border-[#FFD3AC]'
+                            : 'text-[#8B35E0] border-[#DFC4FE]'
+                        }`}
+                      >
+                        {isMaintenance ? 'Dalam Perbaikan' : 'Segera Hadir'}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Floating Corner 3D Prop */}
+                  {!isBlocked && (
+                    <div className="absolute -bottom-1 -right-1 bg-white/95 rounded-tl-2xl p-1.5 border-t-2 border-l-2 border-[#EAF3FF] shadow-sm">
+                      <GameObjectProp kind={game.objectProp} alt="" size={30} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Title & Category */}
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg leading-none shrink-0">{game.emoji}</span>
+                      <h3 className="font-display text-base sm:text-lg font-bold text-[#26324A] truncate">
+                        {game.title}
+                      </h3>
+                    </div>
+                    <p
+                      className="text-[11px] font-extrabold mt-0.5 truncate"
+                      style={{ color: isBlocked ? '#7B8AA6' : game.accentHex }}
+                    >
+                      {game.subtitle}
+                    </p>
                   </div>
                 </div>
 
-                {/* Compact Body */}
-                <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <p className={`text-[11px] font-bold truncate mb-1 ${game.subtitleColor}`}>
-                      {game.subtitle}
-                    </p>
-                    <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2 min-h-[34px]">
-                      {game.description}
-                    </p>
-                  </div>
+                <p className="text-xs text-[#566582] font-semibold leading-relaxed line-clamp-2 mb-3">
+                  {game.description}
+                </p>
 
-                  {/* Compact Feature Chips */}
-                  <div className="flex flex-wrap gap-1">
-                    {game.chips.map((chip) => (
-                      <span
-                        key={chip}
-                        className="px-2 py-0.5 rounded-md bg-surface-elevated border border-slate-800 text-[10px] font-semibold text-slate-300"
-                      >
-                        {chip}
-                      </span>
-                    ))}
-                  </div>
+                {/* Info Pills */}
+                <div className="flex items-center gap-1.5 mb-4">
+                  <span className="px-2.5 py-1 rounded-xl bg-[#F3F7FE] border border-[#D5E3FA] text-[10px] font-extrabold text-[#566582]">
+                    {game.category}
+                  </span>
                 </div>
               </div>
 
-              {/* Compact Footer Action */}
-              <div className="p-3.5 pt-0 flex items-center gap-2">
-                {isPlayable ? (
-                  <Button
-                    variant="orange"
-                    size="sm"
-                    glow
-                    onClick={() => onSelectGame(game.id)}
-                    icon={<Play className="w-3.5 h-3.5 fill-white" />}
-                    className="w-full font-black text-xs py-2"
-                  >
-                    {game.ctaLabel}
-                  </Button>
-                ) : (
+              {/* Action Footer */}
+              <div className="flex items-center gap-2 pt-3 border-t-2 border-[#F3F7FE]">
+                {isBlocked ? (
                   <>
                     <Button
+                      tone="playful"
                       variant="secondary"
                       size="sm"
                       disabled
                       icon={
                         isMaintenance ? (
-                          <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                          <Wrench className="w-3.5 h-3.5" />
                         ) : (
-                          <Clock className="w-3.5 h-3.5 text-sky-400" />
+                          <Clock className="w-3.5 h-3.5" />
                         )
                       }
-                      className="flex-1 font-bold text-xs py-2 opacity-60 cursor-not-allowed bg-slate-800/80 border-slate-700 text-slate-300"
+                      className="flex-1 opacity-60 cursor-not-allowed"
                     >
-                      {game.ctaLabel}
+                      {isMaintenance ? 'Maintenance' : 'Coming Soon'}
                     </Button>
-                    {game.hasRulesModal && (
-                      <button
-                        type="button"
-                        onClick={() => openHiddenTeamRules('flow')}
-                        title="Lihat Rules & 6 Role"
-                        className="px-2.5 py-2 rounded-xl bg-surface-elevated hover:bg-slate-800 text-amber-300 border border-amber-500/40 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                    {game.id === 'hidden-team' && (
+                      <Button
+                        tone="playful"
+                        variant="purple"
+                        size="sm"
+                        onClick={() => setRulesModalOpen(true)}
+                        icon={<BookOpen className="w-3.5 h-3.5" />}
                       >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Rules</span>
-                      </button>
+                        Aturan
+                      </Button>
                     )}
                   </>
+                ) : (
+                  <Button
+                    tone="playful"
+                    variant={game.buttonVariant}
+                    size="sm"
+                    onClick={() => onSelectGame(game.id)}
+                    icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                    className="w-full"
+                  >
+                    Main Sekarang
+                  </Button>
                 )}
               </div>
-            </div>
+            </motion.div>
           );
         })}
       </div>
 
-      {/* Horizontal Rightward Pagination (shown automatically when > 8 games) */}
+      {/* Rightward Pagination Control when > 8 items */}
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <span className="text-xs font-extrabold text-[#566582] mr-1">
+            Halaman {currentPage + 1} / {totalPages}
+          </span>
           <button
             type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="px-3 py-1.5 rounded-xl bg-surface-elevated border border-slate-700 text-xs font-bold text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+            disabled={currentPage === 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border-2 border-[#D5E3FA] text-xs font-extrabold text-[#26324A] hover:border-[#287BFA] disabled:opacity-40 cursor-pointer"
           >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Prev</span>
+            <ChevronLeft className="w-3.5 h-3.5" /> Prev
           </button>
-
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                className={`w-8 h-8 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  p === page
-                    ? 'bg-orange-500 text-white shadow-glow-orange'
-                    : 'bg-surface-elevated border border-slate-700 text-slate-400 hover:text-white'
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-
           <button
             type="button"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="px-3 py-1.5 rounded-xl bg-surface-elevated border border-slate-700 text-xs font-bold text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#287BFA] border-2 border-[#1B64D8] text-xs font-extrabold text-white shadow-[0_3px_0_0_#1554BD] disabled:opacity-40 cursor-pointer"
           >
-            <span>Next</span>
-            <ChevronRight className="w-4 h-4" />
+            Next <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* Hidden Team Rules & Roles Modal */}
       <HiddenTeamRulesModal
-        isOpen={isHiddenTeamRulesOpen}
-        onClose={() => setIsHiddenTeamRulesOpen(false)}
-        initialTab={hiddenTeamRulesTab}
+        isOpen={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+        tone="playful"
       />
     </section>
   );

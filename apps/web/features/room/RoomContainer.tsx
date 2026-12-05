@@ -17,6 +17,8 @@ import { Button } from '../../components/ui/Button';
 import { AvatarSelector } from '../../components/ui/AvatarSelector';
 import { GameHouseLogo } from '../../components/branding/GameHouseLogo';
 import { ToastContainer } from '../../components/ui/ToastContainer';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { GameObjectProp, NusantaraSkyBackdrop } from '../../components/design/DesignAssets';
 import { soundManager } from '../../components/audio/SoundManager';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import Link from 'next/link';
@@ -146,30 +148,39 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
     );
   };
 
-  // If not yet in room, show the Join form
+  // If not yet in room, show the playful Join form
   if (!isInThisRoom) {
     return (
-      <div className="min-h-screen bg-background text-white flex flex-col items-center justify-center p-3 sm:p-4 py-8 relative overflow-hidden">
-        {/* Glow */}
-        <div className="absolute top-1/4 -left-20 w-80 h-80 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-20 w-80 h-80 bg-orange-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-4 py-10 relative overflow-hidden">
+        <NusantaraSkyBackdrop className="absolute inset-0" />
 
-        <div className="w-full max-w-lg bg-surface border border-slate-700/80 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl z-10 text-center">
-          <div className="flex justify-center mb-4 sm:mb-6">
-            <GameHouseLogo size="sm" />
+        <div className="w-full max-w-lg bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 sm:p-8 shadow-[0_20px_50px_-12px_rgba(38,50,74,0.22),0_6px_0_0_#D5E3FA] z-10 text-center relative">
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <GameHouseLogo size="sm" tone="playful" />
+            <GameObjectProp kind="dice" alt="" size={42} />
           </div>
 
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight mb-1">
-            Join Party Room
-          </h2>
-          <p className="text-xs sm:text-sm font-semibold text-slate-400 mb-4 sm:mb-6">
-            Room Code: <span className="text-amber-400 font-black text-lg tracking-wider">{cleanCode}</span>
-          </p>
+          <div className="flex flex-col items-center mb-5">
+            <StatusBadge tone="orange" className="mb-2">
+              Undangan Party Room
+            </StatusBadge>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#26324A] tracking-tight">
+              Gabung ke Room
+            </h2>
+            <div className="mt-2 inline-flex items-center gap-2 px-4 py-1.5 rounded-2xl bg-[#FFF3E6] border-2 border-[#FFD3AC]">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#566582]">
+                Kode:
+              </span>
+              <span className="text-[#D46000] font-mono font-black text-xl tracking-widest">
+                {cleanCode}
+              </span>
+            </div>
+          </div>
 
           <form onSubmit={handleJoinDirectly} className="flex flex-col gap-4 text-left">
             <div>
-              <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-                Your Nickname
+              <label className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-1.5">
+                Nickname Kamu
               </label>
               <input
                 type="text"
@@ -177,37 +188,37 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
                 maxLength={18}
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
-                placeholder="Enter nickname..."
-                className="w-full px-4 py-2.5 sm:py-3 bg-surface-elevated border border-slate-700 rounded-xl text-white font-bold placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                placeholder="Masukkan nama..."
+                className="w-full px-4 py-2.5 sm:py-3 bg-[#F3F7FE] border-2 border-[#C7D8F4] rounded-2xl text-[#26324A] font-bold placeholder-[#9BB0D1] focus:outline-none focus:border-[#287BFA] focus:bg-white transition-colors"
               />
             </div>
 
             <div>
-              <label className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                Choose Climber Avatar
+              <label className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-2">
+                Pilih Karakter
               </label>
-              <AvatarSelector selected={avatar} onSelect={setAvatar} />
+              <AvatarSelector selected={avatar} onSelect={setAvatar} tone="playful" />
             </div>
 
             <Button
               type="submit"
+              tone="playful"
               variant="orange"
               size="lg"
-              glow
               isLoading={isJoining}
-              className="w-full mt-2 font-black py-3"
+              className="w-full mt-2 py-3"
               icon={<LogIn className="w-5 h-5" />}
             >
-              Enter Room
+              Masuk ke Room
             </Button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-slate-800">
+          <div className="mt-5 pt-4 border-t-2 border-[#EAF3FF]">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-400 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#566582] hover:text-[#287BFA] transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to GameHouse Home
+              <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda GameHouse
             </Link>
           </div>
         </div>

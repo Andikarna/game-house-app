@@ -3,26 +3,27 @@
 import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../../stores/useGameStore';
 import { GameMode, AvatarId, AVATAR_OPTIONS, normalizeAvatarId } from '@gamehouse/shared';
-import { 
-  Users, 
-  Crown, 
-  CheckCircle2, 
-  Clock, 
-  Copy, 
-  Check, 
-  Share2, 
-  Play, 
-  LogOut, 
-  UserX, 
+import {
+  Users,
+  Crown,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Check,
+  Share2,
+  Play,
+  LogOut,
+  UserX,
   Sparkles,
   Wifi,
   Settings,
   Bot,
   Plus,
   RefreshCw,
-  Pencil
+  Pencil,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge, StatusBadgeTone } from '../../components/ui/StatusBadge';
 import { ClimberAvatarIcon, AvatarSelector } from '../../components/ui/AvatarSelector';
 import { GameHouseLogo } from '../../components/branding/GameHouseLogo';
 import { MusicControl } from '../../components/audio/MusicControl';
@@ -30,6 +31,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { Modal } from '../../components/ui/Modal';
 import { ImpostorLobbyScreen } from '../games/impostor-desa/components/ImpostorLobbyScreen';
 import { getGlobalSocket } from '../../hooks/useSocket';
+import { GameObjectProp, GameObjectKind, NusantaraSkyBackdrop } from '../../components/design/DesignAssets';
 
 export const LobbyView: React.FC = () => {
   const { socket, room, playerId, setPlayerId, ping, addToast } = useGameStore();
@@ -44,15 +46,14 @@ export const LobbyView: React.FC = () => {
 
   if (!room) return null;
 
-  // Accurately find current player by matching EITHER socket.id OR playerId
-  const myPlayer = room.players.find(p => 
-    (socket?.id && p.socketId === socket.id) ||
-    (playerId && p.id === playerId)
+  const myPlayer = room.players.find(
+    (p) =>
+      (socket?.id && p.socketId === socket.id) ||
+      (playerId && p.id === playerId)
   );
 
-  const hostPlayer = room.players.find(p => p.isHost || p.id === room.hostId);
+  const hostPlayer = room.players.find((p) => p.isHost || p.id === room.hostId);
 
-  // Sync playerId & assigned unique avatar in store if server assigned a different one
   useEffect(() => {
     if (myPlayer && myPlayer.id !== playerId) {
       setPlayerId(myPlayer.id);
@@ -65,11 +66,10 @@ export const LobbyView: React.FC = () => {
     }
   }, [myPlayer, playerId, avatar, setPlayerId, setAvatar]);
 
-  // Determine if this client is the room Host
   const isHost = Boolean(
-    myPlayer?.isHost || 
-    (myPlayer && room.hostId === myPlayer.id) || 
-    room.hostId === playerId
+    myPlayer?.isHost ||
+      (myPlayer && room.hostId === myPlayer.id) ||
+      room.hostId === playerId
   );
 
   const isImpostorDesa = room.settings.gameId === 'impostor-desa';
@@ -81,13 +81,32 @@ export const LobbyView: React.FC = () => {
     return <ImpostorLobbyScreen />;
   }
   const isGameDisabled = isPanjatPinang || isImpostorDesa || isHiddenTeam;
-  const isSixPlayerBoard = room.settings.gameId === 'ludo' || room.settings.gameId === 'snake-ladder';
-  const minPlayersRequired = isHiddenTeam ? 6 : (isImpostorDesa || isUno || isMonopoly) ? 4 : (isSixPlayerBoard ? 2 : 1);
-  const maxPlayersAllowed = isUno ? 10 : (isHiddenTeam || isImpostorDesa || isSixPlayerBoard || isMonopoly) ? 6 : 8;
+  const isSixPlayerBoard =
+    room.settings.gameId === 'ludo' || room.settings.gameId === 'snake-ladder';
+  const minPlayersRequired = isHiddenTeam
+    ? 6
+    : isImpostorDesa || isUno || isMonopoly
+    ? 4
+    : isSixPlayerBoard
+    ? 2
+    : 1;
+  const maxPlayersAllowed = isUno
+    ? 10
+    : isHiddenTeam || isImpostorDesa || isSixPlayerBoard || isMonopoly
+    ? 6
+    : 8;
 
-  const nonHostPlayers = room.players.filter(p => !p.isHost && p.id !== room.hostId && !p.isBot);
-  const allReady = nonHostPlayers.length === 0 ? true : nonHostPlayers.every(p => p.isReady);
-  const canStart = isHost && !isGameDisabled && room.players.length >= minPlayersRequired && room.players.length <= maxPlayersAllowed && allReady;
+  const nonHostPlayers = room.players.filter(
+    (p) => !p.isHost && p.id !== room.hostId && !p.isBot
+  );
+  const allReady =
+    nonHostPlayers.length === 0 ? true : nonHostPlayers.every((p) => p.isReady);
+  const canStart =
+    isHost &&
+    !isGameDisabled &&
+    room.players.length >= minPlayersRequired &&
+    room.players.length <= maxPlayersAllowed &&
+    allReady;
 
   const activeSocket = socket || getGlobalSocket();
 
@@ -161,7 +180,6 @@ export const LobbyView: React.FC = () => {
     }
   };
 
-  // Bot Practice Mode Actions
   const handleAddBot = () => {
     if (activeSocket && isHost) {
       activeSocket.emit('room:add-bot');
@@ -196,7 +214,16 @@ export const LobbyView: React.FC = () => {
     }
   };
 
-  const handleSwitchGame = (gameId: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'hidden-team') => {
+  const handleSwitchGame = (
+    gameId:
+      | 'panjat-pinang'
+      | 'ludo'
+      | 'snake-ladder'
+      | 'uno'
+      | 'monopoli'
+      | 'impostor-desa'
+      | 'hidden-team'
+  ) => {
     if (gameId === 'panjat-pinang') {
       addToast('Game Panjat Pinang sedang dalam pemeliharaan (maintenance).', 'error');
       return;
@@ -222,7 +249,9 @@ export const LobbyView: React.FC = () => {
             : gameId === 'monopoli'
             ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
             : gameId === 'ludo'
-            ? (room.settings.maxPlayers > 4 ? 6 : 4)
+            ? room.settings.maxPlayers > 4
+              ? 6
+              : 4
             : Math.min(room.settings.maxPlayers, 6),
       });
     }
@@ -253,13 +282,13 @@ export const LobbyView: React.FC = () => {
     {
       id: 'classic',
       title: 'Classic Ludo',
-      desc: 'Standard traditional rules. First to get all 4 tokens home wins!',
+      desc: 'Aturan tradisional. Pemilik 4 bidak sampai rumah duluan menang!',
       icon: '🎲',
     },
     {
       id: 'quick',
       title: 'Quick Match',
-      desc: 'Fast party mode. First to get 2 tokens home wins!',
+      desc: 'Mode cepat party! Cukup 2 bidak masuk rumah untuk menang!',
       icon: '⚡',
     },
   ];
@@ -280,7 +309,7 @@ export const LobbyView: React.FC = () => {
     {
       id: 'snake-hard',
       title: 'Mode Sulit (Ular Evolusi 🔥)',
-      desc: 'Setiap kelipatan 5 putaran, 3 ular acak berpindah; di 10x muncul Ular Hitam & di >15x terus bergerak tiap roll!',
+      desc: 'Tiap kelipatan 5 putaran, 3 ular acak berpindah dan Ular Hitam muncul!',
       icon: '🌋',
     },
   ];
@@ -351,19 +380,20 @@ export const LobbyView: React.FC = () => {
     },
   ];
 
-  const currentModes = room.settings.gameId === 'hidden-team'
-    ? hiddenTeamModes
-    : room.settings.gameId === 'impostor-desa'
-    ? impostorModes
-    : room.settings.gameId === 'uno'
-    ? unoModes
-    : room.settings.gameId === 'monopoli'
-    ? monopolyModes
-    : room.settings.gameId === 'snake-ladder'
-    ? snakeLadderModes
-    : room.settings.gameId === 'ludo'
-    ? ludoModes
-    : modes;
+  const currentModes =
+    room.settings.gameId === 'hidden-team'
+      ? hiddenTeamModes
+      : room.settings.gameId === 'impostor-desa'
+      ? impostorModes
+      : room.settings.gameId === 'uno'
+      ? unoModes
+      : room.settings.gameId === 'monopoli'
+      ? monopolyModes
+      : room.settings.gameId === 'snake-ladder'
+      ? snakeLadderModes
+      : room.settings.gameId === 'ludo'
+      ? ludoModes
+      : modes;
 
   const gameThemeMap: Record<
     string,
@@ -373,16 +403,13 @@ export const LobbyView: React.FC = () => {
       icon: string;
       banner: string;
       unitLabel: string;
-      orbTop: string;
-      orbBottom: string;
-      cardBorder: string;
-      codeGradient: string;
-      badgeClass: string;
+      badgeTone: StatusBadgeTone;
+      objectProp: GameObjectKind;
+      accentHex: string;
       selectedModeClass: string;
       checkColor: string;
       selfCardClass: string;
       selfBadgeClass: string;
-      playersIconColor: string;
     }
   > = {
     'snake-ladder': {
@@ -391,33 +418,27 @@ export const LobbyView: React.FC = () => {
       icon: '🐍',
       banner: '/assets/gameplay/snake_ladder_banner.jpg',
       unitLabel: 'Petualang',
-      orbTop: 'bg-emerald-500/20',
-      orbBottom: 'bg-amber-500/15',
-      cardBorder: 'border-emerald-500/40',
-      codeGradient: 'from-emerald-300 via-teal-200 to-amber-300',
-      badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
-      selectedModeClass: 'bg-emerald-600/20 border-emerald-400 shadow-glow-primary',
-      checkColor: 'text-emerald-400',
-      selfCardClass: 'bg-emerald-600/15 border-emerald-400/90 shadow-glow-primary',
-      selfBadgeClass: 'text-emerald-200 bg-emerald-500/40 border-emerald-400/60',
-      playersIconColor: 'text-emerald-400',
+      badgeTone: 'green',
+      objectProp: 'trophy',
+      accentHex: '#20B981',
+      selectedModeClass: 'bg-[#E7F9F2] border-[#20B981] shadow-[0_3px_0_0_#20B981]',
+      checkColor: 'text-[#20B981]',
+      selfCardClass: 'bg-[#E7F9F2] border-[#20B981] shadow-[0_4px_0_0_#20B981]',
+      selfBadgeClass: 'bg-[#20B981] text-white',
     },
     ludo: {
       title: 'Ludo Party',
-      subtitle: 'Meja Ludo Klasik • Dadu 3D Fisik & Zona Bintang Aman',
+      subtitle: 'Meja Ludo Klasik • Dadu 3D & Zona Bintang Aman',
       icon: '🎲',
       banner: '/assets/gameplay/ludo_party_banner.jpg',
       unitLabel: 'Pemain',
-      orbTop: 'bg-indigo-600/20',
-      orbBottom: 'bg-amber-500/12',
-      cardBorder: 'border-indigo-500/40',
-      codeGradient: 'from-amber-300 via-indigo-200 to-cyan-300',
-      badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40',
-      selectedModeClass: 'bg-indigo-600/20 border-indigo-400 shadow-glow-primary',
-      checkColor: 'text-indigo-400',
-      selfCardClass: 'bg-indigo-600/15 border-indigo-400/90 shadow-glow-primary',
-      selfBadgeClass: 'text-indigo-200 bg-indigo-500/40 border-indigo-400/60',
-      playersIconColor: 'text-indigo-400',
+      badgeTone: 'blue',
+      objectProp: 'dice',
+      accentHex: '#287BFA',
+      selectedModeClass: 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA]',
+      checkColor: 'text-[#287BFA]',
+      selfCardClass: 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_4px_0_0_#287BFA]',
+      selfBadgeClass: 'bg-[#287BFA] text-white',
     },
     uno: {
       title: 'UNO Party',
@@ -425,16 +446,13 @@ export const LobbyView: React.FC = () => {
       icon: '🃏',
       banner: '/assets/gameplay/uno_party_banner.jpg',
       unitLabel: 'Card Players',
-      orbTop: 'bg-rose-600/20',
-      orbBottom: 'bg-yellow-500/15',
-      cardBorder: 'border-rose-500/40',
-      codeGradient: 'from-rose-400 via-amber-300 to-yellow-200',
-      badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
-      selectedModeClass: 'bg-rose-600/20 border-rose-400 shadow-glow-orange',
-      checkColor: 'text-rose-400',
-      selfCardClass: 'bg-rose-600/15 border-rose-400/90 shadow-glow-orange',
-      selfBadgeClass: 'text-rose-200 bg-rose-500/40 border-rose-400/60',
-      playersIconColor: 'text-rose-400',
+      badgeTone: 'pink',
+      objectProp: 'starsConfetti',
+      accentHex: '#FF6B9A',
+      selectedModeClass: 'bg-[#FFEAF1] border-[#FF6B9A] shadow-[0_3px_0_0_#FF6B9A]',
+      checkColor: 'text-[#FF6B9A]',
+      selfCardClass: 'bg-[#FFEAF1] border-[#FF6B9A] shadow-[0_4px_0_0_#FF6B9A]',
+      selfBadgeClass: 'bg-[#FF6B9A] text-white',
     },
     monopoli: {
       title: 'Monopoli Nusantara',
@@ -442,16 +460,13 @@ export const LobbyView: React.FC = () => {
       icon: '🎩',
       banner: '/assets/gameplay/monopoli_party_banner.jpg',
       unitLabel: 'Taipan',
-      orbTop: 'bg-amber-500/20',
-      orbBottom: 'bg-emerald-500/15',
-      cardBorder: 'border-amber-500/40',
-      codeGradient: 'from-amber-300 via-yellow-200 to-emerald-300',
-      badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-      selectedModeClass: 'bg-amber-600/20 border-amber-400 shadow-glow-orange',
-      checkColor: 'text-amber-400',
-      selfCardClass: 'bg-amber-600/15 border-amber-400/90 shadow-glow-orange',
-      selfBadgeClass: 'text-amber-200 bg-amber-500/40 border-amber-400/60',
-      playersIconColor: 'text-amber-400',
+      badgeTone: 'orange',
+      objectProp: 'coins',
+      accentHex: '#FF8A26',
+      selectedModeClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26]',
+      checkColor: 'text-[#FF8A26]',
+      selfCardClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_4px_0_0_#FF8A26]',
+      selfBadgeClass: 'bg-[#FF8A26] text-white',
     },
     'panjat-pinang': {
       title: 'Panjat Pinang Battle',
@@ -459,16 +474,13 @@ export const LobbyView: React.FC = () => {
       icon: '🌴',
       banner: '/assets/gameplay/panjat_pinang_battle_banner.jpg',
       unitLabel: 'Climbers',
-      orbTop: 'bg-amber-600/20',
-      orbBottom: 'bg-orange-500/15',
-      cardBorder: 'border-amber-500/40',
-      codeGradient: 'from-orange-400 to-amber-300',
-      badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
-      selectedModeClass: 'bg-orange-600/20 border-orange-400 shadow-glow-orange',
-      checkColor: 'text-amber-400',
-      selfCardClass: 'bg-amber-600/15 border-amber-400/90',
-      selfBadgeClass: 'text-amber-200 bg-amber-500/40 border-amber-400/60',
-      playersIconColor: 'text-amber-400',
+      badgeTone: 'orange',
+      objectProp: 'crown',
+      accentHex: '#FF8A26',
+      selectedModeClass: 'bg-[#FFF3E6] border-[#FF8A26]',
+      checkColor: 'text-[#FF8A26]',
+      selfCardClass: 'bg-[#FFF3E6] border-[#FF8A26]',
+      selfBadgeClass: 'bg-[#FF8A26] text-white',
     },
     'hidden-team': {
       title: 'Hidden Team',
@@ -476,23 +488,27 @@ export const LobbyView: React.FC = () => {
       icon: '🕵️',
       banner: '/assets/gameplay/hidden_team_banner.jpg',
       unitLabel: 'Agen',
-      orbTop: 'bg-purple-600/20',
-      orbBottom: 'bg-rose-500/15',
-      cardBorder: 'border-purple-500/40',
-      codeGradient: 'from-purple-300 to-rose-300',
-      badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
-      selectedModeClass: 'bg-purple-600/20 border-purple-400',
-      checkColor: 'text-purple-400',
-      selfCardClass: 'bg-purple-600/15 border-purple-400/90',
-      selfBadgeClass: 'text-purple-200 bg-purple-500/40 border-purple-400/60',
-      playersIconColor: 'text-purple-400',
+      badgeTone: 'purple',
+      objectProp: 'chest',
+      accentHex: '#A855F7',
+      selectedModeClass: 'bg-[#F5EDFF] border-[#A855F7]',
+      checkColor: 'text-[#A855F7]',
+      selfCardClass: 'bg-[#F5EDFF] border-[#A855F7]',
+      selfBadgeClass: 'bg-[#A855F7] text-white',
     },
   };
 
   const activeTheme = gameThemeMap[room.settings.gameId] || gameThemeMap.ludo;
 
   const gameIconsList: Array<{
-    id: 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'hidden-team';
+    id:
+      | 'panjat-pinang'
+      | 'ludo'
+      | 'snake-ladder'
+      | 'uno'
+      | 'monopoli'
+      | 'impostor-desa'
+      | 'hidden-team';
     icon: string;
     name: string;
     disabled?: boolean;
@@ -503,25 +519,25 @@ export const LobbyView: React.FC = () => {
       id: 'ludo',
       icon: '🎲',
       name: 'Ludo Party (4 / 6 Board)',
-      activeClass: 'bg-indigo-600/30 border-indigo-400 ring-2 ring-indigo-400/40 shadow-glow-primary',
+      activeClass: 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA]',
     },
     {
       id: 'snake-ladder',
       icon: '🐍',
       name: 'Ular Tangga 2.5D (2–6 Pemain)',
-      activeClass: 'bg-emerald-600/30 border-emerald-400 ring-2 ring-emerald-400/40 shadow-glow-primary',
+      activeClass: 'bg-[#E7F9F2] border-[#20B981] shadow-[0_3px_0_0_#20B981]',
     },
     {
       id: 'uno',
       icon: '🃏',
       name: 'UNO Party (4–10 Pemain)',
-      activeClass: 'bg-rose-600/30 border-rose-400 ring-2 ring-rose-400/40 shadow-glow-orange',
+      activeClass: 'bg-[#FFEAF1] border-[#FF6B9A] shadow-[0_3px_0_0_#FF6B9A]',
     },
     {
       id: 'monopoli',
       icon: '🎩',
       name: 'Monopoli Nusantara (4–6 Pemain)',
-      activeClass: 'bg-amber-600/30 border-amber-400 ring-2 ring-amber-400/40 shadow-glow-orange',
+      activeClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26]',
     },
     {
       id: 'panjat-pinang',
@@ -550,167 +566,177 @@ export const LobbyView: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-white p-3 sm:p-8 pb-32 sm:pb-8 flex flex-col items-center justify-center relative overflow-hidden transition-colors duration-500">
-      {/* Per-Game Dynamic Ambient Lighting */}
-      <div className={`absolute top-0 -left-40 w-[440px] h-[440px] ${activeTheme.orbTop} rounded-full blur-3xl pointer-events-none transition-colors duration-700`} />
-      <div className={`absolute bottom-0 -right-40 w-[440px] h-[440px] ${activeTheme.orbBottom} rounded-full blur-3xl pointer-events-none transition-colors duration-700`} />
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] p-3 sm:p-6 pb-32 sm:pb-10 flex flex-col items-center relative overflow-hidden">
+      <NusantaraSkyBackdrop className="absolute inset-x-0 top-0 h-[420px]" />
 
-      {/* Top Navbar */}
-      <header className="w-full max-w-6xl flex items-center justify-between pb-4 sm:pb-5 mb-4 border-b border-slate-800/80 z-10">
-        <GameHouseLogo size="sm" />
+      {/* Top Navigation Pill */}
+      <header className="w-full max-w-6xl mb-4 sm:mb-5 px-4 sm:px-5 h-16 flex items-center justify-between rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_22px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] z-10">
+        <GameHouseLogo size="sm" tone="playful" />
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* Latency badge */}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-elevated border border-slate-700/60 text-[11px] sm:text-xs font-semibold text-slate-300">
-            <Wifi className="w-3 h-3 text-emerald-400" />
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="hidden xs:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E7F9F2] border border-[#A7EBCE] text-[11px] sm:text-xs font-extrabold text-[#0E8F63]">
+            <Wifi className="w-3.5 h-3.5 text-[#20B981]" />
             <span>{ping > 0 ? `${ping}ms` : 'Online'}</span>
           </div>
 
-          {/* Music Track Switcher & Mute */}
-          <MusicControl />
+          <MusicControl variant="playful" compact />
 
-          {/* Leave Button */}
           <Button
-            variant="ghost"
+            tone="playful"
+            variant="secondary"
             size="sm"
             onClick={handleLeaveRoom}
-            icon={<LogOut className="w-3.5 h-3.5" />}
-            className="text-xs"
+            icon={<LogOut className="w-3.5 h-3.5 text-[#FF6B9A]" />}
           >
-            Leave
+            Keluar
           </Button>
         </div>
       </header>
 
-      {/* Per-Game Themed Room Hero Banner */}
-      <div className={`w-full max-w-6xl mb-4 sm:mb-5 rounded-3xl overflow-hidden border ${activeTheme.cardBorder} bg-surface relative shadow-xl z-10`}>
-        <div className="relative h-20 sm:h-24 w-full overflow-hidden">
-          <img
-            src={activeTheme.banner}
-            alt={activeTheme.title}
-            className="w-full h-full object-cover opacity-45 scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/75 to-slate-950/50" />
-          <div className="relative h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-900/90 border border-white/15 flex items-center justify-center text-2xl sm:text-3xl shadow-lg shrink-0">
-                {activeTheme.icon}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-xl font-black text-white tracking-tight truncate">
-                    {room.settings.name || activeTheme.title}
-                  </h2>
-                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${activeTheme.badgeClass}`}>
-                    {activeTheme.title}
-                  </span>
-                </div>
-                <p className="text-[11px] sm:text-xs text-slate-300 truncate mt-0.5">
-                  {activeTheme.subtitle}
-                </p>
-              </div>
+      {/* Playful Game-Themed Room Banner */}
+      <div className="w-full max-w-6xl mb-4 sm:mb-5 rounded-3xl overflow-hidden border-2 border-[#C7D8F4] bg-white shadow-[0_10px_28px_-8px_rgba(38,50,74,0.12),0_5px_0_0_#D5E3FA] z-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 items-center">
+          <div className="md:col-span-8 p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
+            <div className="w-14 h-14 rounded-2xl bg-[#EAF3FF] border-2 border-[#B6CEF5] flex items-center justify-center text-3xl shrink-0 shadow-sm">
+              {activeTheme.icon}
             </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="font-display text-lg sm:text-2xl font-bold text-[#26324A] truncate">
+                  {room.settings.name || activeTheme.title}
+                </h1>
+                <StatusBadge tone={activeTheme.badgeTone}>
+                  {activeTheme.title}
+                </StatusBadge>
+                <StatusBadge tone="green" icon={<Users className="w-3 h-3" />}>
+                  {room.players.length}/{room.settings.maxPlayers} {activeTheme.unitLabel}
+                </StatusBadge>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-[#566582] truncate mt-1">
+                {activeTheme.subtitle}
+              </p>
+            </div>
+          </div>
 
-            <div className="hidden sm:flex items-center gap-2 shrink-0">
-              <span className={`text-xs font-black px-3 py-1.5 rounded-xl border ${activeTheme.badgeClass}`}>
-                {room.players.length} / {room.settings.maxPlayers} {activeTheme.unitLabel}
-              </span>
+          {/* Right Artwork Strip */}
+          <div className="hidden md:flex md:col-span-4 h-28 relative overflow-hidden border-l-2 border-[#EAF3FF] bg-[#EAF3FF] items-center justify-end">
+            <img
+              src={activeTheme.banner}
+              alt={activeTheme.title}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/30 to-transparent" />
+            <div className="relative z-10 pr-4">
+              <GameObjectProp kind={activeTheme.objectProp} alt="" size={64} />
             </div>
           </div>
         </div>
       </div>
 
       {/* Mobile Tab Switcher */}
-      <div className="lg:hidden flex w-full max-w-6xl mb-4 bg-surface p-1 rounded-2xl border border-slate-800">
+      <div className="lg:hidden flex w-full max-w-6xl mb-4 bg-white p-1.5 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#D5E3FA] z-10">
         <button
+          type="button"
           onClick={() => setMobileTab('players')}
-          className={`flex-1 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+          className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             mobileTab === 'players'
-              ? 'bg-indigo-600 text-white shadow-glow-primary'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#287BFA] text-white shadow-[0_3px_0_0_#1554BD]'
+              : 'text-[#566582] hover:text-[#26324A]'
           }`}
         >
           <Users className="w-3.5 h-3.5" />
-          <span>{activeTheme.unitLabel} ({room.players.length}/{room.settings.maxPlayers})</span>
+          <span>
+            {activeTheme.unitLabel} ({room.players.length}/{room.settings.maxPlayers})
+          </span>
         </button>
         <button
+          type="button"
           onClick={() => setMobileTab('settings')}
-          className={`flex-1 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all ${
+          className={`flex-1 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             mobileTab === 'settings'
-              ? 'bg-indigo-600 text-white shadow-glow-primary'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-[#287BFA] text-white shadow-[0_3px_0_0_#1554BD]'
+              : 'text-[#566582] hover:text-[#26324A]'
           }`}
         >
           <Settings className="w-3.5 h-3.5" />
-          <span>Settings & Code</span>
+          <span>Kode & Pengaturan</span>
         </button>
       </div>
 
-      {/* Main Lobby Container */}
-      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
-        {/* Left Column: Room Info & Settings */}
-        <div className={`lg:col-span-5 flex flex-col gap-4 sm:gap-6 ${mobileTab === 'settings' ? 'block' : 'hidden lg:flex'}`}>
+      {/* Main Lobby Two-Column Grid */}
+      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 z-10">
+        {/* Left Column: Invite Code & Game Settings */}
+        <div
+          className={`lg:col-span-5 flex flex-col gap-5 ${
+            mobileTab === 'settings' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
           {/* Room Code & Invite Card */}
-          <div className={`bg-surface border ${activeTheme.cardBorder} rounded-3xl p-4 sm:p-6 shadow-xl relative overflow-hidden transition-colors duration-300`}>
-            <div className="flex items-center justify-between mb-3 sm:mb-4">
-              <span className="text-[10px] sm:text-xs uppercase font-extrabold tracking-wider text-slate-400">
-                Room Code (5 Digits)
+          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA]">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs uppercase font-extrabold tracking-wider text-[#566582]">
+                Kode Room (5 Digit)
               </span>
-              <span className={`text-[10px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full border ${activeTheme.badgeClass}`}>
-                {room.players.length} / {room.settings.maxPlayers} {activeTheme.unitLabel}
-              </span>
+              <StatusBadge tone="orange">Siap Dibagikan</StatusBadge>
             </div>
 
-            {/* Room Code Display */}
-            <div className="flex items-center justify-between bg-surface-elevated border border-slate-700/80 rounded-2xl p-2.5 sm:p-3 mb-3 sm:mb-4">
-              <span className={`text-2xl sm:text-4xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r ${activeTheme.codeGradient}`}>
+            <div className="flex items-center justify-between bg-[#FFF3E6] border-2 border-[#FFD3AC] rounded-2xl px-4 py-3 mb-3.5">
+              <span className="font-mono text-3xl sm:text-4xl font-black tracking-widest text-[#D46000]">
                 {room.code}
               </span>
               <Button
+                tone="playful"
                 variant="secondary"
                 size="sm"
                 onClick={handleCopyCode}
-                icon={copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                icon={
+                  copiedCode ? (
+                    <Check className="w-4 h-4 text-[#20B981]" />
+                  ) : (
+                    <Copy className="w-4 h-4 text-[#287BFA]" />
+                  )
+                }
               >
-                {copiedCode ? 'Copied' : 'Copy'}
+                {copiedCode ? 'Tersalin' : 'Salin'}
               </Button>
             </div>
 
-            {/* Share Invitation Link Button */}
             <Button
-              variant="accent"
+              tone="playful"
+              variant="primary"
               className="w-full"
               size="md"
-              glow
               onClick={handleCopyInviteLink}
               icon={copiedLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
             >
-              {copiedLink ? 'Link Copied!' : 'Copy Invitation Link'}
+              {copiedLink ? 'Link Undangan Tersalin!' : 'Salin Link Undangan'}
             </Button>
           </div>
 
-          {/* Game & Mode Settings Card */}
-          <div className={`bg-surface border ${activeTheme.cardBorder} rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col gap-4 transition-colors duration-300`}>
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-black text-base sm:text-lg text-white">Game Settings</h3>
+          {/* Game Settings Card */}
+          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA] flex flex-col gap-4">
+            <div className="flex items-center justify-between pb-3 border-b-2 border-[#EAF3FF]">
+              <h3 className="font-display text-lg font-bold text-[#26324A]">
+                Pengaturan Game
+              </h3>
               {isHost ? (
-                <span className="text-xs font-bold text-amber-400 flex items-center gap-1">
-                  <Crown className="w-3.5 h-3.5" /> Host Controls
-                </span>
+                <StatusBadge tone="orange" icon={<Crown className="w-3.5 h-3.5" />}>
+                  Kontrol Host
+                </StatusBadge>
               ) : (
-                <span className="text-xs text-slate-400">
-                  Host: <strong className="text-amber-400">{hostPlayer?.nickname || 'Host'}</strong>
+                <span className="text-xs font-bold text-[#566582]">
+                  Host: <strong className="text-[#D46000]">{hostPlayer?.nickname || 'Host'}</strong>
                 </span>
               )}
             </div>
 
-            {/* Selected Game (Clean Icon-Only Selector Row) */}
+            {/* Game Switcher Icons */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="text-[10px] sm:text-xs font-bold uppercase text-slate-400">
+                <label className="text-xs font-extrabold uppercase text-[#566582]">
                   Pilih Game {isHost ? '(Klik Ikon)' : ''}
                 </label>
-                <span className="text-[11px] font-black text-white flex items-center gap-1">
+                <span className="text-xs font-black text-[#26324A] flex items-center gap-1">
                   <span>{activeTheme.icon}</span>
                   <span>{activeTheme.title}</span>
                 </span>
@@ -727,17 +753,17 @@ export const LobbyView: React.FC = () => {
                       onClick={() => handleSwitchGame(g.id)}
                       title={g.name}
                       aria-label={g.name}
-                      className={`relative aspect-square rounded-2xl border flex items-center justify-center transition-all ${
+                      className={`relative aspect-square rounded-2xl border-2 flex items-center justify-center transition-all ${
                         g.disabled
-                          ? 'opacity-45 cursor-not-allowed bg-surface-elevated/40 border-slate-800 grayscale'
+                          ? 'opacity-45 cursor-not-allowed bg-[#F3F7FE] border-[#E1ECFC] grayscale'
                           : isActive
                           ? g.activeClass
-                          : 'bg-surface-elevated/70 border-slate-700/80 hover:border-slate-500 hover:bg-surface-elevated'
+                          : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#287BFA] hover:bg-white'
                       } ${!g.disabled && !isHost ? 'cursor-default' : !g.disabled ? 'cursor-pointer' : ''}`}
                     >
-                      <span className="text-2xl sm:text-3xl leading-none select-none">{g.icon}</span>
+                      <span className="text-2xl leading-none select-none">{g.icon}</span>
                       {g.statusHint && (
-                        <span className="absolute -top-1 -right-1 text-[10px] leading-none bg-slate-950 rounded-full p-0.5 border border-slate-700">
+                        <span className="absolute -top-1.5 -right-1.5 text-[10px] leading-none bg-white rounded-full p-0.5 border border-[#D5E3FA] shadow-sm">
                           {g.statusHint}
                         </span>
                       )}
@@ -747,10 +773,10 @@ export const LobbyView: React.FC = () => {
               </div>
             </div>
 
-            {/* Game Modes Selection */}
+            {/* Game Mode Selector */}
             <div>
-              <label className="text-[10px] sm:text-xs font-bold uppercase text-slate-400 mb-1.5 block">
-                Game Mode {isHost ? '(Click to change)' : ''}
+              <label className="text-xs font-extrabold uppercase text-[#566582] mb-2 block">
+                Mode Bermain {isHost ? '(Klik untuk ubah)' : ''}
               </label>
               <div className="flex flex-col gap-2">
                 {currentModes.map((mode) => {
@@ -761,21 +787,25 @@ export const LobbyView: React.FC = () => {
                       type="button"
                       disabled={!isHost}
                       onClick={() => handleUpdateMode(mode.id)}
-                      className={`flex items-start gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-2xl border text-left transition-all ${
+                      className={`flex items-start gap-3 p-3 rounded-2xl border-2 text-left transition-all ${
                         isSelected
                           ? activeTheme.selectedModeClass
-                          : 'bg-surface-elevated/60 border-slate-800 hover:border-slate-700'
+                          : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#287BFA] hover:bg-white'
                       } ${!isHost ? 'cursor-default' : 'cursor-pointer'}`}
                     >
-                      <span className="text-lg sm:text-xl mt-0.5">{mode.icon}</span>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className={`text-xs sm:text-sm font-black ${isSelected ? 'text-white' : 'text-slate-300'}`}>
+                      <span className="text-xl mt-0.5 shrink-0">{mode.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs sm:text-sm font-black text-[#26324A]">
                             {mode.title}
                           </span>
-                          {isSelected && <CheckCircle2 className={`w-3.5 h-3.5 ${activeTheme.checkColor}`} />}
+                          {isSelected && (
+                            <CheckCircle2 className={`w-4 h-4 shrink-0 ${activeTheme.checkColor}`} />
+                          )}
                         </div>
-                        <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">{mode.desc}</p>
+                        <p className="text-[11px] font-semibold text-[#566582] mt-0.5">
+                          {mode.desc}
+                        </p>
                       </div>
                     </button>
                   );
@@ -783,13 +813,13 @@ export const LobbyView: React.FC = () => {
               </div>
             </div>
 
-            {/* Ludo Board Size Selector (4 Board vs 6 Board) */}
+            {/* Ludo Board Size Selector */}
             {room.settings.gameId === 'ludo' && (
               <div>
-                <label className="text-[10px] sm:text-xs font-bold uppercase text-slate-400 mb-1.5 block">
-                  Pilihan Board {isHost ? '(Click to change)' : ''}
+                <label className="text-xs font-extrabold uppercase text-[#566582] mb-2 block">
+                  Pilihan Board {isHost ? '(Klik untuk ubah)' : ''}
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   {[
                     { size: 4, title: '4 Board', desc: 'Klasik 4 Sudut (Maks. 4)' },
                     { size: 6, title: '6 Board', desc: 'Heksagonal 6 Sudut (Maks. 6)' },
@@ -804,7 +834,10 @@ export const LobbyView: React.FC = () => {
                           if (!active && opt.size === 4) {
                             const humanCount = room.players.filter((p) => !p.isBot).length;
                             if (humanCount > 4) {
-                              addToast('Tidak dapat pindah ke 4 Board karena pemain manusia sudah lebih dari 4.', 'error');
+                              addToast(
+                                'Tidak dapat pindah ke 4 Board karena pemain manusia sudah lebih dari 4.',
+                                'error'
+                              );
                               return;
                             }
                           }
@@ -812,14 +845,16 @@ export const LobbyView: React.FC = () => {
                             activeSocket.emit('room:update-settings', { maxPlayers: opt.size });
                           }
                         }}
-                        className={`p-2.5 rounded-xl border text-left transition-all ${
+                        className={`p-3 rounded-2xl border-2 text-left transition-all ${
                           active
-                            ? 'bg-indigo-600/25 border-indigo-400 text-white shadow-glow-primary'
-                            : 'bg-surface-elevated text-slate-300 border-slate-800 hover:border-slate-700'
+                            ? 'bg-[#EAF3FF] border-[#287BFA] text-[#26324A] shadow-[0_3px_0_0_#287BFA]'
+                            : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:border-[#287BFA]'
                         } ${!isHost ? 'cursor-default' : 'cursor-pointer'}`}
                       >
-                        <div className="text-xs font-black">{opt.title}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">{opt.desc}</div>
+                        <div className="text-xs font-black text-[#26324A]">{opt.title}</div>
+                        <div className="text-[10px] font-semibold text-[#566582] mt-0.5">
+                          {opt.desc}
+                        </div>
                       </button>
                     );
                   })}
@@ -830,8 +865,8 @@ export const LobbyView: React.FC = () => {
             {/* Duration Selector */}
             {isHost && (
               <div>
-                <label className="text-[10px] sm:text-xs font-bold uppercase text-slate-400 mb-1.5 block">
-                  Time Limit
+                <label className="text-xs font-extrabold uppercase text-[#566582] mb-2 block">
+                  Batas Waktu
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[120, 180, 240].map((sec) => (
@@ -839,13 +874,13 @@ export const LobbyView: React.FC = () => {
                       key={sec}
                       type="button"
                       onClick={() => handleUpdateDuration(sec)}
-                      className={`py-1.5 sm:py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                      className={`py-2 px-2 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                         room.settings.durationSeconds === sec
-                          ? 'bg-orange-500/20 text-orange-300 border-orange-400'
-                          : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                          ? 'bg-[#FFF3E6] text-[#D46000] border-[#FF8A26] shadow-[0_2px_0_0_#FF8A26]'
+                          : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                       }`}
                     >
-                      {sec / 60} Min
+                      {sec / 60} Menit
                     </button>
                   ))}
                 </div>
@@ -854,99 +889,112 @@ export const LobbyView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Column: Climber Player List */}
-        <div className={`lg:col-span-7 flex flex-col justify-between gap-4 sm:gap-6 ${mobileTab === 'players' ? 'block' : 'hidden lg:flex'}`}>
-          <div className={`bg-surface border ${activeTheme.cardBorder} rounded-3xl p-4 sm:p-6 shadow-xl flex-1 flex flex-col transition-colors duration-300`}>
-            <div className="flex items-center justify-between pb-3 sm:pb-4 mb-3 sm:mb-4 border-b border-slate-800">
+        {/* Right Column: Player Roster & Ready/Start Bar */}
+        <div
+          className={`lg:col-span-7 flex flex-col justify-between gap-5 ${
+            mobileTab === 'players' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
+          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA] flex-1 flex flex-col">
+            <div className="flex items-center justify-between pb-3.5 mb-4 border-b-2 border-[#EAF3FF] gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                <Users className={`w-4 h-4 sm:w-5 sm:h-5 ${activeTheme.playersIconColor}`} />
-                <h3 className="font-black text-base sm:text-lg text-white">
-                  {isImpostorDesa ? 'Warga & Pemain' : isHiddenTeam ? 'Dewan Pemain' : activeTheme.unitLabel} ({room.players.length}/{room.settings.maxPlayers})
+                <Users className="w-5 h-5" style={{ color: activeTheme.accentHex }} />
+                <h3 className="font-display text-lg font-bold text-[#26324A]">
+                  {isHiddenTeam ? 'Dewan Pemain' : activeTheme.unitLabel} ({room.players.length}/
+                  {room.settings.maxPlayers})
                 </h3>
               </div>
 
-              <span className="text-[10px] sm:text-xs text-slate-400 font-semibold">
+              <span className="text-xs font-extrabold text-[#566582]">
                 {isHiddenTeam
                   ? 'Tepat 6 pemain (bisa diisi Bot)'
                   : isUno
                   ? 'Min. 4 pemain (4–10 pemain)'
-                  : isImpostorDesa
-                  ? 'Min. 4 pemain (maks. 6)'
-                  : 'Min. 2 players to start'}
+                  : isMonopoly
+                  ? 'Min. 4 pemain (4–6 pemain)'
+                  : 'Min. 2 pemain untuk mulai'}
               </span>
             </div>
 
             {/* Players Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-y-auto max-h-[480px] pr-1 content-start">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-y-auto max-h-[500px] pr-1 content-start">
               {room.players.map((p) => {
-                const isThisPlayerMe = (myPlayer && p.id === myPlayer.id) || p.id === playerId || (socket?.id && p.socketId === socket.id);
+                const isThisPlayerMe =
+                  (myPlayer && p.id === myPlayer.id) ||
+                  p.id === playerId ||
+                  (socket?.id && p.socketId === socket.id);
                 const isPlayerHost = p.isHost || p.id === room.hostId;
                 const charId = normalizeAvatarId(p.avatar);
-                const charMeta = AVATAR_OPTIONS.find((a) => a.id === charId) || AVATAR_OPTIONS[0];
+                const charMeta =
+                  AVATAR_OPTIONS.find((a) => a.id === charId) || AVATAR_OPTIONS[0];
 
                 return (
                   <div
                     key={p.id}
-                    className={`flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all min-h-[76px] ${
+                    className={`flex items-center justify-between gap-3 p-3 rounded-2xl border-2 transition-all min-h-[78px] ${
                       isThisPlayerMe
                         ? activeTheme.selfCardClass
-                        : 'bg-surface-elevated/70 border-slate-800 hover:border-slate-700'
+                        : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#287BFA]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <ClimberAvatarIcon avatar={p.avatar} size={48} showBadge />
                       <div className="min-w-0 flex-1">
-                        {/* Nickname + Role Badges */}
+                        {/* Nickname + Badges */}
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-extrabold text-xs sm:text-sm text-white truncate">
+                          <span className="font-black text-xs sm:text-sm text-[#26324A] truncate">
                             {p.nickname}
                           </span>
                           {p.isBot && (
-                            <span className="shrink-0 text-[9px] font-black text-purple-300 bg-purple-500/25 border border-purple-500/50 px-1.5 py-0.5 rounded-md">
+                            <span className="shrink-0 text-[9px] font-black text-[#8B35E0] bg-[#F5EDFF] border border-[#DFC4FE] px-1.5 py-0.5 rounded-full">
                               BOT
                             </span>
                           )}
                           {isThisPlayerMe && (
-                            <span className={`shrink-0 text-[9px] font-black border px-1.5 py-0.5 rounded-md ${activeTheme.selfBadgeClass}`}>
-                              YOU
+                            <span
+                              className={`shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full ${activeTheme.selfBadgeClass}`}
+                            >
+                              KAMU
                             </span>
                           )}
-                          {isThisPlayerMe && room.status === 'lobby' && (isPlayerHost || !p.isReady) && (
-                            <button
-                              type="button"
-                              onClick={openNicknameModal}
-                              title="Ubah Nama"
-                              className="shrink-0 p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                            </button>
-                          )}
+                          {isThisPlayerMe &&
+                            room.status === 'lobby' &&
+                            (isPlayerHost || !p.isReady) && (
+                              <button
+                                type="button"
+                                onClick={openNicknameModal}
+                                title="Ubah Nama"
+                                className="shrink-0 p-1 rounded-lg text-[#566582] hover:text-[#287BFA] hover:bg-white transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                            )}
                         </div>
 
                         {/* Character Subtitle & Status */}
-                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                           <span
-                            className="text-[10px] font-bold truncate"
+                            className="text-[10px] font-extrabold truncate"
                             style={{ color: charMeta.color }}
                           >
                             {charMeta.name}
                           </span>
-                          <span className="text-slate-600 text-[10px]">•</span>
+                          <span className="text-[#B6CEF5] text-[10px]">•</span>
                           {isPlayerHost ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-amber-400 shrink-0">
-                              <Crown className="w-3 h-3" /> Host
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#D46000] shrink-0">
+                              <Crown className="w-3 h-3 text-[#FF8A26]" /> Host
                             </span>
                           ) : p.isBot ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-purple-300 shrink-0">
-                              <Bot className="w-3 h-3 text-purple-400" /> AI Ready
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#8B35E0] shrink-0">
+                              <Bot className="w-3 h-3 text-[#A855F7]" /> AI Siap
                             </span>
                           ) : p.isReady ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-emerald-400 shrink-0">
-                              <CheckCircle2 className="w-3 h-3" /> Ready
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#0E8F63] shrink-0">
+                              <CheckCircle2 className="w-3 h-3 text-[#20B981]" /> Siap
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-slate-400 shrink-0">
-                              <Clock className="w-3 h-3" /> Waiting
+                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7B8AA6] shrink-0">
+                              <Clock className="w-3 h-3" /> Menunggu
                             </span>
                           )}
                         </div>
@@ -960,7 +1008,7 @@ export const LobbyView: React.FC = () => {
                           type="button"
                           onClick={() => setIsAvatarModalOpen(true)}
                           title="Ganti Karakter Avatar"
-                          className="inline-flex items-center gap-1 text-[10px] font-black text-amber-200 hover:text-white bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 px-2.5 py-1.5 rounded-xl cursor-pointer transition-all active:scale-95"
+                          className="inline-flex items-center gap-1 text-[10px] font-black text-[#287BFA] hover:text-white bg-white hover:bg-[#287BFA] border-2 border-[#B6CEF5] px-2.5 py-1.5 rounded-xl cursor-pointer transition-all shadow-sm"
                         >
                           <RefreshCw className="w-3 h-3" />
                           <span>Ganti</span>
@@ -969,9 +1017,10 @@ export const LobbyView: React.FC = () => {
 
                       {isHost && !isPlayerHost && (
                         <button
-                          onClick={() => p.isBot ? handleRemoveBot(p.id) : handleKick(p.id)}
-                          title={p.isBot ? 'Keluarkan Bot' : 'Kick player'}
-                          className="p-2 text-slate-500 hover:text-rose-400 rounded-xl hover:bg-surface transition-colors cursor-pointer"
+                          type="button"
+                          onClick={() => (p.isBot ? handleRemoveBot(p.id) : handleKick(p.id))}
+                          title={p.isBot ? 'Keluarkan Bot' : 'Keluarkan pemain'}
+                          className="p-2 text-[#7B8AA6] hover:text-rose-500 rounded-xl hover:bg-white transition-colors cursor-pointer"
                         >
                           <UserX className="w-4 h-4" />
                         </button>
@@ -982,21 +1031,23 @@ export const LobbyView: React.FC = () => {
               })}
 
               {/* Empty Player Slots */}
-              {Array.from({ length: Math.max(0, room.settings.maxPlayers - room.players.length) }).map((_, idx) => (
+              {Array.from({
+                length: Math.max(0, room.settings.maxPlayers - room.players.length),
+              }).map((_, idx) => (
                 <div
                   key={`empty-${idx}`}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-dashed border-slate-800/90 bg-surface/40 min-h-[76px] text-[11px] font-semibold text-slate-500"
+                  className="flex items-center justify-between gap-3 p-3 rounded-2xl border-2 border-dashed border-[#C7D8F4] bg-[#F4F8FF] min-h-[78px] text-[11px] font-bold text-[#7B8AA6]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-12 h-12 rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/50 flex items-center justify-center shrink-0 text-slate-600">
+                    <div className="w-12 h-12 rounded-2xl border-2 border-dashed border-[#C7D8F4] bg-white flex items-center justify-center shrink-0 text-[#9BB0D1]">
                       <Users className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-400 text-xs">
-                        Slot Kosong #{room.players.length + idx + 1}
+                      <div className="font-extrabold text-[#566582] text-xs">
+                        Kursi Kosong #{room.players.length + idx + 1}
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        Menunggu pemain...
+                      <div className="text-[10px] text-[#7B8AA6]">
+                        Menunggu pemain bergabung...
                       </div>
                     </div>
                   </div>
@@ -1004,7 +1055,7 @@ export const LobbyView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleAddBot}
-                      className="px-2.5 py-1.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 text-[10px] font-bold border border-purple-500/30 flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                      className="px-2.5 py-1.5 rounded-xl bg-[#F5EDFF] hover:bg-[#A855F7] text-[#8B35E0] hover:text-white text-[10px] font-black border-2 border-[#DFC4FE] flex items-center gap-1 cursor-pointer transition-colors shrink-0"
                     >
                       <Plus className="w-3 h-3" />
                       <span>Bot</span>
@@ -1015,124 +1066,104 @@ export const LobbyView: React.FC = () => {
             </div>
 
             {/* Desktop Bottom Actions */}
-            <div className="hidden sm:flex pt-6 mt-4 border-t border-slate-800 items-center justify-between gap-4">
-              <div className="text-xs text-slate-400">
+            <div className="hidden sm:flex pt-5 mt-5 border-t-2 border-[#EAF3FF] items-center justify-between gap-4">
+              <div className="text-xs font-bold text-[#566582]">
                 {isPanjatPinang ? (
-                  <span className="text-amber-400 font-bold flex items-center gap-1.5">
-                    🛠️ Game Panjat Pinang sedang dalam pemeliharaan (maintenance). Silakan ganti permainan.
+                  <span className="text-[#D46000] font-extrabold flex items-center gap-1.5">
+                    🛠️ Game Panjat Pinang sedang dalam pemeliharaan. Silakan pilih game lain.
                   </span>
-                ) : (isImpostorDesa || isHiddenTeam) ? (
-                  <span className="text-sky-300 font-bold flex items-center gap-1.5">
-                    🕒 Game ini berstatus Coming Soon. Silakan pilih Ludo Party untuk bermain.
+                ) : isHiddenTeam ? (
+                  <span className="text-[#8B35E0] font-extrabold flex items-center gap-1.5">
+                    🕒 Game ini berstatus Coming Soon. Silakan pilih game lain yang tersedia.
                   </span>
-                ) : isHiddenTeam && room.players.length !== 6 ? (
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-purple-300 font-semibold">
-                      Hidden Team butuh tepat 6 pemain (saat ini: {room.players.length}/6).
-                    </span>
-                    {isHost && (
-                      <button
-                        type="button"
-                        onClick={handleFillBots}
-                        className="px-2.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-md shadow-purple-500/25 cursor-pointer transition-all flex items-center gap-1"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Isi Bot Otomatis ({6 - room.players.length} lagi)</span>
-                      </button>
-                    )}
-                  </div>
                 ) : isMonopoly && room.players.length < 4 ? (
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-amber-300 font-semibold">
-                      Monopoli butuh minimal 4 pemain (saat ini: {room.players.length}/{room.settings.maxPlayers}).
+                    <span className="text-[#D46000] font-extrabold">
+                      Monopoli butuh minimal 4 pemain ({room.players.length}/
+                      {room.settings.maxPlayers}).
                     </span>
                     {isHost && (
-                      <button
-                        type="button"
+                      <Button
+                        tone="playful"
+                        variant="orange"
+                        size="sm"
                         onClick={handleFillBots}
-                        className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-slate-950 font-black text-xs shadow-md shadow-amber-500/25 cursor-pointer transition-all flex items-center gap-1"
+                        icon={<Sparkles className="w-3.5 h-3.5" />}
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Isi Bot AI Sekarang</span>
-                      </button>
+                        Isi Bot AI Sekarang
+                      </Button>
                     )}
                   </div>
                 ) : isUno && room.players.length < 4 ? (
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-rose-300 font-semibold">
-                      UNO Party butuh minimal 4 pemain (saat ini: {room.players.length}/{room.settings.maxPlayers}).
+                    <span className="text-[#D63B6F] font-extrabold">
+                      UNO Party butuh minimal 4 pemain ({room.players.length}/
+                      {room.settings.maxPlayers}).
                     </span>
                     {isHost && (
-                      <button
-                        type="button"
+                      <Button
+                        tone="playful"
+                        variant="pink"
+                        size="sm"
                         onClick={handleFillBots}
-                        className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs shadow-md shadow-rose-500/25 cursor-pointer transition-all flex items-center gap-1"
+                        icon={<Sparkles className="w-3.5 h-3.5" />}
                       >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Isi Bot AI Sekarang</span>
-                      </button>
+                        Isi Bot AI Sekarang
+                      </Button>
                     )}
                   </div>
-                ) : isImpostorDesa && room.players.length < 4 ? (
-                  <span className="text-amber-300 font-semibold">
-                    Butuh minimal 4 pemain untuk memulai I'amPostor (saat ini: {room.players.length}/6)...
-                  </span>
                 ) : !allReady ? (
-                  <span className="text-amber-300 font-semibold">
-                    Menunggu semua pemain siap...
+                  <span className="text-[#D46000] font-extrabold">
+                    Menunggu semua pemain menekan tombol Siap...
                   </span>
                 ) : (
-                  <span className="text-emerald-400 font-bold flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4" /> Semua pemain siap! Host dapat memulai!
+                  <span className="text-[#0E8F63] font-extrabold flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#20B981]" /> Semua siap! Host bisa langsung memulai permainan!
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
-                {/* Guest Action: Ready / Unready Toggle */}
-                {!isHost && (
+              <div className="flex items-center gap-3 shrink-0">
+                {!isHost ? (
                   <div className="flex items-center gap-2">
                     {myPlayer?.isReady ? (
                       <>
-                        <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                          <span>You are Ready! Waiting for Host to start...</span>
-                        </div>
+                        <StatusBadge tone="green" icon={<CheckCircle2 className="w-4 h-4" />}>
+                          Kamu Siap! Menunggu Host...
+                        </StatusBadge>
                         <Button
+                          tone="playful"
                           variant="secondary"
                           size="md"
                           onClick={handleToggleReady}
                         >
-                          Cancel Ready
+                          Batal Siap
                         </Button>
                       </>
                     ) : (
                       <Button
-                        variant="primary"
+                        tone="playful"
+                        variant="success"
                         size="lg"
-                        glow
                         onClick={handleToggleReady}
                         icon={<CheckCircle2 className="w-5 h-5" />}
-                        className="font-black px-6"
+                        className="px-6"
                       >
-                        I'm Ready!
+                        Saya Siap!
                       </Button>
                     )}
                   </div>
-                )}
-
-                {/* Host Action: START BATTLE Button */}
-                {isHost && (
+                ) : (
                   <Button
+                    tone="playful"
                     variant="orange"
                     size="xl"
-                    glow={canStart}
                     disabled={!canStart}
                     onClick={handleStartGame}
-                    icon={<Play className="w-6 h-6 fill-white" />}
-                    className={`font-black px-8 py-3.5 text-lg ${canStart ? 'shadow-glow-orange scale-102 animate-pulse' : 'opacity-50'}`}
+                    icon={<Play className="w-5 h-5 fill-white" />}
+                    className={`px-8 ${canStart ? '' : 'opacity-50'}`}
                   >
-                    START BATTLE!
+                    MULAI MAIN!
                   </Button>
                 )}
               </div>
@@ -1141,51 +1172,49 @@ export const LobbyView: React.FC = () => {
         </div>
       </div>
 
-      {/* ================= MOBILE STICKY BOTTOM ACTION BAR ================= */}
-      <div className="sm:hidden fixed bottom-0 inset-x-0 bg-surface/95 backdrop-blur-md border-t border-slate-800 p-3 pb-safe z-30 flex items-center justify-between gap-3 shadow-2xl">
-        <div className="flex-1 truncate">
-          <span className="text-[11px] font-bold text-slate-400 block truncate">
-            {isHiddenTeam && room.players.length !== 6
-              ? `Butuh 6 pemain (${room.players.length}/6)`
-              : isMonopoly && room.players.length < 4
-              ? `Monopoli butuh 4–6 pemain (${room.players.length}/${room.settings.maxPlayers})`
+      {/* Mobile Sticky Bottom Action Bar */}
+      <div className="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 border-t-2 border-[#D5E3FA] p-3 pb-safe z-30 flex items-center justify-between gap-3 shadow-[0_-8px_24px_rgba(38,50,74,0.10)]">
+        <div className="flex-1 min-w-0">
+          <span className="text-xs font-extrabold text-[#26324A] block truncate">
+            {isMonopoly && room.players.length < 4
+              ? `Monopoli butuh 4–6 (${room.players.length}/${room.settings.maxPlayers})`
               : isUno && room.players.length < 4
-              ? `UNO butuh 4–10 pemain (${room.players.length}/${room.settings.maxPlayers})`
-              : room.players.length === 1
-              ? 'Solo/Party Ready • Tap START!'
+              ? `UNO butuh 4–10 (${room.players.length}/${room.settings.maxPlayers})`
               : !allReady
-              ? 'Waiting for all ready...'
+              ? 'Menunggu semua siap...'
               : isHost
-              ? 'All ready! Tap START!'
-              : 'You are ready! Waiting for Host...'}
+              ? 'Semua siap! Ketuk MULAI!'
+              : myPlayer?.isReady
+              ? 'Kamu siap! Tunggu Host...'
+              : 'Tekan tombol Siap'}
           </span>
-          <span className="text-[10px] text-amber-400 font-extrabold uppercase">
-            {room.code} • {isHost ? 'YOU ARE HOST' : 'GUEST'}
+          <span className="text-[10px] text-[#D46000] font-black uppercase">
+            #{room.code} • {isHost ? 'HOST' : 'PEMAIN'}
           </span>
         </div>
 
         {!isHost ? (
           <Button
-            variant={myPlayer?.isReady ? 'secondary' : 'primary'}
+            tone="playful"
+            variant={myPlayer?.isReady ? 'secondary' : 'success'}
             size="md"
-            glow={!myPlayer?.isReady}
             onClick={handleToggleReady}
             icon={<CheckCircle2 className="w-4 h-4" />}
-            className="font-black shrink-0"
+            className="shrink-0"
           >
-            {myPlayer?.isReady ? 'Unready' : "I'm Ready!"}
+            {myPlayer?.isReady ? 'Batal' : 'Saya Siap!'}
           </Button>
         ) : (
           <Button
+            tone="playful"
             variant="orange"
             size="md"
-            glow={canStart}
             disabled={!canStart}
             onClick={handleStartGame}
             icon={<Play className="w-4 h-4 fill-white" />}
-            className="font-black shrink-0 text-sm py-2.5 px-5"
+            className="shrink-0 px-5"
           >
-            START!
+            MULAI!
           </Button>
         )}
       </div>
@@ -1195,9 +1224,11 @@ export const LobbyView: React.FC = () => {
         isOpen={isAvatarModalOpen}
         onClose={() => setIsAvatarModalOpen(false)}
         title="Pilih Karakter Anda"
+        tone="playful"
       >
         <div className="flex flex-col gap-4">
           <AvatarSelector
+            tone="playful"
             selected={myPlayer?.avatar || avatar}
             disabledAvatars={room.players
               .filter((p) => p.id !== myPlayer?.id && !p.isBot)
@@ -1211,7 +1242,10 @@ export const LobbyView: React.FC = () => {
             onSelect={(newAvatar) => {
               activeSocket?.emit('player:update-avatar' as any, { avatar: newAvatar }, (res: any) => {
                 if (res && res.success === false) {
-                  addToast(res.error || 'Karakter sudah digunakan pemain lain di room ini!', 'error');
+                  addToast(
+                    res.error || 'Karakter sudah digunakan pemain lain di room ini!',
+                    'error'
+                  );
                   return;
                 }
                 setAvatar(newAvatar);
@@ -1228,10 +1262,11 @@ export const LobbyView: React.FC = () => {
         isOpen={isNicknameModalOpen}
         onClose={() => !isSavingNickname && setIsNicknameModalOpen(false)}
         title="Ubah Nama Pemain"
+        tone="playful"
       >
         <form onSubmit={handleSaveNickname} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-slate-300">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582]">
               Nama Baru (2–18 karakter)
             </label>
             <input
@@ -1241,12 +1276,13 @@ export const LobbyView: React.FC = () => {
               onChange={(e) => setNicknameInput(e.target.value)}
               placeholder="Masukkan nama..."
               autoFocus
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-indigo-400 focus:outline-none text-sm font-bold text-white"
+              className="w-full px-4 py-2.5 rounded-2xl bg-[#F3F7FE] border-2 border-[#C7D8F4] focus:border-[#287BFA] focus:bg-white focus:outline-none text-sm font-bold text-[#26324A] transition-colors"
             />
           </div>
           <div className="flex items-center justify-end gap-2">
             <Button
               type="button"
+              tone="playful"
               variant="secondary"
               size="md"
               disabled={isSavingNickname}
@@ -1256,6 +1292,7 @@ export const LobbyView: React.FC = () => {
             </Button>
             <Button
               type="submit"
+              tone="playful"
               variant="primary"
               size="md"
               disabled={isSavingNickname || nicknameInput.trim().length < 2}

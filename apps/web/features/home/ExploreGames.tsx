@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import { GameId } from '@gamehouse/shared';
 import {
   Users,
@@ -142,168 +143,170 @@ const CATALOG: CatalogGame[] = [
   },
 ];
 
-const STATUS_BADGES: Record<
-  GameStatus,
-  { label: string; className: string }
-> = {
-  playable: {
-    label: 'Ready',
-    className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40',
-  },
-  maintenance: {
-    label: 'Maintenance',
-    className: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-  },
-  'coming-soon': {
-    label: 'Soon',
-    className: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
-  },
-};
-
 export const ExploreGames: React.FC<ExploreProps> = ({ onSelectGame }) => {
-  const totalPages = Math.max(1, Math.ceil(CATALOG.length / PAGE_SIZE));
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<'all' | GameStatus>('all');
+  const [page, setPage] = useState(0);
 
-  // Clamp page when the catalog size ever changes
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const visibleGames = useMemo(
-    () => CATALOG.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [page]
+  const filteredGames = useMemo(
+    () => (filter === 'all' ? CATALOG : CATALOG.filter((g) => g.status === filter)),
+    [filter]
   );
 
-  const playableCount = CATALOG.filter((g) => g.status === 'playable').length;
+  const totalPages = Math.max(1, Math.ceil(filteredGames.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages - 1);
+  const pagedGames = useMemo(
+    () =>
+      filteredGames.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE),
+    [filteredGames, currentPage]
+  );
+
+  const handleSelectFilter = (next: 'all' | GameStatus) => {
+    setFilter(next);
+    setPage(0);
+  };
 
   return (
-    <section className="w-full py-12 sm:py-16 px-3 sm:px-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-8 text-center max-w-xl mx-auto">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-black uppercase tracking-wider mb-2">
-          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-          Ekosistem Party Games
+    <section id="explore-games" className="scroll-mt-24 space-y-6">
+      {/* Header & Status Filter */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <StatusBadge tone="purple" icon={<Sparkles className="w-3.5 h-3.5" />}>
+            Peta Roadmap & Katalog
+          </StatusBadge>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#26324A] tracking-tight">
+            Semua Game <span className="text-[#A855F7]">Nusantara</span>
+          </h2>
+          <p className="text-sm sm:text-base text-[#566582] font-semibold max-w-2xl">
+            Lihat game yang sudah siap mabar, yang sedang maintenance, maupun game pesta baru yang sedang disiapkan.
+          </p>
         </div>
-        <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-          Katalog Game GameHouse
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-400 mt-2">
-          {playableCount} game siap dimainkan, {CATALOG.length - playableCount} sedang
-          dikembangkan. Room code sama untuk semua game.
-        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#D5E3FA] self-start md:self-auto">
+          {[
+            { id: 'all' as const, label: `Semua (${CATALOG.length})` },
+            { id: 'playable' as const, label: 'Siap Main' },
+            { id: 'maintenance' as const, label: 'Maintenance' },
+            { id: 'coming-soon' as const, label: 'Coming Soon' },
+          ].map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#A855F7] text-white shadow-[0_3px_0_0_#6F20BD]'
+                    : 'text-[#566582] hover:text-[#26324A] hover:bg-[#EAF3FF]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Compact 4-column grid, 8 cards per page */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {visibleGames.map((game) => {
-          const badge = STATUS_BADGES[game.status];
+      {/* 4-Column Compact Catalog Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        {pagedGames.map((game) => {
+          const isPlayable = game.status === 'playable';
+          const isMaint = game.status === 'maintenance';
+
           return (
             <div
               key={game.id}
-              className={`p-3 sm:p-4 rounded-2xl bg-surface border flex flex-col justify-between transition-all duration-200 ${
-                game.status === 'playable'
-                  ? 'border-slate-700/80 hover:border-indigo-500/60 hover:shadow-lg hover:shadow-indigo-500/10'
-                  : 'border-slate-800/80 opacity-75 hover:opacity-95'
+              className={`rounded-3xl bg-white border-2 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all ${
+                isPlayable
+                  ? 'border-[#C7D8F4] hover:border-[#287BFA] shadow-[0_8px_20px_-6px_rgba(38,50,74,0.09),0_5px_0_0_#D5E3FA]'
+                  : 'border-[#D5E3FA] opacity-85'
               }`}
             >
               <div>
-                <div className="flex items-start justify-between gap-2 mb-2.5">
-                  <span className="text-2xl sm:text-3xl p-2 rounded-xl bg-surface-elevated border border-slate-700/80 shrink-0">
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="w-12 h-12 rounded-2xl bg-[#EAF3FF] border-2 border-[#B6CEF5] flex items-center justify-center text-2xl shrink-0">
                     {game.emoji}
-                  </span>
-                  <span
-                    className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0 ${badge.className}`}
+                  </div>
+                  <StatusBadge
+                    tone={isPlayable ? 'green' : isMaint ? 'orange' : 'purple'}
+                    icon={
+                      isPlayable ? undefined : isMaint ? (
+                        <Wrench className="w-3 h-3" />
+                      ) : (
+                        <Clock className="w-3 h-3" />
+                      )
+                    }
                   >
-                    {badge.label}
+                    {isPlayable ? 'Siap Main' : isMaint ? 'Maintenance' : game.eta || 'Soon'}
+                  </StatusBadge>
+                </div>
+
+                <h3 className="font-display text-lg font-bold text-[#26324A] truncate">
+                  {game.title}
+                </h3>
+                <div className="flex items-center gap-2 text-[11px] font-extrabold text-[#566582] mt-0.5 mb-2">
+                  <span>{game.category}</span>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1 text-[#287BFA]">
+                    <Users className="w-3 h-3" /> {game.players}
                   </span>
                 </div>
 
-                <h4 className="text-sm sm:text-base font-black text-white leading-tight mb-0.5">
-                  {game.title}
-                </h4>
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide block mb-1.5">
-                  {game.category}
-                </span>
-
-                <p className="text-[11px] sm:text-xs text-slate-400 leading-snug line-clamp-3">
+                <p className="text-xs font-semibold text-[#566582] leading-relaxed line-clamp-3">
                   {game.description}
                 </p>
               </div>
 
-              <div className="pt-2.5 mt-2.5 border-t border-slate-800/90 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-slate-400">
-                  <Users className="w-3 h-3 text-indigo-400" /> {game.players}p
-                </span>
-
-                {game.status === 'playable' ? (
-                  <Button
-                    variant="orange"
-                    size="sm"
-                    glow
-                    onClick={() => onSelectGame(game.id as GameId)}
-                    icon={<Play className="w-3 h-3 fill-white" />}
-                    className="font-black text-[10px] sm:text-[11px] px-3 py-1.5"
-                  >
-                    Buat Room
-                  </Button>
-                ) : game.status === 'maintenance' ? (
-                  <span className="flex items-center gap-1 text-[10px] font-black text-amber-400/80">
-                    <Wrench className="w-3 h-3" /> Maintenance
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1 text-[10px] font-black text-slate-500">
-                    <Lock className="w-3 h-3" /> {game.eta || 'Soon'}
-                  </span>
-                )}
-              </div>
+              {isPlayable ? (
+                <Button
+                  tone="playful"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => onSelectGame(game.id as GameId)}
+                  icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                  className="w-full"
+                >
+                  Buat Room
+                </Button>
+              ) : (
+                <Button
+                  tone="playful"
+                  variant="secondary"
+                  size="sm"
+                  disabled
+                  icon={<Lock className="w-3.5 h-3.5" />}
+                  className="w-full opacity-60 cursor-not-allowed"
+                >
+                  {isMaint ? 'Dalam Perbaikan' : 'Segera Hadir'}
+                </Button>
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Pagination (appears when more than 8 games) */}
+      {/* Pagination Controls */}
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            aria-label="Halaman sebelumnya"
-            className="p-2 rounded-xl bg-surface-elevated border border-slate-700 text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPage(p)}
-                aria-label={`Halaman ${p}`}
-                className={`w-2.5 h-2.5 rounded-full transition-all ${
-                  p === page
-                    ? 'bg-orange-500 scale-125 shadow-glow-orange'
-                    : 'bg-slate-700 hover:bg-slate-500'
-                }`}
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            aria-label="Halaman berikutnya"
-            className="p-2 rounded-xl bg-surface-elevated border border-slate-700 text-slate-300 enabled:hover:border-indigo-500/60 enabled:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-
-          <span className="ml-2 text-[11px] font-bold text-slate-500">
-            <Clock className="w-3 h-3 inline mr-1" />
-            {page}/{totalPages}
+        <div className="flex items-center justify-end gap-2">
+          <span className="text-xs font-extrabold text-[#566582] mr-1">
+            Halaman {currentPage + 1} / {totalPages}
           </span>
+          <button
+            type="button"
+            disabled={currentPage === 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border-2 border-[#D5E3FA] text-xs font-extrabold text-[#26324A] hover:border-[#287BFA] disabled:opacity-40 cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" /> Prev
+          </button>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#A855F7] border-2 border-[#8832DC] text-xs font-extrabold text-white shadow-[0_3px_0_0_#6F20BD] disabled:opacity-40 cursor-pointer"
+          >
+            Next <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </section>

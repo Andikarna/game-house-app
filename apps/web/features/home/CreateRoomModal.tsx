@@ -166,12 +166,12 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Create Party Room">
+    <Modal isOpen={isOpen} onClose={onClose} title="Buat Party Room" tone="playful">
       <form onSubmit={handleCreate} className="flex flex-col gap-5">
         {/* Nickname & Avatar */}
         <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-            Your Nickname
+          <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-1.5">
+            Nickname Kamu
           </label>
           <input
             type="text"
@@ -182,21 +182,21 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               setNickname(e.target.value);
               setRoomName(`${e.target.value}'s Arena`);
             }}
-            placeholder="Enter nickname..."
-            className="w-full px-4 py-2.5 bg-surface-elevated border border-slate-700 rounded-xl text-white font-bold placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            placeholder="Masukkan nickname..."
+            className="w-full px-4 py-2.5 bg-[#F3F7FE] border-2 border-[#C7D8F4] rounded-2xl text-[#26324A] font-bold placeholder-[#9BB0D1] focus:outline-none focus:border-[#287BFA] focus:bg-white transition-colors"
           />
         </div>
 
         <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
-            Select Your Climber Avatar
+          <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-2">
+            Pilih Karakter Andalan
           </label>
-          <AvatarSelector selected={avatar} onSelect={setAvatar} />
+          <AvatarSelector selected={avatar} onSelect={setAvatar} tone="playful" />
         </div>
 
         {/* Game Selection */}
         <div className="space-y-2.5">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+          <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582] block">
             Pilih Permainan
           </label>
 
@@ -205,92 +205,92 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             <button
               type="button"
               onClick={() => handleSelectGame('uno')}
-              className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 min-w-0 ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${
                 selectedGame === 'uno'
-                  ? 'bg-rose-600/25 border-rose-500 shadow-glow-orange text-white ring-1 ring-rose-400/50'
-                  : 'bg-surface-elevated/80 border-slate-700/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                  ? 'bg-[#FFEAF1] border-[#FF6B9A] shadow-[0_3px_0_0_#FF6B9A] text-[#26324A]'
+                  : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#287BFA] hover:bg-white'
               }`}
             >
-              <div className="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-xl shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#FFC0D4] flex items-center justify-center text-xl shrink-0">
                 🃏
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
-                  <h4 className="text-xs sm:text-sm font-black leading-tight truncate">UNO Party</h4>
-                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase shrink-0">
+                  <h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">UNO Party</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#E7F9F2] text-[#0E8F63] border border-[#A7EBCE] uppercase shrink-0">
                     Baru
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4–10 Pemain</p>
+                <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4–10 Pemain</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => handleSelectGame('ludo')}
-              className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 min-w-0 ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${
                 selectedGame === 'ludo'
-                  ? 'bg-indigo-600/25 border-indigo-500 shadow-glow-primary text-white ring-1 ring-indigo-400/50'
-                  : 'bg-surface-elevated/80 border-slate-700/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                  ? 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA] text-[#26324A]'
+                  : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#287BFA] hover:bg-white'
               }`}
             >
-              <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-xl shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#B6CEF5] flex items-center justify-center text-xl shrink-0">
                 🎲
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
-                  <h4 className="text-xs sm:text-sm font-black leading-tight truncate">Ludo Party</h4>
-                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase shrink-0">
+                  <h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">Ludo Party</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#E7F9F2] text-[#0E8F63] border border-[#A7EBCE] uppercase shrink-0">
                     Siap
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4 / 6 Board</p>
+                <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4 / 6 Board</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => handleSelectGame('snake-ladder')}
-              className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 min-w-0 ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${
                 selectedGame === 'snake-ladder'
-                  ? 'bg-emerald-600/25 border-emerald-500 shadow-glow-primary text-white ring-1 ring-emerald-400/50'
-                  : 'bg-surface-elevated/80 border-slate-700/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                  ? 'bg-[#E7F9F2] border-[#20B981] shadow-[0_3px_0_0_#20B981] text-[#26324A]'
+                  : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#287BFA] hover:bg-white'
               }`}
             >
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#A7EBCE] flex items-center justify-center text-xl shrink-0">
                 🐍
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
-                  <h4 className="text-xs sm:text-sm font-black leading-tight truncate">Ular Tangga</h4>
-                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase shrink-0">
+                  <h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">Ular Tangga</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#E7F9F2] text-[#0E8F63] border border-[#A7EBCE] uppercase shrink-0">
                     Siap
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4 / 6 Board</p>
+                <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4 / 6 Board</p>
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => handleSelectGame('monopoli')}
-              className={`p-2.5 rounded-2xl border text-left transition-all flex items-center gap-2.5 min-w-0 ${
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${
                 selectedGame === 'monopoli'
-                  ? 'bg-amber-600/25 border-amber-400 shadow-glow-orange text-white ring-1 ring-amber-400/50'
-                  : 'bg-surface-elevated/80 border-slate-700/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                  ? 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26] text-[#26324A]'
+                  : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#287BFA] hover:bg-white'
               }`}
             >
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-xl shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#FFD3AC] flex items-center justify-center text-xl shrink-0">
                 🎩
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1">
-                  <h4 className="text-xs sm:text-sm font-black leading-tight truncate">Monopoli</h4>
-                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase shrink-0">
+                  <h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">Monopoli</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#E7F9F2] text-[#0E8F63] border border-[#A7EBCE] uppercase shrink-0">
                     Baru
                   </span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 truncate">4–6 Pemain</p>
+                <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4–6 Pemain</p>
               </div>
             </button>
           </div>
@@ -303,7 +303,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 emoji: '🌴',
                 title: 'Panjat Pinang',
                 badge: 'Maint',
-                badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                badgeClass: 'bg-[#FFF3E6] text-[#D46000] border-[#FFD3AC]',
                 tooltip: 'Game Panjat Pinang sedang dalam pemeliharaan (maintenance)',
               },
               {
@@ -311,7 +311,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 emoji: '🌾',
                 title: "I'amPostor",
                 badge: 'Soon',
-                badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                badgeClass: 'bg-[#EAF3FF] text-[#1D64D8] border-[#B6CEF5]',
                 tooltip: "Game I'amPostor segera hadir (Coming Soon)",
               },
               {
@@ -319,7 +319,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 emoji: '🕵️',
                 title: 'Hidden Team',
                 badge: 'Soon',
-                badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+                badgeClass: 'bg-[#F5EDFF] text-[#8B35E0] border-[#DFC4FE]',
                 tooltip: 'Game Hidden Team segera hadir (Coming Soon)',
               },
             ].map((item) => (
@@ -328,16 +328,16 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 type="button"
                 disabled
                 onClick={() => handleSelectGame(item.id)}
-                className="p-2 rounded-xl border text-left flex flex-col gap-1 opacity-55 cursor-not-allowed bg-surface-elevated/40 border-slate-800 text-slate-500 overflow-hidden min-w-0"
+                className="p-2 rounded-2xl border-2 text-left flex flex-col gap-1 opacity-60 cursor-not-allowed bg-[#F3F7FE] border-[#E1ECFC] text-[#7B8AA6] overflow-hidden min-w-0"
                 title={item.tooltip}
               >
                 <div className="flex items-center justify-between gap-1 w-full">
                   <span className="text-lg grayscale leading-none">{item.emoji}</span>
-                  <span className={`text-[8px] font-black px-1.5 py-0.5 rounded border uppercase shrink-0 ${item.badgeClass}`}>
+                  <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border uppercase shrink-0 ${item.badgeClass}`}>
                     {item.badge}
                   </span>
                 </div>
-                <h4 className="text-[11px] font-bold leading-tight text-slate-400 truncate w-full">
+                <h4 className="text-[11px] font-extrabold leading-tight text-[#566582] truncate w-full">
                   {item.title}
                 </h4>
               </button>
@@ -347,23 +347,23 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 
         {/* Room Name */}
         <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-            Room Name
+          <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-1.5">
+            Nama Room
           </label>
           <input
             type="text"
             maxLength={30}
             value={roomName}
             onChange={(e) => setRoomName(e.target.value)}
-            placeholder="Room Name..."
-            className="w-full px-4 py-2.5 bg-surface-elevated border border-slate-700 rounded-xl text-white font-bold placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            placeholder="Nama Room..."
+            className="w-full px-4 py-2.5 bg-[#F3F7FE] border-2 border-[#C7D8F4] rounded-2xl text-[#26324A] font-bold placeholder-[#9BB0D1] focus:outline-none focus:border-[#287BFA] focus:bg-white transition-colors"
           />
         </div>
 
         {/* Game Mode */}
         <div>
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-            Game Mode
+          <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582] block mb-1.5">
+            Mode Permainan
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {selectedGame === 'hidden-team' ? (
@@ -376,10 +376,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-rose-600/30 text-rose-300 border-rose-400 shadow-glow-orange'
-                      : 'bg-surface-elevated border-slate-700 text-slate-400 hover:text-white'
+                      ? 'bg-[#FFEAF1] text-[#D63B6F] border-[#FF6B9A] shadow-[0_2px_0_0_#FF6B9A]'
+                      : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -393,7 +393,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className="py-2 px-2.5 rounded-xl border text-xs font-bold transition-all bg-emerald-600/30 text-emerald-300 border-emerald-400"
+                  className="py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all bg-[#E7F9F2] text-[#0E8F63] border-[#20B981]"
                 >
                   {m.title}
                 </button>
@@ -408,10 +408,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-orange-600/30 text-orange-300 border-orange-400 shadow-glow-orange'
-                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                      ? 'bg-[#FFF3E6] text-[#D46000] border-[#FF8A26]'
+                      : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -427,10 +427,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-rose-600/30 text-rose-200 border-rose-400 shadow-glow-orange'
-                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                      ? 'bg-[#FFEAF1] text-[#D63B6F] border-[#FF6B9A] shadow-[0_2px_0_0_#FF6B9A]'
+                      : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -445,10 +445,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-amber-600/30 text-amber-200 border-amber-400 shadow-glow-orange'
-                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                      ? 'bg-[#FFF3E6] text-[#D46000] border-[#FF8A26] shadow-[0_2px_0_0_#FF8A26]'
+                      : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -464,10 +464,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-emerald-600/30 text-emerald-300 border-emerald-400 shadow-glow-primary'
-                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                      ? 'bg-[#E7F9F2] text-[#0E8F63] border-[#20B981] shadow-[0_2px_0_0_#20B981]'
+                      : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -482,10 +482,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   key={m.id}
                   type="button"
                   onClick={() => setGameMode(m.id as GameMode)}
-                  className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
-                      ? 'bg-indigo-600/30 text-indigo-300 border-indigo-400 shadow-glow-primary'
-                      : 'bg-surface-elevated text-slate-400 border-slate-800 hover:text-white'
+                      ? 'bg-[#EAF3FF] text-[#1D64D8] border-[#287BFA] shadow-[0_2px_0_0_#287BFA]'
+                      : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'
                   }`}
                 >
                   {m.title}
@@ -498,12 +498,12 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         {/* Board Size / Max Players */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-[#566582]">
               {selectedGame === 'ludo'
                 ? `Pilihan Board: ${maxPlayers > 4 ? '6 Board' : '4 Board'}`
                 : `Kapasitas: ${maxPlayers} Pemain`}
             </label>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs font-bold text-[#7B8AA6]">
               {selectedGame === 'hidden-team'
                 ? 'Tepat 6 Pemain Dewan'
                 : selectedGame === 'uno'
@@ -518,9 +518,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             </span>
           </div>
           {selectedGame === 'hidden-team' ? (
-            <div className="p-2.5 rounded-xl bg-surface-elevated border border-slate-700/60 text-xs text-slate-300 flex items-center justify-between">
+            <div className="p-2.5 rounded-2xl bg-[#F3F7FE] border-2 border-[#D5E3FA] text-xs font-bold text-[#566582] flex items-center justify-between">
               <span>🏛️ Kursi Dewan Tetap: <strong>6 Slot</strong></span>
-              <span className="text-[10px] text-purple-300 font-bold bg-purple-500/20 px-2 py-0.5 rounded border border-purple-500/40">Fixed 6 Seats</span>
+              <span className="text-[10px] text-[#8B35E0] font-extrabold bg-[#F5EDFF] px-2 py-0.5 rounded-full border border-[#DFC4FE]">Fixed 6 Seats</span>
             </div>
           ) : selectedGame === 'ludo' ? (
             <div className="grid grid-cols-2 gap-2.5">
@@ -544,25 +544,25 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                     key={opt.size}
                     type="button"
                     onClick={() => setMaxPlayers(opt.size)}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                       active
-                        ? 'bg-indigo-600/30 text-white border-indigo-400 shadow-glow-primary ring-1 ring-indigo-400/50'
-                        : 'bg-surface-elevated text-slate-300 border-slate-700 hover:border-slate-500'
+                        ? 'bg-[#EAF3FF] text-[#26324A] border-[#287BFA] shadow-[0_3px_0_0_#287BFA]'
+                        : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:border-[#287BFA]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 mb-0.5">
                       <span className="text-xs sm:text-sm font-black">{opt.title}</span>
                       <span
-                        className={`text-[9px] font-black px-1.5 py-0.5 rounded border uppercase ${
+                        className={`text-[9px] font-black px-1.5 py-0.5 rounded-full border uppercase ${
                           active
-                            ? 'bg-indigo-500/30 text-indigo-200 border-indigo-400/50'
-                            : 'bg-slate-800 text-slate-400 border-slate-700'
+                            ? 'bg-[#287BFA] text-white border-[#1B64D8]'
+                            : 'bg-white text-[#7B8AA6] border-[#D5E3FA]'
                         }`}
                       >
                         {opt.badge}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-400 block leading-snug">
+                    <span className="text-[10px] font-semibold text-[#566582] block leading-snug">
                       {opt.subtitle}
                     </span>
                   </button>
@@ -582,7 +582,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               }
               value={maxPlayers}
               onChange={(e) => setMaxPlayers(parseInt(e.target.value, 10))}
-              className="w-full accent-indigo-500 cursor-pointer"
+              className="w-full accent-[#287BFA] cursor-pointer"
             />
           )}
         </div>
@@ -590,21 +590,21 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         {/* Solo / Practice with Bots Toggle */}
         <div
           onClick={() => setAutoFillBots(!autoFillBots)}
-          className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+          className={`p-3 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${
             autoFillBots
-              ? 'bg-purple-950/40 border-purple-500/60 shadow-lg shadow-purple-500/10'
-              : 'bg-surface-elevated/40 border-slate-800 hover:border-slate-700'
+              ? 'bg-[#F5EDFF] border-[#A855F7] shadow-[0_3px_0_0_#A855F7]'
+              : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#A855F7]'
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-sm shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-white border border-[#DFC4FE] flex items-center justify-center text-base shrink-0">
               🤖
             </div>
             <div>
-              <span className="text-xs font-extrabold text-white block">
+              <span className="text-xs font-black text-[#26324A] block">
                 Main Sendiri (Otomatis Isi Bot AI)
               </span>
-              <span className="text-[10px] text-slate-400 block">
+              <span className="text-[10px] font-bold text-[#566582] block">
                 Slot langsung diisi bot latihan agar bisa langsung bermain solo
               </span>
             </div>
@@ -613,21 +613,21 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             type="checkbox"
             checked={autoFillBots}
             onChange={(e) => setAutoFillBots(e.target.checked)}
-            className="w-4 h-4 accent-purple-500 rounded cursor-pointer shrink-0"
+            className="w-4 h-4 accent-[#A855F7] rounded cursor-pointer shrink-0"
           />
         </div>
 
         {/* Create Button */}
         <Button
           type="submit"
+          tone="playful"
           variant="orange"
           size="lg"
-          glow
           isLoading={isLoading}
           icon={<Sparkles className="w-5 h-5" />}
-          className="w-full mt-2 font-black"
+          className="w-full mt-1"
         >
-          Create Room & Enter Lobby
+          Buat Room & Masuk Lobby
         </Button>
       </form>
     </Modal>
