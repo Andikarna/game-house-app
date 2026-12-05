@@ -53,8 +53,27 @@ export const MonopolyView: React.FC = () => {
   const isHost = room?.hostId === playerId;
   const [isVoteKickModalOpen, setIsVoteKickModalOpen] = useState(false);
   const [isAnimatingBoard, setIsAnimatingBoard] = useState(false);
+  const [completedMoveSeq, setCompletedMoveSeq] = useState(0);
   const [selectedTileIndex, setSelectedTileIndex] = useState<number | null>(null);
   const [isPortfolioOpen, setIsPortfolioOpen] = useState(false);
+
+  const rawMonoState = gameState?.gameId === 'monopoli' ? (gameState as MonopolyGameState) : null;
+  const latestMoveSeq = rawMonoState?.lastMove?.seq || 0;
+
+  useEffect(() => {
+    if (!rawMonoState?.lastMove) {
+      setCompletedMoveSeq(0);
+    }
+  }, [rawMonoState?.lastMove]);
+
+  const handleBoardBusyChange = (busy: boolean) => {
+    setIsAnimatingBoard(busy);
+    if (!busy && latestMoveSeq > 0) {
+      setCompletedMoveSeq(latestMoveSeq);
+    }
+  };
+
+  const effectiveAnimBusy = isAnimatingBoard || latestMoveSeq > completedMoveSeq;
 
   useEffect(() => {
     soundManager.playMonopolyBGM();
@@ -117,13 +136,23 @@ export const MonopolyView: React.FC = () => {
   const buildProp = buildTileIdx !== null ? monoState.properties[buildTileIdx] : null;
   const buildMedia = buildTile ? getMonopolyTileMedia(buildTile.index) : null;
   const buildLandmark = buildTile ? getMonopolyBuildingArt(buildTile.index) : null;
-  const canAffordBuild = Boolean(
-    buildTile?.houseCost &&
+  const canAffordHouse = Boolean(
+    buildTile?.type === 'property' &&
+      buildTile?.houseCost &&
       myPlayer &&
       myPlayer.cash >= buildTile.houseCost &&
       buildProp &&
-      buildProp.houses < 5 &&
-      (buildProp.houses < 4 ? monoState.availableHouses > 0 : monoState.availableHotels > 0)
+      buildProp.houses < 4 &&
+      monoState.availableHouses > 0
+  );
+  const canUpgradeHotel = Boolean(
+    buildTile?.type === 'property' &&
+      buildTile?.houseCost &&
+      myPlayer &&
+      myPlayer.cash >= buildTile.houseCost &&
+      buildProp &&
+      buildProp.houses === 4 &&
+      monoState.availableHotels > 0
   );
 
   const takeoverTileIdx =
@@ -143,10 +172,10 @@ export const MonopolyView: React.FC = () => {
     takeoverCost > 0 && myPlayer && myPlayer.cash >= takeoverCost && takeoverProp && takeoverProp.houses < 5
   );
 
-  const showCenterBuy = Boolean(isMyTurn && monoState.phase === 'buy_decision' && pendingTile && !isAnimatingBoard);
-  const showCenterBuild = Boolean(isMyTurn && monoState.phase === 'build_decision' && buildTile && buildProp && !isAnimatingBoard);
+  const showCenterBuy = Boolean(isMyTurn && monoState.phase === 'buy_decision' && pendingTile && !effectiveAnimBusy);
+  const showCenterBuild = Boolean(isMyTurn && monoState.phase === 'build_decision' && buildTile && buildProp && !effectiveAnimBusy);
   const showCenterTakeover = Boolean(
-    isMyTurn && monoState.phase === 'takeover_decision' && takeoverTile && takeoverProp && !isAnimatingBoard
+    isMyTurn && monoState.phase === 'takeover_decision' && takeoverTile && takeoverProp && !effectiveAnimBusy
   );
   const myStandTile = myPlayer ? MONOPOLY_BOARD_TILES[myPlayer.position] : null;
   const showCenterDrawCard = Boolean(
@@ -155,16 +184,16 @@ export const MonopolyView: React.FC = () => {
       monoState.pendingCardDeck &&
       myStandTile &&
       myStandTile.type === monoState.pendingCardDeck &&
-      !isAnimatingBoard
+      !effectiveAnimBusy
   );
   const showCenterCardSwap = Boolean(
-    isMyTurn && monoState.phase === 'card_swap_decision' && monoState.pendingHeldCard && !isAnimatingBoard
+    isMyTurn && monoState.phase === 'card_swap_decision' && monoState.pendingHeldCard && !effectiveAnimBusy
   );
   const showCenterFineDecision = Boolean(
-    isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !isAnimatingBoard
+    isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !effectiveAnimBusy
   );
-  const showCenterDebt = Boolean(isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !isAnimatingBoard);
-  const showCenterTurnEnd = Boolean(isMyTurn && monoState.phase === 'turn_end' && !isAnimatingBoard);
+  const showCenterDebt = Boolean(isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !effectiveAnimBusy);
+  const showCenterTurnEnd = Boolean(isMyTurn && monoState.phase === 'turn_end' && !effectiveAnimBusy);
   const hasBlockingDecisionCard =
     showCenterBuy ||
     showCenterBuild ||
@@ -201,22 +230,26 @@ export const MonopolyView: React.FC = () => {
 
       {/* Middle Felt Arena: Tossed 3D Dice OR Centered Action / Decision Cards */}
       <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0">
-        {!hasBlockingDecisionCard && (
-          <div className="w-full max-w-[300px] flex flex-col items-center gap-2">
-            <MonopolyDice
-              dice={monoState.dice}
-              moveSeq={monoState.lastMove?.seq || 0}
-              canRoll={monoState.phase === 'roll'}
-              isMyTurn={isMyTurn}
-              turnColor={monoState.currentTurnColor}
-              turnTimeRemaining={monoState.turnTimeRemaining}
-              isBusy={isAnimatingBoard}
-              onRoll={() => sendAction({ action: 'roll-dice' })}
-              label={myPlayer?.inJail && monoState.phase === 'roll' ? 'LEMPAR (CARI KEMBAR)' : undefined}
-            />
+        {/* Keep MonopolyDice mounted continuously (hidden during decision modals) so self-POV dice roll animation never resets! */}
+        <div
+          className={`w-full max-w-[300px] flex-col items-center gap-2 ${
+            hasBlockingDecisionCard ? 'hidden' : 'flex'
+          }`}
+        >
+          <MonopolyDice
+            dice={monoState.dice}
+            moveSeq={monoState.lastMove?.seq || 0}
+            canRoll={monoState.phase === 'roll'}
+            isMyTurn={isMyTurn}
+            turnColor={monoState.currentTurnColor}
+            turnTimeRemaining={monoState.turnTimeRemaining}
+            isBusy={effectiveAnimBusy}
+            onRoll={() => sendAction({ action: 'roll-dice' })}
+            label={myPlayer?.inJail && monoState.phase === 'roll' ? 'LEMPAR (CARI KEMBAR)' : undefined}
+          />
 
-            {/* Jail Bail / Free Cards */}
-            {isMyTurn && monoState.phase === 'roll' && myPlayer?.inJail && !isAnimatingBoard && (
+          {/* Jail Bail / Free Cards */}
+          {isMyTurn && monoState.phase === 'roll' && myPlayer?.inJail && !effectiveAnimBusy && (
               <div className="w-full flex flex-wrap gap-1.5">
                 <button
                   type="button"
@@ -277,7 +310,7 @@ export const MonopolyView: React.FC = () => {
               </motion.div>
             )}
           </div>
-        )}
+        {/* Keep End Turn outside hidden dice block */}
 
         {/* Decision 1: Buy Unowned Property or Auction */}
         {showCenterBuy && pendingTile && (
@@ -349,12 +382,12 @@ export const MonopolyView: React.FC = () => {
           </motion.div>
         )}
 
-        {/* Decision 2: Build on Landed Own Tile (Post-Lap 1 Only, 4 Houses -> Level-5 Landmark) */}
+        {/* Decision 2: Build Houses (Max 4) or Upgrade Hotel (Strictly requires 4 houses) */}
         {showCenterBuild && buildTile && buildProp && (
           <motion.div
             initial={{ opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-[330px] rounded-2xl overflow-hidden border-2 border-[#16B981]/80 bg-[#17243D]/95 shadow-[0_20px_50px_rgba(16,26,53,0.82)] p-3 space-y-2.5"
+            className="w-full max-w-[340px] rounded-2xl overflow-hidden border-2 border-[#16B981]/80 bg-[#17243D]/95 shadow-[0_20px_50px_rgba(16,26,53,0.82)] p-3 space-y-2.5"
           >
             <div className="flex items-center gap-2.5">
               <div className="w-14 h-14 rounded-xl bg-[#203250] border border-[#16B981]/50 overflow-hidden shrink-0 flex items-center justify-center">
@@ -373,8 +406,8 @@ export const MonopolyView: React.FC = () => {
                 <h4 className="text-sm font-black text-[#F8FAFC] truncate mt-1">{buildTile.name}</h4>
                 <p className="text-[10px] text-[#AFC0D8]">
                   {buildProp.houses === 4
-                    ? `Upgrade 4/4 ➜ ${buildLandmark?.label || 'Bangunan Ikonik Lv.5'}`
-                    : `Unit saat ini: ${buildProp.houses}/4 ${'🏠'.repeat(buildProp.houses)}`}
+                    ? `4/4 Rumah lengkap! Siap bangun ${buildLandmark?.label || 'Hotel 3D'}`
+                    : `Rumah saat ini: ${buildProp.houses}/4 ${'🏠'.repeat(buildProp.houses)} (Maks 4 Rumah)`}
                 </p>
               </div>
             </div>
@@ -387,24 +420,40 @@ export const MonopolyView: React.FC = () => {
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
-                disabled={!canAffordBuild}
+                disabled={!canAffordHouse}
                 onClick={() => sendAction({ action: 'build-house', tileIndex: buildTile.index })}
-                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${
-                  canAffordBuild
+                className={`py-2 px-2 rounded-xl text-[11px] font-black cursor-pointer ${
+                  canAffordHouse
                     ? MONOPOLY_THEME.actions.primary
                     : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
                 }`}
               >
-                {buildProp.houses === 4 ? '🏨 Upgrade Lv.5!' : `🏠 Bangun (${formatRupiah(buildTile.houseCost || 0, true)})`}
+                {buildProp.houses >= 4
+                  ? '🏠 Rumah Maks (4/4)'
+                  : `🏠 +1 Rumah (${formatRupiah(buildTile.houseCost || 0, true)})`}
               </button>
               <button
                 type="button"
-                onClick={() => sendAction({ action: 'skip-build' })}
-                className={`py-2 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}
+                disabled={!canUpgradeHotel}
+                onClick={() => sendAction({ action: 'upgrade-hotel', tileIndex: buildTile.index })}
+                className={`py-2 px-2 rounded-xl text-[11px] font-black cursor-pointer ${
+                  canUpgradeHotel
+                    ? MONOPOLY_THEME.actions.warning
+                    : 'bg-[#203250] border border-[#385276] text-[#AFC0D8]/50 cursor-not-allowed'
+                }`}
               >
-                Lewati
+                {buildProp.houses === 4
+                  ? `🏨 Bangun Hotel (${formatRupiah(buildTile.houseCost || 0, true)})`
+                  : `🏨 Hotel (Syarat ${buildProp.houses}/4)`}
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => sendAction({ action: 'skip-build' })}
+              className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}
+            >
+              ✅ Selesai / Lanjutkan
+            </button>
           </motion.div>
         )}
 
@@ -629,13 +678,13 @@ export const MonopolyView: React.FC = () => {
             <p className="text-[10px] text-[#AFC0D8] leading-snug">
               Tunai ({formatRupiah(myPlayer?.cash || 0)}) kurang. Buka <strong className="text-[#6EE7B7]">Aset</strong> untuk jual rumah/properti ke Bank. Jika memilih Bangkrut, semua bangunan dihapus jadi lahan kosong!
             </p>
-            {monoState.debt.creditorId === 'bank' && myPlayer?.heldCard === 'free_fine' && (
+            {myPlayer?.heldCard === 'free_fine' && (
               <button
                 type="button"
                 onClick={() => sendAction({ action: 'resolve-fine-card', useCard: true })}
                 className={`w-full py-1.5 px-2 rounded-xl text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.purple}`}
               >
-                🛡️ Pakai Kartu Bebas Biaya Denda (Gratis 1×)
+                🛡️ Pakai Kartu Bebas Biaya (Gratis 1×)
               </button>
             )}
             <div className="grid grid-cols-3 gap-1.5">
@@ -672,7 +721,7 @@ export const MonopolyView: React.FC = () => {
 
       {/* Bottom Felt Card Notice (Quick Preview of Last Drawn Card without Side Log Clutter) */}
       <AnimatePresence mode="wait">
-        {monoState.lastCard && !hasBlockingDecisionCard && !isAnimatingBoard && (
+        {monoState.lastCard && !hasBlockingDecisionCard && !effectiveAnimBusy && (
           <motion.div
             key={`center-card-${monoState.lastCard.id}-${monoState.lastMove?.seq || 0}`}
             initial={{ opacity: 0, y: 6 }}
@@ -771,14 +820,14 @@ export const MonopolyView: React.FC = () => {
       <MonopolyTurnHUD
         gameState={monoState}
         myPlayerId={playerId}
-        isAnimatingBoard={isAnimatingBoard}
+        isAnimatingBoard={effectiveAnimBusy}
       />
 
       {/* Animated Money, Rent, Acquisition & 3D Card Popups */}
       <MonopolyEventPopup
         gameState={monoState}
         myPlayerId={playerId}
-        isAnimatingBoard={isAnimatingBoard}
+        isAnimatingBoard={effectiveAnimBusy}
       />
 
       <div className="w-full max-w-5xl z-20 mb-1.5">
@@ -793,11 +842,11 @@ export const MonopolyView: React.FC = () => {
           selectedTileIndex={selectedTileIndex}
           onSelectTile={(idx) => setSelectedTileIndex(idx)}
           onClickDeck={(deck) => {
-            if (isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck === deck) {
+            if (!effectiveAnimBusy && isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck === deck) {
               sendAction({ action: 'draw-card' });
             }
           }}
-          onAnimationBusyChange={setIsAnimatingBoard}
+          onAnimationBusyChange={handleBoardBusyChange}
           centerOverlay={centerFeltOverlay}
         />
 
@@ -841,7 +890,7 @@ export const MonopolyView: React.FC = () => {
       />
 
       <MonopolyResultModal
-        isOpen={Boolean(gameResults && !isAnimatingBoard)}
+        isOpen={Boolean(gameResults && !effectiveAnimBusy)}
         results={gameResults}
         gameState={monoState}
         isHost={Boolean(isHost)}

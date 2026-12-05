@@ -124,13 +124,21 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.handleInput('p1', { action: 'build-house', tileIndex: 3 });
     assert.strictEqual(game.getState().properties[3].houses, 0); // remote tile blocked!
 
+    // 2.5 Attempting upgrade-hotel BEFORE having 4 houses must fail
+    game.handleInput('p1', { action: 'upgrade-hotel', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 0);
+
     for (let h = 1; h <= 4; h++) {
       game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
       assert.strictEqual(game.getState().properties[1].houses, h);
     }
 
-    // 3. Upgrade 4 houses -> 1 Hotel on tile 1
+    // 3. Adding more houses via build-house is strictly capped at 4 (cannot directly become Hotel!)
     game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 4);
+
+    // Explicitly upgrading to Hotel with 4 houses succeeds via upgrade-hotel
+    game.handleInput('p1', { action: 'upgrade-hotel', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].houses, 5);
 
     // 4. Mortgage & Unmortgage on unbuilt tile 3
@@ -244,19 +252,26 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.initialize('r-takeover', players, baseSettings, mockIo);
 
     // 1. Setup p2 owning Kemang (tile 6, price 100rb, houseCost 50rb) with 2 houses (rent 90rb)
+    // Enable hasPassedStart so p1 gets immediate build modal right after acquiring p2's property!
     const st = game.getState();
     st.properties[6].ownerId = 'p2';
     st.properties[6].houses = 2;
-    st.players['p1'].position = 4; // Tax tile -> moves 2 steps to 6!
+    st.players['p1'].hasPassedStart = true;
+    st.players['p1'].position = 6;
+    st.players['p1'].heldCard = 'free_fine';
     game.restoreState(st);
 
-    // Resolve landing on opponent tile 6
+    // Resolve landing on opponent tile 6 -> p1 has Free Fine Card so gets fine_decision for rent!
     (game as any).resolveLandingTile(
       (game as any).players.get('p1'),
       6,
       5,
       0
     );
+    assert.strictEqual(game.getState().phase, 'fine_decision');
+
+    // Decline using Free Fine Card so p1 pays 90rb rent to p2 and enters takeover_decision
+    game.handleInput('p1', { action: 'resolve-fine-card', useCard: false });
 
     const afterRent = game.getState();
     // p1 paid 90rb rent to p2 and now enters takeover_decision for 100rb + 2*50rb = 200rb
@@ -265,18 +280,41 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(afterRent.phase, 'takeover_decision');
     assert.strictEqual(afterRent.takeoverCost, 200_000);
 
-    // Execute hostile acquisition
+    // Execute hostile acquisition -> enters build_decision right away without opening Asset modal!
     game.handleInput('p1', { action: 'acquire-property' });
     const afterAcquire = game.getState();
     assert.strictEqual(afterAcquire.properties[6].ownerId, 'p1');
     assert.strictEqual(afterAcquire.properties[6].houses, 2);
+    assert.strictEqual(afterAcquire.phase, 'build_decision');
+    assert.strictEqual(afterAcquire.buildableTileIndex, 6);
     assert.strictEqual(afterAcquire.players['p1'].cash, 1_500_000 - 90_000 - 200_000);
     assert.strictEqual(afterAcquire.players['p2'].cash, 1_500_000 + 90_000 + 200_000);
+
+    // Skip build and test waiving opponent rent completely with Free Fine Card!
+    game.handleInput('p1', { action: 'skip-build' });
+    const stRentWaive = game.getState();
+    stRentWaive.properties[9].ownerId = 'p2';
+    stRentWaive.properties[9].houses = 5; // rent 600rb
+    stRentWaive.players['p1'].position = 9;
+    stRentWaive.players['p1'].heldCard = 'free_fine';
+    stRentWaive.phase = 'roll';
+    game.restoreState(stRentWaive);
+
+    const p1CashPre = game.getState().players['p1'].cash;
+    const p2CashPre = game.getState().players['p2'].cash;
+    (game as any).resolveLandingTile((game as any).players.get('p1'), 9, 5, 0);
+    assert.strictEqual(game.getState().phase, 'fine_decision');
+    game.handleInput('p1', { action: 'resolve-fine-card', useCard: true });
+    assert.strictEqual(game.getState().players['p1'].cash, p1CashPre);
+    assert.strictEqual(game.getState().players['p2'].cash, p2CashPre);
+    assert.strictEqual(game.getState().players['p1'].heldCard, null);
 
     // 2. If property is a Hotel (houses = 5), hostile takeover MUST NOT be offered!
     const stHotel = game.getState();
     stHotel.properties[8].ownerId = 'p2'; // Menteng
     stHotel.properties[8].houses = 5; // Hotel!
+    stHotel.players['p1'].position = 8;
+    stHotel.players['p1'].heldCard = null;
     stHotel.phase = 'roll';
     game.restoreState(stHotel);
 
@@ -295,6 +333,7 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     stInfra.properties[5].houses = 0;
     stInfra.properties[12].ownerId = 'p2'; // PLN
     stInfra.properties[12].houses = 0;
+    stInfra.players['p1'].heldCard = null;
     stInfra.phase = 'roll';
     game.restoreState(stInfra);
 

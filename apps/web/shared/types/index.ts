@@ -768,6 +768,9 @@ export interface MonopolyGameState {
     reason: string;
     addToFreeParking: boolean;
     isJailBail?: boolean;
+    creditorId?: string | 'bank';
+    rentTileIndex?: number | null;
+    payAllPlayersEach?: number | null;
   } | null;
   turnTimeRemaining: number;
   turnStartedAt: number;
@@ -802,6 +805,7 @@ export type MonopolyInput =
   | { action: 'skip-takeover' }
   | { action: 'skip-build' }
   | { action: 'build-house'; tileIndex: number }
+  | { action: 'upgrade-hotel'; tileIndex: number }
   | { action: 'sell-house'; tileIndex: number }
   | { action: 'sell-property'; tileIndex: number }
   | { action: 'mortgage-property'; tileIndex: number }

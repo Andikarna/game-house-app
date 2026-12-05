@@ -8,7 +8,6 @@ import {
   MonopolyLogEntry,
   MonopolyPlayerState,
   MONOPOLY_BOARD_TILES,
-  MONOPOLY_PLAYER_COLOR_META,
   MONOPOLY_GROUP_META,
   formatRupiah,
   normalizeAvatarId,
@@ -74,6 +73,63 @@ const EMPTY_BATCH = (): PendingDeltaState => ({
   tileIndex: null,
 });
 
+function pickFunnyHeadline(kind: PopupKind, seed: number, extra?: string): string {
+  const bank: Record<PopupKind, string[]> = {
+    card: [
+      'Deg-degan Buka Amplop! 🎴',
+      'Kejutan Tak Terduga! ✨',
+      'Plot Twist Nusantara! 🃏',
+    ],
+    transfer: [
+      'Dompet Langsung Diet! 💸',
+      'Kena Palak Sewa Halus! 😅',
+      'Saldo Mengalir ke Tetangga! 🚀',
+    ],
+    gain: [
+      'Cuan Ngalir Deras Bos! 🤑',
+      'Auto Senyum Lebar Nih! 💰',
+      'Rezeki Sultan Gak Ke Mana! ✨',
+    ],
+    pay: [
+      'Aduh, Dompet Merintih! 😭',
+      'Setor Demi Kebaikan Bersama! 🧾',
+      'Keluar Duit Lagi Deh! 💸',
+    ],
+    property: [
+      'Resmi Jadi Juragan Tanah! 🏡',
+      'Properti Baru Siap Cuan! 📈',
+      'Makin Tajir Melintir! 🧱',
+    ],
+    takeover: [
+      'Kudeta Lahan Sukses! 🏴‍☠️',
+      'Permisi, Sekarang Punya Saya! 😎',
+      'Bajak Properti Tetangga! 👑',
+    ],
+    jail: [
+      'Auto Rebahan Di Sel Dulu! 🔒',
+      'Kena Tilang Nusantara! 🚓',
+      'Saatnya Nyantai Di Balik Jeruji! 😅',
+    ],
+    bankrupt: [
+      'Dompet Kosong Melompong! 💀',
+      'Yah, Gulung Tikar Deh! 🏳️',
+      'Tamat Sudah Riwayat Saldo! 💸',
+    ],
+  };
+
+  if (kind === 'jail' && extra && /bebas|kartu bebas/i.test(extra)) {
+    return 'Merdeka! Keluar Penjara! 🕊️';
+  }
+  if (kind === 'property' && extra && /hotel/i.test(extra)) {
+    return 'Sultan Bintang 5 Beraksi! 🏨✨';
+  }
+  if (kind === 'property' && extra && /menjual|menggadaikan/i.test(extra)) {
+    return 'Cairin Aset Demi Bertahan! 🏦';
+  }
+  const pool = bank[kind];
+  return pool[Math.abs(seed) % pool.length];
+}
+
 export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
   gameState,
   myPlayerId,
@@ -128,15 +184,13 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
 
     const players = state.players;
     const newestLog = batch.logs[batch.logs.length - 1];
+    const seed = (state.turnNumber || 1) + (state.lastMove?.seq || 0);
     const actor =
       (batch.actorId && players[batch.actorId]) ||
       players[state.currentTurnPlayerId] ||
       null;
-    const focusTileIdx =
-      batch.tileIndex ??
-      (actor ? actor.position : null);
+    const focusTileIdx = batch.tileIndex ?? (actor ? actor.position : null);
 
-    // Compute primary positive & negative cash flows
     const payers = cashEntries
       .filter(([, delta]) => delta < 0)
       .sort((a, b) => a[1] - b[1]);
@@ -144,25 +198,25 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       .filter(([, delta]) => delta > 0)
       .sort((a, b) => b[1] - a[1]);
 
-    const goNote = batch.passedGo ? '🏁 Bonus Lewat START +Rp 200.000' : undefined;
+    const goNote = batch.passedGo ? '🏁 Bonus Gajian START +Rp 200.000' : undefined;
 
-    // 1. Bankruptcy alert takes priority
+    // 1. Bankruptcy alert
     const bankruptLog = batch.logs.find((l) => l.type === 'bankrupt');
     if (bankruptLog) {
       soundManager.playJailAlarm();
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'bankrupt',
-        title: 'Pemain Bangkrut!',
-        subtitle: 'Tereliminasi dari Permainan',
+        title: pickFunnyHeadline('bankrupt', seed),
+        subtitle: 'Tumbang Di Meja Monopoli',
         description: bankruptLog.text,
         primaryPlayer: payers[0] ? players[payers[0][0]] : actor,
-        durationMs: 5200,
+        durationMs: 4200,
       });
       return;
     }
 
-    // 2. Chance / Community Chest Card Reveal (3D Card Flip — extra read time!)
+    // 2. Chance / Community Chest Card Reveal
     if (batch.card) {
       const card = batch.card;
       const actorDelta = actor ? batch.cashDeltas[actor.playerId] || 0 : 0;
@@ -176,7 +230,7 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'card',
-        title: card.title,
+        title: `${card.title}`,
         subtitle: card.deck === 'chance' ? 'KARTU KESEMPATAN' : 'KARTU DANA UMUM',
         description: card.description,
         amount: nonGoDelta !== 0 ? nonGoDelta : undefined,
@@ -185,12 +239,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         tileIndex: card.targetTile ?? focusTileIdx,
         card,
         passedGoBonus: batch.passedGo,
-        durationMs: 6200,
+        durationMs: 4800,
       });
       return;
     }
 
-    // 3. Hostile Property Acquisition (Akuisisi Lahan + Rumah Musuh)
+    // 3. Hostile Property Acquisition
     const takeoverLog = batch.logs.find((l) => /akuisisi/i.test(l.text));
     if (takeoverLog) {
       const buyer = payers[0] ? players[payers[0][0]] : actor;
@@ -200,19 +254,19 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'takeover',
-        title: 'Akuisisi Lahan Sukses!',
+        title: pickFunnyHeadline('takeover', seed),
         subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Ambil Alih Properti',
         description: takeoverLog.text,
         amount: takeoverAmt,
         primaryPlayer: buyer,
         secondaryPlayer: seller,
         tileIndex: focusTileIdx,
-        durationMs: 5500,
+        durationMs: 4200,
       });
       return;
     }
 
-    // 4. Jail events (sent to jail or freed)
+    // 4. Jail events
     const jailLog = batch.logs.find((l) => l.type === 'jail');
     if (jailLog && !batch.passedGo && payers.length === 0 && receivers.length === 0) {
       const freed = /bebas|kartu bebas/i.test(jailLog.text);
@@ -220,20 +274,18 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'jail',
-        title: freed ? 'Bebas dari Penjara!' : 'Masuk Penjara!',
-        subtitle: 'Status Tahanan Nusantara',
+        title: pickFunnyHeadline('jail', seed, jailLog.text),
+        subtitle: freed ? 'Siap Cari Cuan Lagi' : 'Status Tahanan Nusantara',
         description: jailLog.text,
         primaryPlayer: actor,
         tileIndex: 10,
-        durationMs: 5200,
+        durationMs: 3800,
       });
       return;
     }
 
-    // 5. Property Purchase / Build House or Hotel / Sell / Mortgage
-    const propLog = batch.logs.find(
-      (l) => l.type === 'buy' || l.type === 'build'
-    );
+    // 5. Property Purchase / Build / Sell / Mortgage
+    const propLog = batch.logs.find((l) => l.type === 'buy' || l.type === 'build');
     if (propLog) {
       const targetPlayer =
         (payers[0] && players[payers[0][0]]) ||
@@ -242,28 +294,19 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       const delta = targetPlayer ? batch.cashDeltas[targetPlayer.playerId] || 0 : 0;
       soundManager.playBuildHouse();
       const isSellOrMortgage = /menjual|menggadaikan/i.test(propLog.text);
-      const isBuild = propLog.type === 'build' && !isSellOrMortgage && !/menebus/i.test(propLog.text);
 
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: isSellOrMortgage ? 'gain' : 'property',
-        title: isBuild
-          ? /HOTEL|STASIUN|PEMBANGKIT|BENDUNGAN|LANDMARK/i.test(propLog.text)
-            ? 'Bangunan Ikonik Berdiri!'
-            : 'Rumah Baru Dibangun!'
-          : isSellOrMortgage
-          ? 'Dana Cair!'
-          : /menebus/i.test(propLog.text)
-          ? 'Gadai Ditebus!'
-          : 'Properti Dibeli!',
-        subtitle: 'Transaksi Sertifikat',
+        title: pickFunnyHeadline(isSellOrMortgage ? 'gain' : 'property', seed, propLog.text),
+        subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Transaksi Lahan',
         description: propLog.text,
         amount: delta !== 0 ? delta : undefined,
         secondaryNote: goNote,
         primaryPlayer: targetPlayer,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 5200,
+        durationMs: 3800,
       });
       return;
     }
@@ -283,16 +326,16 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'transfer',
-        title: 'Pembayaran Sewa Properti',
+        title: pickFunnyHeadline('transfer', seed),
         subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Tagihan Sewa',
-        description: rentLog?.text || `${players[payerId]?.nickname} membayar sewa kepada ${players[receiverId]?.nickname}.`,
+        description: rentLog?.text || `${players[payerId]?.nickname} setor sewa ke dompet ${players[receiverId]?.nickname}.`,
         amount: transferAmt,
         secondaryNote: goNote,
         primaryPlayer: players[payerId] || actor,
         secondaryPlayer: players[receiverId] || null,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 5200,
+        durationMs: 4000,
       });
       return;
     }
@@ -301,20 +344,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
     if (payers.length > 0) {
       const [payerId, negDelta] = payers[0];
       const payer = players[payerId] || actor;
-      if (payerId === myPlayerId || !myPlayerId) {
-        soundManager.playCashPay();
-      } else {
-        soundManager.playCashPay();
-      }
+      soundManager.playCashPay();
       const taxOrRentText = rentLog?.text || jailLog?.text || newestLog?.text || state.lastMoveNotice;
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'pay',
-        title: /Pajak/i.test(taxOrRentText)
-          ? 'Pembayaran Pajak'
-          : /Penjara|Jaminan|Denda/i.test(taxOrRentText)
-          ? 'Pembayaran Denda'
-          : 'Pengeluaran Dana',
+        title: pickFunnyHeadline('pay', seed, taxOrRentText),
         subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Setoran Bank',
         description: taxOrRentText,
         amount: negDelta,
@@ -322,12 +357,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         primaryPlayer: payer,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 5200,
+        durationMs: 3800,
       });
       return;
     }
 
-    // 8. Cash Gain (GO Salary / Free Parking Jackpot / Refund)
+    // 8. Cash Gain
     if (receivers.length > 0) {
       const [recId, posDelta] = receivers[0];
       const receiver = players[recId] || actor;
@@ -336,29 +371,26 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         rentLog?.text ||
         newestLog?.text ||
         (batch.passedGo
-          ? `${receiver?.nickname || 'Pemain'} menerima Gaji START ${formatRupiah(posDelta)}!`
+          ? `${receiver?.nickname || 'Pemain'} panen Gaji START +${formatRupiah(posDelta)}!`
           : state.lastMoveNotice);
 
       showPopupWithTimeout({
         id: `pop-${Date.now()}`,
         kind: 'gain',
         title: /Parkir Bebas|Jackpot/i.test(gainText)
-          ? 'Jackpot Parkir Bebas!'
-          : batch.passedGo
-          ? 'Gaji Melewati START!'
-          : 'Pendapatan Uang!',
+          ? 'Jackpot Parkir Bebas Cair! 🅿️🎉'
+          : pickFunnyHeadline('gain', seed),
         subtitle: MONOPOLY_BOARD_TILES[focusTileIdx ?? -1]?.name || 'Penerimaan Kas',
         description: gainText,
         amount: posDelta,
         primaryPlayer: receiver,
         tileIndex: focusTileIdx,
         passedGoBonus: batch.passedGo,
-        durationMs: 5200,
+        durationMs: 3800,
       });
     }
   };
 
-  // Capture deltas on every state update; flush only when board finishes animating
   useEffect(() => {
     if (!initializedRef.current) {
       initializedRef.current = true;
@@ -373,7 +405,6 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       return;
     }
 
-    // Record cash deltas across all players
     Object.values(gameState.players).forEach((p) => {
       const prev = prevCashRef.current[p.playerId];
       if (prev !== undefined && p.cash !== prev) {
@@ -383,7 +414,6 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       prevCashRef.current[p.playerId] = p.cash;
     });
 
-    // Record new log entries (logs are prepended newest-first)
     const freshLogs: MonopolyLogEntry[] = [];
     for (let i = gameState.logs.length - 1; i >= 0; i--) {
       const log = gameState.logs[i];
@@ -396,7 +426,6 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       pendingBatchRef.current.logs.push(...freshLogs);
     }
 
-    // Record newly drawn card
     const cardKey = gameState.lastCard
       ? `${gameState.lastCard.id}_${gameState.lastMove?.seq || 0}_${gameState.turnNumber}`
       : '';
@@ -405,7 +434,6 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       pendingBatchRef.current.card = gameState.lastCard;
     }
 
-    // Track move sequence so we wait for dice + walking animation to finish before popping up
     const move = gameState.lastMove;
     if (move && move.seq > seenMoveSeqRef.current) {
       seenMoveSeqRef.current = move.seq;
@@ -418,13 +446,12 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
       }
 
       if (fallbackFlushRef.current) clearTimeout(fallbackFlushRef.current);
-      // Fallback in case a zero-walk move resolves before busy flips
       fallbackFlushRef.current = setTimeout(() => {
         if (awaitingMoveSeqRef.current === move.seq && !latestBusyRef.current) {
           awaitingMoveSeqRef.current = null;
           flushBatch(latestStateRef.current);
         }
-      }, 2200);
+      }, 2400);
       return;
     }
 
@@ -440,14 +467,13 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
         if (fallbackFlushRef.current) clearTimeout(fallbackFlushRef.current);
         fallbackFlushRef.current = setTimeout(() => {
           flushBatch(latestStateRef.current);
-        }, 800);
+        }, 700);
       } else {
         flushBatch(gameState);
       }
     }
   }, [gameState]);
 
-  // Trigger buffered popup right when the board stops walking
   useEffect(() => {
     if (isAnimatingBoard) {
       if (awaitingMoveSeqRef.current !== null) {
@@ -475,120 +501,103 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
   const groupMeta = tile?.group ? MONOPOLY_GROUP_META[tile.group] : null;
 
   return (
-    <div className="fixed inset-x-0 top-16 sm:top-20 z-50 flex justify-center px-3 pointer-events-none">
+    /* Non-blocking Corner Toast Dock (top-right edge on desktop, slim bottom-right/edge pill — NEVER covers board tiles or center dice!) */
+    <div className="fixed bottom-3 right-2.5 sm:top-16 sm:bottom-auto sm:right-4 z-40 flex flex-col items-end pointer-events-none max-w-[275px] sm:max-w-[305px] w-[calc(100%-20px)]">
       <AnimatePresence mode="wait">
         {activePopup && (
           <motion.div
             key={activePopup.id}
             initial={
               activePopup.kind === 'card'
-                ? { opacity: 0, scale: 0.54, rotateY: 168, y: 28 }
-                : { opacity: 0, scale: 0.84, y: -28 }
+                ? { opacity: 0, scale: 0.72, rotateY: 145, x: 40 }
+                : { opacity: 0, scale: 0.88, x: 48 }
             }
             animate={
               activePopup.kind === 'card'
-                ? { opacity: 1, scale: [0.65, 1.06, 1], rotateY: [168, -8, 0], y: 0 }
-                : { opacity: 1, scale: 1, rotateY: 0, y: 0 }
+                ? { opacity: 1, scale: 1, rotateY: 0, x: 0 }
+                : { opacity: 1, scale: 1, rotateY: 0, x: 0 }
             }
-            exit={{ opacity: 0, scale: 0.9, y: -18 }}
+            exit={{ opacity: 0, scale: 0.9, x: 48 }}
             transition={
               activePopup.kind === 'card'
-                ? { duration: 0.72, ease: [0.22, 1, 0.36, 1] }
-                : { type: 'spring', stiffness: 360, damping: 24 }
+                ? { duration: 0.55, ease: [0.22, 1, 0.36, 1] }
+                : { type: 'spring', stiffness: 400, damping: 26 }
             }
-            style={{ perspective: 1200, transformStyle: 'preserve-3d' }}
+            style={{ perspective: 1000, transformStyle: 'preserve-3d' }}
             onClick={dismissPopup}
-            className="pointer-events-auto cursor-pointer w-full max-w-md rounded-2xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.75)] border-2 backdrop-blur-xl relative"
+            className="pointer-events-auto cursor-pointer w-full rounded-2xl overflow-hidden shadow-[0_14px_38px_rgba(10,16,36,0.75)] backdrop-blur-xl relative"
           >
-            {/* Dynamic Surface Background */}
             <div
-              className={`relative p-3.5 sm:p-4 text-[#F8FAFC] ${
+              className={`relative p-2.5 sm:p-3 text-[#F8FAFC] ${
                 activePopup.kind === 'card'
                   ? activePopup.card?.deck === 'chance'
-                    ? 'bg-gradient-to-br from-[#203250]/95 via-[#17243D]/95 to-[#9A3412]/90 border-[#FB923C]'
-                    : 'bg-gradient-to-br from-[#183B72]/95 via-[#17243D]/95 to-[#203250]/95 border-[#38BDF8]'
+                    ? 'bg-gradient-to-br from-[#203250]/92 via-[#17243D]/92 to-[#9A3412]/88 border-[#FB923C]'
+                    : 'bg-gradient-to-br from-[#183B72]/92 via-[#17243D]/92 to-[#203250]/92 border-[#38BDF8]'
                   : activePopup.kind === 'gain' || activePopup.kind === 'transfer'
                   ? activePopup.kind === 'gain'
-                    ? 'bg-gradient-to-br from-[#087B58]/95 via-[#17243D]/95 to-[#203250]/95 border-[#16B981]'
-                    : 'bg-gradient-to-br from-[#17243D]/95 via-[#203250]/95 to-[#183B72]/95 border-[#FBBF24]'
+                    ? 'bg-gradient-to-br from-[#087B58]/92 via-[#17243D]/92 to-[#203250]/92 border-[#16B981]'
+                    : 'bg-gradient-to-br from-[#17243D]/92 via-[#203250]/92 to-[#183B72]/92 border-[#FBBF24]'
                   : activePopup.kind === 'pay' || activePopup.kind === 'bankrupt'
-                  ? 'bg-gradient-to-br from-[#881337]/95 via-[#17243D]/95 to-[#203250]/95 border-[#FB7185]'
+                  ? 'bg-gradient-to-br from-[#881337]/92 via-[#17243D]/92 to-[#203250]/92 border-[#FB7185]'
                   : activePopup.kind === 'property'
-                  ? 'bg-gradient-to-br from-[#17243D]/95 via-[#087B58]/80 to-[#203250]/95 border-[#20B982]'
+                  ? 'bg-gradient-to-br from-[#17243D]/92 via-[#087B58]/80 to-[#203250]/92 border-[#20B982]'
                   : activePopup.kind === 'takeover'
-                  ? 'bg-gradient-to-br from-[#5146C8]/95 via-[#17243D]/95 to-[#8065D8]/90 border-[#A78BFA]'
-                  : 'bg-gradient-to-br from-[#17243D]/95 via-[#203250]/95 to-[#183B72]/95 border-[#FBBF24]'
+                  ? 'bg-gradient-to-br from-[#5146C8]/92 via-[#17243D]/92 to-[#8065D8]/88 border-[#A78BFA]'
+                  : 'bg-gradient-to-br from-[#17243D]/92 via-[#203250]/92 to-[#183B72]/92 border-[#FBBF24]'
               } border-2 rounded-2xl`}
             >
-              {/* Shimmer / Sparkle Ambient Strip */}
-              <motion.div
-                initial={{ x: '-100%' }}
-                animate={{ x: '220%' }}
-                transition={{ duration: 1.25, ease: 'easeInOut' }}
-                className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent -skew-x-12 pointer-events-none"
-              />
-
-              {/* Top Badge + Close */}
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 ${
-                      activePopup.kind === 'card'
-                        ? activePopup.card?.deck === 'chance'
-                          ? 'bg-orange-500/30 text-orange-200 border border-orange-400/50'
-                          : 'bg-sky-500/30 text-sky-200 border border-sky-400/50'
-                        : activePopup.kind === 'gain'
-                        ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/50'
-                        : activePopup.kind === 'pay' || activePopup.kind === 'bankrupt'
-                        ? 'bg-rose-500/30 text-rose-200 border border-rose-400/50'
-                        : 'bg-amber-500/25 text-amber-200 border border-amber-400/50'
-                    }`}
-                  >
-                    {activePopup.kind === 'card' && (activePopup.card?.deck === 'chance' ? '❓ KESEMPATAN' : '📦 DANA UMUM')}
-                    {activePopup.kind === 'transfer' && (
-                      <>
-                        <Coins className="w-3 h-3" /> TRANSFER SEWA
-                      </>
-                    )}
-                    {activePopup.kind === 'gain' && (
-                      <>
-                        <TrendingUp className="w-3 h-3" /> PENDAPATAN
-                      </>
-                    )}
-                    {activePopup.kind === 'pay' && (
-                      <>
-                        <TrendingDown className="w-3 h-3" /> PEMBAYARAN
-                      </>
-                    )}
-                    {activePopup.kind === 'property' && (
-                      <>
-                        <Building2 className="w-3 h-3" />
-                        {activePopup.subtitle.toUpperCase()}
-                      </>
-                    )}
-                    {activePopup.kind === 'takeover' && (
-                      <>
-                        <Crown className="w-3 h-3" /> AKUISISI LAHAN
-                      </>
-                    )}
-                    {activePopup.kind === 'jail' && (
-                      <>
-                        <Lock className="w-3 h-3" /> PENJARA
-                      </>
-                    )}
-                    {activePopup.kind === 'bankrupt' && (
-                      <>
-                        <Skull className="w-3 h-3" /> BANGKRUT
-                      </>
-                    )}
-                  </span>
-
-                  {activePopup.passedGoBonus && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/40 text-[9px] font-black">
-                      🏁 +Rp 200rb START
-                    </span>
+              {/* Top Pill + Dismiss */}
+              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider flex items-center gap-1 ${
+                    activePopup.kind === 'card'
+                      ? activePopup.card?.deck === 'chance'
+                        ? 'bg-orange-500/30 text-orange-200 border border-orange-400/50'
+                        : 'bg-sky-500/30 text-sky-200 border border-sky-400/50'
+                      : activePopup.kind === 'gain'
+                      ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/50'
+                      : activePopup.kind === 'pay' || activePopup.kind === 'bankrupt'
+                      ? 'bg-rose-500/30 text-rose-200 border border-rose-400/50'
+                      : 'bg-amber-500/25 text-amber-200 border border-amber-400/50'
+                  }`}
+                >
+                  {activePopup.kind === 'card' && (activePopup.card?.deck === 'chance' ? '❓ KESEMPATAN' : '📦 DANA UMUM')}
+                  {activePopup.kind === 'transfer' && (
+                    <>
+                      <Coins className="w-2.5 h-2.5" /> TRANSFER SEWA
+                    </>
                   )}
-                </div>
+                  {activePopup.kind === 'gain' && (
+                    <>
+                      <TrendingUp className="w-2.5 h-2.5" /> CUAN MASUK
+                    </>
+                  )}
+                  {activePopup.kind === 'pay' && (
+                    <>
+                      <TrendingDown className="w-2.5 h-2.5" /> SETORAN
+                    </>
+                  )}
+                  {activePopup.kind === 'property' && (
+                    <>
+                      <Building2 className="w-2.5 h-2.5" /> {activePopup.subtitle.toUpperCase()}
+                    </>
+                  )}
+                  {activePopup.kind === 'takeover' && (
+                    <>
+                      <Crown className="w-2.5 h-2.5" /> KUDETA LAHAN
+                    </>
+                  )}
+                  {activePopup.kind === 'jail' && (
+                    <>
+                      <Lock className="w-2.5 h-2.5" /> PENJARA
+                    </>
+                  )}
+                  {activePopup.kind === 'bankrupt' && (
+                    <>
+                      <Skull className="w-2.5 h-2.5" /> BANGKRUT
+                    </>
+                  )}
+                </span>
 
                 <button
                   type="button"
@@ -596,58 +605,55 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                     e.stopPropagation();
                     dismissPopup();
                   }}
-                  className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 transition-colors cursor-pointer"
-                  aria-label="Tutup popup"
+                  className="p-0.5 rounded-md bg-white/10 hover:bg-white/20 text-slate-300 transition-colors cursor-pointer"
+                  aria-label="Tutup notifikasi"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3" />
                 </button>
               </div>
 
-              {/* Dual-Avatar Money Transfer Graphic */}
               {(activePopup.kind === 'transfer' || activePopup.kind === 'takeover') &&
               activePopup.primaryPlayer &&
               activePopup.secondaryPlayer ? (
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/35 border border-white/10 mb-2.5">
-                  <div className="flex flex-col items-center text-center min-w-0 flex-1">
-                    <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={38} />
-                    <span className="text-[11px] font-black text-rose-300 truncate max-w-full mt-1">
-                      {activePopup.primaryPlayer.nickname}
-                    </span>
-                    <span className="text-[10px] font-black text-rose-400">
-                      -{formatRupiah(Math.abs(activePopup.amount || 0), true)}
-                    </span>
+                <div className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-black/30 border border-white/10 mb-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={28} />
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-black text-rose-300 truncate block">
+                        {activePopup.primaryPlayer.nickname}
+                      </span>
+                      <span className="text-[9px] font-black text-rose-400 block">
+                        -{formatRupiah(Math.abs(activePopup.amount || 0), true)}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex flex-col items-center shrink-0 px-2">
-                    <motion.div
-                      animate={{ x: [0, 6, 0] }}
-                      transition={{ repeat: Infinity, duration: 0.9, ease: 'easeInOut' }}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs shadow-[0_0_15px_rgba(251,191,36,0.6)]"
-                    >
-                      <span>💸</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </motion.div>
-                    <span className="text-[9px] font-bold text-slate-400 mt-1 truncate max-w-[110px]">
-                      {activePopup.subtitle}
-                    </span>
-                  </div>
+                  <motion.div
+                    animate={{ x: [0, 4, 0] }}
+                    transition={{ repeat: Infinity, duration: 0.9, ease: 'easeInOut' }}
+                    className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] shrink-0"
+                  >
+                    <span>💸</span>
+                    <ArrowRight className="w-2.5 h-2.5" />
+                  </motion.div>
 
-                  <div className="flex flex-col items-center text-center min-w-0 flex-1">
-                    <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.secondaryPlayer.avatar)} size={38} />
-                    <span className="text-[11px] font-black text-emerald-300 truncate max-w-full mt-1">
-                      {activePopup.secondaryPlayer.nickname}
-                    </span>
-                    <span className="text-[10px] font-black text-emerald-400">
-                      +{formatRupiah(Math.abs(activePopup.amount || 0), true)}
-                    </span>
+                  <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1 text-right">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-black text-emerald-300 truncate block">
+                        {activePopup.secondaryPlayer.nickname}
+                      </span>
+                      <span className="text-[9px] font-black text-emerald-400 block">
+                        +{formatRupiah(Math.abs(activePopup.amount || 0), true)}
+                      </span>
+                    </div>
+                    <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.secondaryPlayer.avatar)} size={28} />
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-3 mb-2">
-                  {/* Left: Tile Photo or Avatar */}
+                <div className="flex items-center gap-2.5 mb-1.5">
                   {tileMedia && tile ? (
                     <div
-                      className="relative w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 shadow-lg bg-[#203250]"
+                      className="relative w-11 h-11 rounded-xl overflow-hidden border-2 shrink-0 shadow bg-[#203250]"
                       style={{
                         borderColor:
                           groupMeta?.hex ||
@@ -658,76 +664,69 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
                     >
                       <img src={tileMedia.photo} alt={tile.name} className="w-full h-full object-cover" />
                       {activePopup.primaryPlayer && (
-                        <div className="absolute -bottom-1 -right-1 rounded-full bg-slate-950 p-0.5 border border-white/30">
-                          <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={22} />
+                        <div className="absolute -bottom-0.5 -right-0.5 rounded-full bg-slate-950 p-0.5 border border-white/30">
+                          <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={16} />
                         </div>
                       )}
                     </div>
                   ) : activePopup.primaryPlayer ? (
                     <div className="shrink-0">
-                      <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={46} />
+                      <ClimberAvatarIcon avatar={normalizeAvatarId(activePopup.primaryPlayer.avatar)} size={36} />
                     </div>
                   ) : null}
 
-                  {/* Right: Headline + Animated Rupiah Pill */}
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-base font-black text-white leading-tight truncate">{activePopup.title}</h4>
+                    <h4 className="text-xs sm:text-[13px] font-black text-white leading-tight truncate">
+                      {activePopup.title}
+                    </h4>
                     {activePopup.primaryPlayer && (
-                      <span className="text-[11px] font-bold text-slate-300 block truncate">
+                      <span className="text-[10px] font-bold text-slate-300 block truncate">
                         {activePopup.primaryPlayer.nickname}
-                        {tileMedia && tile ? ` • ${tile.name}` : ''}
+                        {tile && tileMedia ? ` • ${tile.name}` : ''}
                       </span>
                     )}
 
                     {activePopup.amount !== undefined && activePopup.amount !== 0 && (
-                      <motion.div
-                        initial={{ scale: 0.65 }}
-                        animate={{ scale: [0.65, 1.12, 1] }}
-                        transition={{ duration: 0.35 }}
-                        className={`inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-lg text-xs font-black border ${
+                      <span
+                        className={`inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-md text-[10px] font-black border ${
                           activePopup.amount > 0
                             ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/60'
                             : 'bg-rose-500/25 text-rose-300 border-rose-400/60'
                         }`}
                       >
-                        <Sparkles className="w-3 h-3" />
-                        <span>
-                          {activePopup.amount > 0 ? '+' : '-'}
-                          {formatRupiah(Math.abs(activePopup.amount))}
-                        </span>
-                      </motion.div>
+                        <Sparkles className="w-2.5 h-2.5" />
+                        {activePopup.amount > 0 ? '+' : '-'}
+                        {formatRupiah(Math.abs(activePopup.amount))}
+                      </span>
                     )}
 
                     {activePopup.card?.effect === 'jail_free' && (
-                      <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-lg bg-amber-400/25 border border-amber-300/60 text-amber-200 text-[11px] font-black">
-                        <Ticket className="w-3 h-3" /> +1 Kartu Bebas Penjara!
+                      <span className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-md bg-amber-400/25 border border-amber-300/60 text-amber-200 text-[10px] font-black">
+                        <Ticket className="w-2.5 h-2.5" /> +1 Bebas Penjara!
                       </span>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Card/Event Description */}
-              <p className="text-xs text-slate-200 leading-snug bg-black/25 px-2.5 py-2 rounded-xl border border-white/10">
+              <p className="text-[11px] text-slate-200 leading-snug bg-black/25 px-2 py-1.5 rounded-lg border border-white/10 line-clamp-2">
                 {activePopup.description}
               </p>
 
-              {/* Card destination city preview if moved by card */}
               {activePopup.kind === 'card' && activePopup.card?.targetTile !== undefined && tile && tileMedia && (
-                <div className="mt-2 flex items-center gap-1.5 text-[10px] font-bold text-amber-200">
-                  <MapPin className="w-3 h-3 text-amber-400 shrink-0" />
-                  <span className="truncate">Destinasi: {tile.name} ({tileMedia.locationLabel})</span>
+                <div className="mt-1 flex items-center gap-1 text-[9px] font-bold text-amber-200">
+                  <MapPin className="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                  <span className="truncate">Menuju: {tile.name}</span>
                 </div>
               )}
 
-              {/* Shrinking Auto-Dismiss Progress Bar */}
               <motion.div
                 key={`bar-${activePopup.id}`}
                 initial={{ scaleX: 1 }}
                 animate={{ scaleX: 0 }}
                 transition={{ duration: activePopup.durationMs / 1000, ease: 'linear' }}
                 style={{ transformOrigin: 'left' }}
-                className="h-1 w-full mt-2.5 rounded-full bg-gradient-to-r from-amber-300 via-emerald-400 to-sky-400 opacity-85"
+                className="h-0.5 w-full mt-1.5 rounded-full bg-gradient-to-r from-amber-300 via-emerald-400 to-sky-400 opacity-85"
               />
             </div>
           </motion.div>
