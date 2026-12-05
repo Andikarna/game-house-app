@@ -11,7 +11,6 @@ import {
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { useGameStore } from '../../../stores/useGameStore';
-import { MONOPOLY_BUILDING_ART } from './monopolyTileMedia';
 import { MONOPOLY_THEME, getMonopolyPlayerPalette } from './monopolyTheme';
 import {
   PAWN_COLORS,
@@ -111,8 +110,6 @@ interface MoneyThrowAnim {
   bills: MoneyThrowBill[];
 }
 
-type BuildingSprite = HTMLCanvasElement | HTMLImageElement;
-
 const BOARD_SIZE = 1000;
 const CORNER_SIZE = 136;
 const SIDE_LEN = BOARD_SIZE - CORNER_SIZE * 2; // 728
@@ -120,73 +117,6 @@ const TILE_W = SIDE_LEN / 9;
 const CACHE_SCALE = 2; // crisp 2000x2000 cached board blit
 const STEP_DURATION_MS = 230;
 const PAWN_START_DELAY_MS = 1800; // ~1100ms 2-dice upward throw & multi-bounce settle + read pause before zooming
-
-/**
- * Flood-fills pure/near-white background pixels starting only from the 4 outer edges,
- * preserving white architectural details (e.g. white walls/columns) inside the building sprite.
- */
-function stripWhiteEdgeBackground(img: HTMLImageElement): HTMLCanvasElement {
-  const maxDim = 256;
-  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || maxDim, img.naturalHeight || maxDim));
-  const w = Math.max(1, Math.round((img.naturalWidth || maxDim) * scale));
-  const h = Math.max(1, Math.round((img.naturalHeight || maxDim) * scale));
-
-  const off = document.createElement('canvas');
-  off.width = w;
-  off.height = h;
-  const octx = off.getContext('2d');
-  if (!octx) return off;
-
-  octx.drawImage(img, 0, 0, w, h);
-  const imgData = octx.getImageData(0, 0, w, h);
-  const data = imgData.data;
-  const visited = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
-  let head = 0;
-  let tail = 0;
-
-  const isBg = (idx4: number) => {
-    const r = data[idx4];
-    const g = data[idx4 + 1];
-    const b = data[idx4 + 2];
-    const maxC = Math.max(r, g, b);
-    const minC = Math.min(r, g, b);
-    return r >= 224 && g >= 224 && b >= 224 && maxC - minC <= 26;
-  };
-
-  const pushIfBg = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const p = y * w + x;
-    if (visited[p]) return;
-    if (isBg(p * 4)) {
-      visited[p] = 1;
-      queue[tail++] = p;
-    }
-  };
-
-  for (let x = 0; x < w; x++) {
-    pushIfBg(x, 0);
-    pushIfBg(x, h - 1);
-  }
-  for (let y = 0; y < h; y++) {
-    pushIfBg(0, y);
-    pushIfBg(w - 1, y);
-  }
-
-  while (head < tail) {
-    const p = queue[head++];
-    data[p * 4 + 3] = 0;
-    const x = p % w;
-    const y = (p - x) / w;
-    pushIfBg(x + 1, y);
-    pushIfBg(x - 1, y);
-    pushIfBg(x, y + 1);
-    pushIfBg(x, y - 1);
-  }
-
-  octx.putImageData(imgData, 0, 0);
-  return off;
-}
 
 export function getMonopolyTileRect(index: number): TileRect {
   const idx = ((index % 40) + 40) % 40;
@@ -301,7 +231,6 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   // Offscreen static board cache for zero-stutter 60fps zoom & pan
   const boardCacheCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const boardCacheKeyRef = useRef<string>('');
-  const spritesVersionRef = useRef(0);
 
   // Camera zoom tracking state for smooth walking zoom-in
   const camRef = useRef({ zoom: 1, x: BOARD_SIZE / 2, y: BOARD_SIZE / 2, focusX: BOARD_SIZE / 2, focusY: BOARD_SIZE / 2 });
@@ -309,36 +238,6 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   const lastFocusPtRef = useRef<Point2D>({ x: BOARD_SIZE / 2, y: BOARD_SIZE / 2 });
   const [isCameraZoomed, setIsCameraZoomed] = useState(false);
   const isCameraZoomedRef = useRef(false);
-
-  // Preloaded bespoke building artworks (13 transparent-keyed JPGs + 15 crisp SVGs)
-  const buildingSpritesRef = useRef<Record<number, BuildingSprite>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    Object.entries(MONOPOLY_BUILDING_ART).forEach(([idxStr, entry]) => {
-      const idx = Number(idxStr);
-      if (buildingSpritesRef.current[idx]) return;
-      const img = new Image();
-      img.decoding = 'async';
-      img.onload = () => {
-        if (cancelled) return;
-        if (entry.isJpg) {
-          try {
-            buildingSpritesRef.current[idx] = stripWhiteEdgeBackground(img);
-          } catch {
-            buildingSpritesRef.current[idx] = img;
-          }
-        } else {
-          buildingSpritesRef.current[idx] = img;
-        }
-        spritesVersionRef.current += 1;
-      };
-      img.src = entry.src;
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Sync / reset visual positions on match start
   useEffect(() => {
@@ -740,7 +639,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       const propSig = Object.entries(state.properties)
         .map(([idx, pr]) => `${idx}:${pr.ownerId || ''}:${pr.houses}:${pr.isMortgaged ? 1 : 0}`)
         .join(';');
-      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}|${spritesVersionRef.current}`;
+      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}`;
 
       if (!boardCacheCanvasRef.current) {
         const off = document.createElement('canvas');
@@ -755,7 +654,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           cctx.save();
           cctx.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, 0, 0);
           cctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
-          drawMonopolyBoardSurface2D(cctx, state, buildingSpritesRef.current);
+          drawMonopolyBoardSurface2D(cctx, state);
           cctx.restore();
         }
       }
@@ -1167,8 +1066,7 @@ function drawDynamicTileHighlights(
 
 function drawMonopolyBoardSurface2D(
   ctx: CanvasRenderingContext2D,
-  state: MonopolyGameState,
-  buildingSprites: Record<number, BuildingSprite>
+  state: MonopolyGameState
 ) {
   // 1. Center Emerald Felt Tabletop (Vibrant Emerald + Luminous Highlight)
   const centerGrad = ctx.createRadialGradient(500, 480, 45, 500, 500, 540);
@@ -1279,7 +1177,7 @@ function drawMonopolyBoardSurface2D(
     if (r.side === 'corner') {
       drawCornerTile(ctx, tile.index, r);
     } else {
-      drawSideTile(ctx, tile, r, prop, owner, ownerPalette, 0, buildingSprites[tile.index]);
+      drawSideTile(ctx, tile, r, prop, owner, ownerPalette, 0);
     }
     ctx.restore();
   }
@@ -1407,8 +1305,7 @@ function drawSideTile(
   prop: MonopolyGameState['properties'][number] | undefined,
   owner: MonopolyGameState['players'][string] | null | undefined,
   ownerPalette: { main: string; dark: string; light: string; glow: string } | null,
-  timeSec: number,
-  buildingSprite?: BuildingSprite
+  timeSec: number
 ) {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
@@ -1437,8 +1334,8 @@ function drawSideTile(
     }
   }
 
-  // Houses (1..4) drawn along inner edge (cities, stations & utilities)
-  if (prop && prop.houses > 0 && prop.houses < 5) {
+  // 3D Houses (1..4) drawn along inner edge — ONLY for city property tiles
+  if (tile.type === 'property' && prop && prop.houses > 0 && prop.houses < 5) {
     drawOwnerHouses(ctx, r, prop.houses, bandThickness, ownerPalette || PAWN_COLORS.green);
   }
 
@@ -1464,9 +1361,9 @@ function drawSideTile(
     }
   }
 
-  const isLevel5Landmark = Boolean(prop && prop.houses === 5);
+  const isHotel = Boolean(tile.type === 'property' && prop && prop.houses === 5);
 
-  // Draw Crisp HD Text & Icons (or bespoke Level-5 Building Artwork!) inside tile body
+  // Draw Crisp HD Text & Icons inside tile body
   ctx.save();
   ctx.translate(cx, cy);
   if (r.side === 'left') ctx.rotate(Math.PI / 2);
@@ -1512,25 +1409,16 @@ function drawSideTile(
     ctx.fillStyle = '#0f172a';
     ctx.font = '900 11px system-ui, -apple-system, sans-serif';
     ctx.fillText(`-${formatRupiah(tile.taxAmount || 0, true)}`, 0, 25, usableW - 6);
-  } else if (isLevel5Landmark && buildingSprite) {
-    // BESPOKE GENERATED HOTEL / MEGA STATION / UTILITY LANDMARK ARTWORK (Rule #8!)
-    const artY = tile.group ? topShift - 20 : -22;
-    const artSize = 48;
-    // Glowing pedestal ring in owner's color
-    ctx.fillStyle = ownerPalette ? hexToRgba(ownerPalette.main, 0.25) : 'rgba(250, 204, 21, 0.25)';
-    ctx.beginPath();
-    ctx.ellipse(0, artY + 14, 24, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.drawImage(buildingSprite, -artSize / 2, artY - artSize / 2 + 4, artSize, artSize);
-
+  } else if (isHotel) {
+    // 3D Hotel label + badge (the sculptural 3D Hotel building itself renders upright right below)
     ctx.fillStyle = '#0f172a';
     ctx.font = '900 10.2px system-ui, -apple-system, sans-serif';
-    ctx.fillText(tile.shortName.toUpperCase(), 0, tile.group ? topShift + 11 : 11, usableW - 6);
+    ctx.fillText(tile.shortName.toUpperCase(), 0, tile.group ? topShift + 12 : 12, usableW - 6);
     drawTilePricePill(
       ctx,
       0,
       tile.group ? topShift + 30 : usableH / 2 - 24,
-      prop?.isMortgaged ? 'GADAI' : '🏨 MEGA',
+      prop?.isMortgaged ? 'GADAI' : '🏨 HOTEL',
       Boolean(prop?.isMortgaged),
       ownerPalette
     );
@@ -1596,6 +1484,27 @@ function drawSideTile(
   }
   ctx.restore();
 
+  // Upright 3D Isometric Architectural Grand Hotel Model (level 5 on city property tiles)
+  if (isHotel) {
+    let hx = cx + 6;
+    let hy = r.y + 72;
+    let hScale = 0.88;
+    if (r.side === 'top') {
+      hx = cx + 6;
+      hy = r.y + 56;
+      hScale = 0.82;
+    } else if (r.side === 'left') {
+      hx = r.x + 83;
+      hy = r.y + 61;
+      hScale = 0.84;
+    } else if (r.side === 'right') {
+      hx = r.x + 53;
+      hy = r.y + 61;
+      hScale = 0.84;
+    }
+    draw3DHotelModel(ctx, hx, hy, hScale, ownerPalette || PAWN_COLORS.red);
+  }
+
   // Standing Flagpole & Waving Pennant matching the owner's pawn color!
   if (owner && ownerPalette) {
     draw25DOwnerFlag(ctx, tile.index, r, ownerPalette, bandThickness, Boolean(tile.group), timeSec);
@@ -1638,6 +1547,306 @@ function drawTilePricePill(
   ctx.restore();
 }
 
+function drawIsoPrism(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  w: number,
+  h: number,
+  dx: number,
+  dy: number,
+  colors: {
+    frontTop: string;
+    frontBot: string;
+    sideTop: string;
+    sideBot: string;
+    roof: string;
+    stroke?: string;
+    lineWidth?: number;
+  }
+) {
+  const lx = bx - w / 2;
+  const rx = bx + w / 2;
+  const topY = by - h;
+  const stroke = colors.stroke ?? '#0f172a';
+  const lw = colors.lineWidth ?? 1;
+
+  // Roof / Top Terrace Face
+  ctx.fillStyle = colors.roof;
+  ctx.beginPath();
+  ctx.moveTo(lx, topY);
+  ctx.lineTo(rx, topY);
+  ctx.lineTo(rx + dx, topY + dy);
+  ctx.lineTo(lx + dx, topY + dy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+
+  // Front Sunlit Wall
+  const frontGrad = ctx.createLinearGradient(0, topY, 0, by);
+  frontGrad.addColorStop(0, colors.frontTop);
+  frontGrad.addColorStop(1, colors.frontBot);
+  ctx.fillStyle = frontGrad;
+  ctx.fillRect(lx, topY, w, h);
+  ctx.strokeRect(lx, topY, w, h);
+
+  // Right 3D Shaded Flank Wall
+  const sideGrad = ctx.createLinearGradient(rx, topY, rx + dx, by + dy);
+  sideGrad.addColorStop(0, colors.sideTop);
+  sideGrad.addColorStop(1, colors.sideBot);
+  ctx.fillStyle = sideGrad;
+  ctx.beginPath();
+  ctx.moveTo(rx, topY);
+  ctx.lineTo(rx + dx, topY + dy);
+  ctx.lineTo(rx + dx, by + dy);
+  ctx.lineTo(rx, by);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Sunlit front corner edge highlight
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(rx - 0.5, topY + 0.5);
+  ctx.lineTo(rx - 0.5, by - 0.5);
+  ctx.stroke();
+}
+
+function draw3DHotelModel(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  by: number,
+  scale: number,
+  ownerPalette: { main: string; dark: string; light: string; glow: string }
+) {
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.scale(scale, scale);
+
+  // 1. Owner ground glow + ambient isometric cast shadow
+  ctx.fillStyle = hexToRgba(ownerPalette.main, 0.28);
+  ctx.beginPath();
+  ctx.ellipse(2, 2, 23, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(-18, 2);
+  ctx.lineTo(17, 2);
+  ctx.lineTo(29, -5.5);
+  ctx.lineTo(16, -9);
+  ctx.lineTo(-10, -6);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Stepped Marble Terrace Plinth Base
+  drawIsoPrism(ctx, 0, 1, 35, 3.8, 10.5, -5.8, {
+    frontTop: '#F8FAFC',
+    frontBot: '#CBD5E1',
+    sideTop: '#94A3B8',
+    sideBot: '#64748B',
+    roof: '#FFFBEB',
+    lineWidth: 0.9,
+  });
+
+  // 3. Left Wing (3-story terrace annex)
+  drawIsoPrism(ctx, -11.5, -2.8, 9.5, 16, 6, -3.4, {
+    frontTop: '#FEF9C3',
+    frontBot: '#FDE68A',
+    sideTop: '#CBD5E1',
+    sideBot: '#94A3B8',
+    roof: ownerPalette.light,
+    lineWidth: 0.9,
+  });
+
+  // 4. Right Wing (3-story terrace annex extruded to right)
+  drawIsoPrism(ctx, 11.5, -2.8, 9.5, 16, 6.5, -3.8, {
+    frontTop: '#FEF9C3',
+    frontBot: '#FDE68A',
+    sideTop: '#94A3B8',
+    sideBot: '#64748B',
+    roof: ownerPalette.main,
+    lineWidth: 0.9,
+  });
+
+  // Wing warm-lit windows
+  for (let row = 0; row < 3; row++) {
+    const wy = -16.5 + row * 4.4;
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(-13.8, wy, 2.2, 2.5);
+    ctx.fillRect(-10.4, wy, 2.2, 2.5);
+    ctx.fillRect(9.2, wy, 2.2, 2.5);
+    ctx.fillRect(12.6, wy, 2.2, 2.5);
+  }
+
+  // 5. Soaring Central Grand Hotel Tower (6-story architectural core)
+  const towerW = 20;
+  const towerH = 33.5;
+  const dx = 10.5;
+  const dy = -6;
+  drawIsoPrism(ctx, 0, -2.8, towerW, towerH, dx, dy, {
+    frontTop: '#FFFDF5',
+    frontBot: '#FEF08A',
+    sideTop: '#CBD5E1',
+    sideBot: '#64748B',
+    roof: '#F59E0B',
+    lineWidth: 1.05,
+  });
+
+  // Vertical corner architectural pilasters tinted in owner's color
+  ctx.fillStyle = ownerPalette.main;
+  ctx.fillRect(-towerW / 2, -2.8 - towerH, 2.2, towerH);
+  ctx.fillRect(towerW / 2 - 2.2, -2.8 - towerH, 2.2, towerH);
+
+  // Illuminated recessed window grid on Front Facade (3 cols x 5 floors)
+  for (let floor = 0; floor < 5; floor++) {
+    const wy = -33.2 + floor * 4.7;
+    for (let col = 0; col < 3; col++) {
+      const wx = -6.2 + col * 4.8;
+      ctx.fillStyle = (floor + col) % 2 === 0 ? '#FDE047' : '#BAE6FD';
+      ctx.fillRect(wx, wy, 2.8, 2.9);
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 0.55;
+      ctx.strokeRect(wx, wy, 2.8, 2.9);
+    }
+  }
+
+  // Perspective skewed illuminated windows on Right 3D Flank Wall (2 cols x 5 floors)
+  const slopeY = dy / dx;
+  for (let floor = 0; floor < 5; floor++) {
+    const baseWy = -33.2 + floor * 4.7;
+    for (let col = 0; col < 2; col++) {
+      const rxStart = towerW / 2 + 2.1 + col * 4.2;
+      const rxEnd = rxStart + 2.4;
+      const yStart = baseWy + (rxStart - towerW / 2) * slopeY;
+      const yEnd = baseWy + (rxEnd - towerW / 2) * slopeY;
+      ctx.fillStyle = (floor + col) % 2 === 0 ? '#FACC15' : '#93C5FD';
+      ctx.beginPath();
+      ctx.moveTo(rxStart, yStart);
+      ctx.lineTo(rxEnd, yEnd);
+      ctx.lineTo(rxEnd, yEnd + 2.7);
+      ctx.lineTo(rxStart, yStart + 2.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // 6. Ground Floor VIP Lobby Doors, Red Carpet & Projecting 3D Striped Awning Canopy
+  ctx.fillStyle = '#FEF08A';
+  ctx.fillRect(-4.5, -9.5, 9, 6.7);
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(-4.5, -9.5, 9, 6.7);
+
+  // VIP Red Carpet runner
+  ctx.fillStyle = '#E11D48';
+  ctx.beginPath();
+  ctx.moveTo(-2.6, -2.8);
+  ctx.lineTo(2.6, -2.8);
+  ctx.lineTo(4.1, 1);
+  ctx.lineTo(-4.1, 1);
+  ctx.closePath();
+  ctx.fill();
+
+  // 3D Canopy Awning
+  ctx.fillStyle = '#E11D48';
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-6.5, -10.8);
+  ctx.lineTo(6.5, -10.8);
+  ctx.lineTo(8.2, -8.2);
+  ctx.lineTo(-8.2, -8.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Canopy white stripes
+  ctx.fillStyle = '#FFFFFF';
+  for (let s = -4.5; s <= 4.5; s += 3) {
+    ctx.fillRect(s - 0.6, -10.5, 1.3, 2.1);
+  }
+
+  // 7. Mid-Tower Penthouse Terrace Cornice Ledge
+  drawIsoPrism(ctx, 0, -35.8, towerW + 3, 2.2, dx + 0.8, dy - 0.4, {
+    frontTop: '#FDE047',
+    frontBot: '#D97706',
+    sideTop: '#B45309',
+    sideBot: '#78350F',
+    roof: '#FEF9C3',
+    lineWidth: 0.85,
+  });
+
+  // 8. Imperial Penthouse Floor + Pitched 3D Mansard Roof
+  const roofBaseY = -38;
+  const crownW = 14.5;
+  const crownDx = 7.6;
+  const crownDy = -4.2;
+  drawIsoPrism(ctx, 1.2, roofBaseY, crownW, 5.2, crownDx, crownDy, {
+    frontTop: ownerPalette.light,
+    frontBot: ownerPalette.main,
+    sideTop: ownerPalette.dark,
+    sideBot: '#1E293B',
+    roof: '#FBBF24',
+    lineWidth: 0.9,
+  });
+
+  // Steep 3D Pyramid/Mansard Hotel Crown Roof
+  const rTopY = roofBaseY - 5.2;
+  const apexX = 1.2 + crownDx * 0.48;
+  const apexY = rTopY - 10.5;
+  const rLeftX = 1.2 - crownW / 2 - 1.4;
+  const rRightX = 1.2 + crownW / 2 + 1.4;
+  const rBackX = rRightX + crownDx;
+  const rBackY = rTopY + crownDy;
+
+  // Front Roof Slope (Royal Crimson/Gold Luxury Hotel Accent)
+  const frontRoofGrad = ctx.createLinearGradient(0, apexY, 0, rTopY);
+  frontRoofGrad.addColorStop(0, '#FB7185');
+  frontRoofGrad.addColorStop(0.5, '#E11D48');
+  frontRoofGrad.addColorStop(1, '#9F1239');
+  ctx.fillStyle = frontRoofGrad;
+  ctx.strokeStyle = '#0F172A';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(rLeftX, rTopY);
+  ctx.lineTo(rRightX, rTopY);
+  ctx.lineTo(apexX, apexY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Right 3D Shaded Roof Slope
+  ctx.fillStyle = '#881337';
+  ctx.beginPath();
+  ctx.moveTo(rRightX, rTopY);
+  ctx.lineTo(rBackX, rBackY);
+  ctx.lineTo(apexX, apexY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden Spire & Rooftop Hotel Star Medallion
+  ctx.strokeStyle = '#FDE047';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(apexX, apexY - 6.5);
+  ctx.stroke();
+
+  ctx.fillStyle = '#FACC15';
+  ctx.strokeStyle = '#78350F';
+  ctx.lineWidth = 0.9;
+  drawStar(ctx, apexX, apexY - 7.5, 5, 3.8, 1.8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawOwnerHouses(
   ctx: CanvasRenderingContext2D,
   r: TileRect,
@@ -1650,48 +1859,149 @@ function drawOwnerHouses(
 
   let bx = r.x;
   let by = r.y;
-  if (r.side === 'bottom') by = r.y + bandThickness / 2 + 1;
-  else if (r.side === 'top') by = r.y + r.h - bandThickness / 2 + 1;
-  else if (r.side === 'left') bx = r.x + r.w - bandThickness / 2;
-  else if (r.side === 'right') bx = r.x + bandThickness / 2;
+  if (r.side === 'bottom') by = r.y + bandThickness / 2 + 5.5;
+  else if (r.side === 'top') by = r.y + r.h - bandThickness / 2 + 5.5;
+  else if (r.side === 'left') bx = r.x + r.w - bandThickness / 2 - 2;
+  else if (r.side === 'right') bx = r.x + bandThickness / 2 - 2;
 
   for (let i = 0; i < count; i++) {
     let x = bx;
     let y = by;
     if (r.side === 'bottom' || r.side === 'top') {
-      const span = r.w - 10;
-      x = r.x + 5 + ((i + 0.5) / count) * span;
+      const span = r.w - 8;
+      x = r.x + 3 + ((i + 0.5) / count) * span;
     } else {
-      const span = r.h - 10;
-      y = r.y + 5 + ((i + 0.5) / count) * span;
+      const span = r.h - 14;
+      y = r.y + 12 + ((i + 0.5) / count) * span;
     }
 
     ctx.save();
     ctx.translate(x, y);
-    const w = 13;
-    const h = 10;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-    roundRect(ctx, -w / 2 + 1.5, -h / 2 + 2.5, w, h + 2, 2);
+    const w = 10.6;
+    const h = 8.4;
+    const dx = 4.5;
+    const dy = -3.3;
+
+    // 1. Directional Ground Cast Shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + 1, 1.5);
+    ctx.lineTo(w / 2 + 2.5, 1.5);
+    ctx.lineTo(w / 2 + dx + 2.5, dy + 1.5);
+    ctx.lineTo(dx, dy);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = ownerPalette.main;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.3;
-    ctx.fillRect(-w / 2, -h / 2 + 2, w, h);
-    ctx.strokeRect(-w / 2, -h / 2 + 2, w, h);
+    // 2. Stone Foundation Plinth
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-w / 2 - 0.6, -1.2, w + 1.2, 2);
 
-    ctx.fillStyle = ownerPalette.light;
+    // 3. Front Sunlit Stucco Wall (Ivory Plaster + Subtle Shading)
+    const wallGrad = ctx.createLinearGradient(0, -h, 0, 0);
+    wallGrad.addColorStop(0, '#FFFDF7');
+    wallGrad.addColorStop(1, '#FDE68A');
+    ctx.fillStyle = wallGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 0.95;
+    ctx.fillRect(-w / 2, -h, w, h);
+    ctx.strokeRect(-w / 2, -h, w, h);
+
+    // 4. Right 3D Extruded Shaded Wall
+    const sideWallGrad = ctx.createLinearGradient(w / 2, -h, w / 2 + dx, dy);
+    sideWallGrad.addColorStop(0, '#CBD5E1');
+    sideWallGrad.addColorStop(1, '#94A3B8');
+    ctx.fillStyle = sideWallGrad;
     ctx.beginPath();
-    ctx.moveTo(-w / 2 - 2, -h / 2 + 2);
-    ctx.lineTo(0, -h / 2 - 5);
-    ctx.lineTo(w / 2 + 2, -h / 2 + 2);
+    ctx.moveTo(w / 2, -h);
+    ctx.lineTo(w / 2 + dx, -h + dy);
+    ctx.lineTo(w / 2 + dx, dy);
+    ctx.lineTo(w / 2, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(-2, 1, 4, 5);
+    // 5. Tiny Brick Chimney on Back Roof Slope
+    ctx.fillStyle = '#B45309';
+    ctx.fillRect(1.5, -h - 6.8, 2.5, 4.2);
+    ctx.strokeRect(1.5, -h - 6.8, 2.5, 4.2);
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fillRect(1.1, -h - 7.4, 3.3, 1.1);
+
+    // 6. 3D Pitched Gable Roof in Owner Palette (Front Gable + Extruded Side Roof Plane)
+    const apexY = -h - 5.8;
+    const eaveY = -h + 0.6;
+
+    // Front gable triangle infill
+    ctx.fillStyle = '#FEF3C7';
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h);
+    ctx.lineTo(0, apexY + 1);
+    ctx.lineTo(w / 2, -h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Shaded Right 3D Roof Slope Plane
+    const sideRoofGrad = ctx.createLinearGradient(0, apexY, w / 2 + dx, eaveY + dy);
+    sideRoofGrad.addColorStop(0, ownerPalette.main);
+    sideRoofGrad.addColorStop(1, ownerPalette.dark);
+    ctx.fillStyle = sideRoofGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, apexY);
+    ctx.lineTo(dx, apexY + dy);
+    ctx.lineTo(w / 2 + 1.4 + dx, eaveY + dy);
+    ctx.lineTo(w / 2 + 1.4, eaveY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sunlit Front Roof Eaves Slope
+    const frontRoofGrad = ctx.createLinearGradient(-w / 2, eaveY, 0, apexY);
+    frontRoofGrad.addColorStop(0, ownerPalette.light);
+    frontRoofGrad.addColorStop(1, ownerPalette.main);
+    ctx.fillStyle = frontRoofGrad;
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 - 1.6, eaveY);
+    ctx.lineTo(0, apexY);
+    ctx.lineTo(w / 2 + 1.4, eaveY);
+    ctx.lineTo(w / 2 - 0.1, eaveY - 1);
+    ctx.lineTo(0, apexY + 1.4);
+    ctx.lineTo(-w / 2 + 0.1, eaveY - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sunlit roof ridge highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(0, apexY);
+    ctx.lineTo(dx, apexY + dy);
+    ctx.stroke();
+
+    // 7. Architectural Timber Door & Warm Illuminated Mullioned Windows
+    ctx.fillStyle = '#7C2D12';
+    ctx.fillRect(-1.4, -4.6, 2.8, 4.6);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(0.6, -2.5, 0.6, 0.6);
+
+    // Front glowing window
+    ctx.fillStyle = '#FEF08A';
+    ctx.fillRect(-4.1, -6.2, 2.1, 2.3);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 0.45;
+    ctx.strokeRect(-4.1, -6.2, 2.1, 2.3);
+
+    // 3D Side wall glowing window
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + 1.2, -5.8);
+    ctx.lineTo(w / 2 + 3.2, -7.2);
+    ctx.lineTo(w / 2 + 3.2, -4.7);
+    ctx.lineTo(w / 2 + 1.2, -3.3);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.restore();
   }
   ctx.restore();

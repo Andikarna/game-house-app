@@ -912,6 +912,7 @@ export class MonopolyGame implements GameModule {
         if (prop.ownerId === player.playerId) {
           if (
             !prop.isMortgaged &&
+            tile.type === 'property' &&
             tile.houseCost &&
             player.hasPassedStart &&
             prop.houses < 5 &&
@@ -922,7 +923,7 @@ export class MonopolyGame implements GameModule {
             this.buildableTileIndex = tile.index;
             this.phase = 'build_decision';
             this.lastMoveNotice = `🏡 ${player.nickname} tiba di lahannya (${tile.name}). Bangun ${
-              prop.houses === 4 ? 'Hotel / Landmark' : `Rumah #${prop.houses + 1}`
+              prop.houses === 4 ? 'Hotel' : `Rumah #${prop.houses + 1}`
             }?`;
             this.recalculatePlayerNetWorth(player);
             this.resetTurnTimer(extraAnimMs);
@@ -930,9 +931,10 @@ export class MonopolyGame implements GameModule {
             this.broadcastState();
             return;
           }
-          this.lastMoveNotice = !player.hasPassedStart
-            ? `🏡 ${player.nickname} tiba di ${tile.name} (Putaran #1 sebelum lewat START — belum bisa bangun rumah).`
-            : `🏡 ${player.nickname} berkunjung ke properti miliknya sendiri (${tile.name}).`;
+          this.lastMoveNotice =
+            !player.hasPassedStart && tile.type === 'property'
+              ? `🏡 ${player.nickname} tiba di ${tile.name} (Putaran #1 sebelum lewat START — belum bisa bangun rumah).`
+              : `🏡 ${player.nickname} berkunjung ke properti miliknya sendiri (${tile.name}).`;
           this.finishPostLanding(player, extraAnimMs);
           return;
         }
@@ -1010,11 +1012,6 @@ export class MonopolyGame implements GameModule {
     options?: { railroadMultiplier?: number; utilityTenX?: boolean }
   ): number {
     if (tile.type === 'railroad') {
-      if (prop.houses > 0) {
-        const upgradedStationRent = [25_000, 120_000, 240_000, 380_000, 550_000, 800_000];
-        const base = upgradedStationRent[Math.min(5, prop.houses)] ?? 120_000;
-        return base * (options?.railroadMultiplier || 1);
-      }
       const stationsOwned = [5, 15, 25, 35].filter(
         (idx) => this.properties[idx]?.ownerId === owner.playerId && !this.properties[idx]?.isMortgaged
       ).length;
@@ -1023,10 +1020,6 @@ export class MonopolyGame implements GameModule {
     }
 
     if (tile.type === 'utility') {
-      if (prop.houses > 0) {
-        const upgradedUtilRent = [40_000, 100_000, 200_000, 320_000, 480_000, 700_000];
-        return upgradedUtilRent[Math.min(5, prop.houses)] ?? 100_000;
-      }
       const utilitiesOwned = [12, 28].filter(
         (idx) => this.properties[idx]?.ownerId === owner.playerId && !this.properties[idx]?.isMortgaged
       ).length;
@@ -1525,10 +1518,10 @@ export class MonopolyGame implements GameModule {
   private handleBuildHouse(player: MonopolyPlayerState, tileIndex: number): void {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
-    if (!tile || (tile.type !== 'property' && tile.type !== 'railroad' && tile.type !== 'utility') || !tile.houseCost || !prop) return;
+    if (!tile || tile.type !== 'property' || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.isMortgaged) return;
 
-    // Rule #2: First lap before passing START allows buying land only. After passing START once, can build ONLY on the landed owned tile!
+    // Rule #2: First lap before passing START allows buying land only. After passing START once, can build ONLY on the landed owned city tile!
     if (!player.hasPassedStart) return;
     if (player.position !== tileIndex) return;
 
@@ -1547,19 +1540,17 @@ export class MonopolyGame implements GameModule {
       this.availableHouses -= 1;
       prop.houses += 1;
       player.cash -= tile.houseCost;
-      const unitLabel = tile.type === 'railroad' ? 'Perluasan Stasiun' : tile.type === 'utility' ? 'Unit Utilitas' : 'Rumah';
-      const msg = `🏠 ${player.nickname} membangun ${unitLabel} #${prop.houses} di ${tile.name} (-${formatRupiah(tile.houseCost)}).`;
+      const msg = `🏠 ${player.nickname} membangun Rumah #${prop.houses} di ${tile.name} (-${formatRupiah(tile.houseCost)}).`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     } else {
-      // Rule #4: Only after 4 houses can upgrade to Level 5 Hotel / Bespoke Landmark!
+      // Rule #4: Only after 4 houses can upgrade to Level 5 Hotel!
       if (this.availableHotels <= 0) return;
       this.availableHotels -= 1;
       this.availableHouses += 4;
       prop.houses = 5;
       player.cash -= tile.houseCost;
-      const landmarkLabel = tile.type === 'railroad' ? 'MEGA STASIUN' : tile.type === 'utility' ? 'PUSAT UTILITAS' : 'HOTEL';
-      const msg = `🏨 ${player.nickname} membangun ${landmarkLabel} di ${tile.name} (-${formatRupiah(tile.houseCost)})!`;
+      const msg = `🏨 ${player.nickname} membangun HOTEL di ${tile.name} (-${formatRupiah(tile.houseCost)})!`;
       this.lastMoveNotice = msg;
       this.addLog(msg, 'build');
     }
@@ -1586,7 +1577,7 @@ export class MonopolyGame implements GameModule {
   private handleSellHouse(player: MonopolyPlayerState, tileIndex: number): void {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
-    if (!tile || (tile.type !== 'property' && tile.type !== 'railroad' && tile.type !== 'utility') || !tile.houseCost || !prop) return;
+    if (!tile || tile.type !== 'property' || !tile.houseCost || !prop) return;
     if (prop.ownerId !== player.playerId || prop.houses <= 0) return;
 
     const refund = Math.floor(tile.houseCost / 2);
@@ -2023,6 +2014,7 @@ export class MonopolyGame implements GameModule {
       let builtCount = 0;
       while (
         this.phase === 'build_decision' &&
+        bTile?.type === 'property' &&
         bTile?.houseCost &&
         bProp &&
         bProp.houses < 5 &&

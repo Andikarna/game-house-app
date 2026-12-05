@@ -144,23 +144,30 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(game.getState().players['p1'].cash, cashBeforeMortgage - 3_000);
   });
 
-  it('should allow upgrading owned Station up to Mega Station after passing START', () => {
+  it('should block building houses on non-city tiles (Stations & Utilities PLN/PDAM)', () => {
     const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
     const game = new MonopolyGame();
     game.initialize('r-station', players, baseSettings, mockIo);
 
     const st = game.getState();
     st.properties[5].ownerId = 'p1'; // Stasiun Gambir
+    st.properties[12].ownerId = 'p1'; // PLN Listrik
     st.players['p1'].hasPassedStart = true;
     st.players['p1'].position = 5;
-    st.phase = 'build_decision';
-    st.buildableTileIndex = 5;
+    st.phase = 'turn_end';
     game.restoreState(st);
 
-    for (let h = 1; h <= 5; h++) {
-      game.handleInput('p1', { action: 'build-house', tileIndex: 5 });
-      assert.strictEqual(game.getState().properties[5].houses, h);
-    }
+    const cashBefore = game.getState().players['p1'].cash;
+    game.handleInput('p1', { action: 'build-house', tileIndex: 5 });
+    assert.strictEqual(game.getState().properties[5].houses, 0);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBefore);
+
+    const stUtil = game.getState();
+    stUtil.players['p1'].position = 12;
+    game.restoreState(stUtil);
+    game.handleInput('p1', { action: 'build-house', tileIndex: 12 });
+    assert.strictEqual(game.getState().properties[12].houses, 0);
+    assert.strictEqual(game.getState().players['p1'].cash, cashBefore);
   });
 
   it('should skip buy cleanly (no auction), and allow selling owned property for cash', () => {

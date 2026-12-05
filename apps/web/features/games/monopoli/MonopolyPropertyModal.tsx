@@ -55,9 +55,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
       tile.group &&
       MONOPOLY_GROUP_META[tile.group].tileIndices.every((idx) => gameState.properties[idx]?.ownerId === owner.playerId)
   );
-  const isOwnableWithBuild = Boolean(
-    tile.houseCost && (tile.type === 'property' || tile.type === 'railroad' || tile.type === 'utility')
-  );
+  const isOwnableWithBuild = Boolean(tile.type === 'property' && tile.houseCost);
   const canBuildHere = Boolean(
     isOwner &&
       isMyTurn &&
@@ -169,8 +167,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
               <span>{media.description}</span>
             </div>
 
-            {/* Bespoke Level-5 Landmark / Station / Utility Artwork Preview */}
-            {buildingArt && (
+            {/* Bespoke Level-5 Hotel Preview (City Property Tiles Only) */}
+            {tile.type === 'property' && buildingArt && (
               <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-amber-950/35 via-slate-900/90 to-slate-900/90 border border-amber-500/30">
                 <div className="w-14 h-14 rounded-xl bg-slate-950/90 border border-amber-400/30 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
                   <img
@@ -182,22 +180,31 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                      Bangunan Ikonik Lv.5
+                      Hotel 3D Ikonik Lv.5
                     </span>
-                    {(activeTier === 5 || tile.type === 'railroad' || tile.type === 'utility') && (
+                    {activeTier === 5 && (
                       <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center gap-0.5">
-                        <ShieldCheck className="w-2.5 h-2.5" />{' '}
-                        {tile.type !== 'property' ? 'Non-Kota: Kebal Akuisisi' : 'Kebal Akuisisi'}
+                        <ShieldCheck className="w-2.5 h-2.5" /> Kebal Akuisisi
                       </span>
                     )}
                   </div>
                   <p className="text-xs font-black text-white truncate mt-1">{buildingArt.label}</p>
                   <p className="text-[10px] text-slate-400">
                     {activeTier === 5
-                      ? 'Sudah berdiri megah! Tidak bisa diambil alih lawan.'
-                      : `Bangun 4 unit terlebih dahulu lalu upgrade (${activeTier}/4).`}
+                      ? 'Hotel 3D sudah berdiri megah! Tidak bisa diambil alih lawan.'
+                      : `Bangun 4 rumah terlebih dahulu lalu upgrade Hotel (${activeTier}/4).`}
                   </p>
                 </div>
+              </div>
+            )}
+
+            {/* Non-City Tile Rule Notice (Railroads & Utilities cannot build houses or be acquired) */}
+            {(tile.type === 'railroad' || tile.type === 'utility') && (
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/35 text-[11px] font-semibold text-emerald-200">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  Lahan Non-Kota: Tidak dapat dibangun rumah/hotel dan <strong>kebal dari pengambilalihan lawan</strong>.
+                </span>
               </div>
             )}
 
@@ -285,34 +292,13 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
             {tile.type === 'railroad' && (
               <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
                 <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
-                  <span>Tingkat Stasiun</span>
+                  <span>Kepemilikan Stasiun</span>
                   <span>Tarif Sewa</span>
                 </div>
                 {[1, 2, 3, 4].map((cnt) => (
                   <div key={cnt} className="px-3 py-1.5 flex justify-between text-slate-300">
-                    <span>{'🚂'.repeat(cnt)} Dasar ({cnt} Stasiun)</span>
+                    <span>{'🚂'.repeat(cnt)} {cnt} Stasiun</span>
                     <strong className="text-emerald-400">{formatRupiah(25_000 * Math.pow(2, cnt - 1))}</strong>
-                  </div>
-                ))}
-                {[
-                  { tier: 1, rent: 120_000, label: '🏠 1 Unit Peron' },
-                  { tier: 2, rent: 240_000, label: '🏠🏠 2 Unit Peron' },
-                  { tier: 3, rent: 380_000, label: '🏠🏠🏠 3 Unit Peron' },
-                  { tier: 4, rent: 550_000, label: '🏠🏠🏠🏠 4 Unit Peron' },
-                  { tier: 5, rent: 800_000, label: `🏛️ ${buildingArt?.label || 'Terminal Stasiun Megah'}` },
-                ].map((row) => (
-                  <div
-                    key={row.tier}
-                    className={`px-3 py-1.5 flex justify-between items-center ${
-                      owner && activeTier === row.tier
-                        ? 'bg-amber-500/20 text-amber-200 font-black'
-                        : row.tier === 5
-                        ? 'text-amber-300 font-bold'
-                        : 'text-slate-300'
-                    }`}
-                  >
-                    <span>{row.label}</span>
-                    <strong>{formatRupiah(row.rent)}</strong>
                   </div>
                 ))}
               </div>
@@ -321,38 +307,17 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
             {tile.type === 'utility' && (
               <div className="rounded-xl bg-slate-900/60 border border-slate-800 divide-y divide-slate-800/70 text-xs">
                 <div className="px-3 py-1.5 bg-slate-800/70 text-[10px] font-black uppercase tracking-wider text-slate-300 flex justify-between">
-                  <span>Tingkat Utilitas</span>
+                  <span>Kepemilikan Utilitas</span>
                   <span>Tarif Sewa</span>
                 </div>
                 <div className="px-3 py-1.5 flex justify-between text-slate-300">
-                  <span>1 Utilitas dimiliki (kosong)</span>
+                  <span>1 Utilitas dimiliki</span>
                   <strong className="text-emerald-400">4 × Dadu (× Rp 1.000)</strong>
                 </div>
                 <div className="px-3 py-1.5 flex justify-between text-slate-300">
                   <span>2 Utilitas (PLN + PDAM)</span>
                   <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
                 </div>
-                {[
-                  { tier: 1, rent: 100_000, label: '🏠 1 Unit Gardu/Instalasi' },
-                  { tier: 2, rent: 200_000, label: '🏠🏠 2 Unit Instalasi' },
-                  { tier: 3, rent: 320_000, label: '🏠🏠🏠 3 Unit Instalasi' },
-                  { tier: 4, rent: 480_000, label: '🏠🏠🏠🏠 4 Unit Instalasi' },
-                  { tier: 5, rent: 700_000, label: `⚡ ${buildingArt?.label || 'Pembangkit Utama Megah'}` },
-                ].map((row) => (
-                  <div
-                    key={row.tier}
-                    className={`px-3 py-1.5 flex justify-between items-center ${
-                      owner && activeTier === row.tier
-                        ? 'bg-amber-500/20 text-amber-200 font-black'
-                        : row.tier === 5
-                        ? 'text-amber-300 font-bold'
-                        : 'text-slate-300'
-                    }`}
-                  >
-                    <span>{row.label}</span>
-                    <strong>{formatRupiah(row.rent)}</strong>
-                  </div>
-                ))}
               </div>
             )}
 
@@ -394,8 +359,8 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
             )}
 
             {/* Mortgage & Build Cost Footer */}
-            {(tile.mortgageValue || tile.houseCost) && (
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
+            {(tile.mortgageValue || isOwnableWithBuild) && (
+              <div className={`grid ${isOwnableWithBuild ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-[11px]`}>
                 {tile.mortgageValue && (
                   <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
                     <span className="text-slate-400 block text-[9px] uppercase font-bold">Nilai Gadai / Tebus</span>
@@ -404,9 +369,9 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                     </strong>
                   </div>
                 )}
-                {tile.houseCost && (
+                {isOwnableWithBuild && tile.houseCost && (
                   <div className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-center">
-                    <span className="text-slate-400 block text-[9px] uppercase font-bold">Biaya Bangun 1 Unit</span>
+                    <span className="text-slate-400 block text-[9px] uppercase font-bold">Biaya Bangun 1 Rumah</span>
                     <strong className="text-sky-300">{formatRupiah(tile.houseCost)}</strong>
                   </div>
                 )}
@@ -578,9 +543,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               : [];
             const ownedInGroup = myGroupIndices.length;
             const ownsFull = Boolean(groupMeta && ownedInGroup === groupMeta.tileIndices.length);
-            const isOwnableWithBuild = Boolean(
-              tile.houseCost && (tile.type === 'property' || tile.type === 'railroad' || tile.type === 'utility')
-            );
+            const isOwnableWithBuild = Boolean(tile.type === 'property' && tile.houseCost);
             const canBuildHere = Boolean(
               isMyTurn &&
                 (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') &&
@@ -669,7 +632,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                           ? '🚂 Stasiun'
                           : '⚡ Utilitas'}
                       </span>
-                      {tile.houseCost && (
+                      {isOwnableWithBuild && tile.houseCost && (
                         <span className="text-sky-300 font-bold">• Bangun: {formatRupiah(tile.houseCost, true)}</span>
                       )}
                       {prop.houses === 5 && (

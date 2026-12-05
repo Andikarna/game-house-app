@@ -108,41 +108,75 @@ const DiceFacePips: React.FC<{ face: number }> = ({ face }) => {
   );
 };
 
-interface CubeRot {
+interface DiePose {
+  x: number;
+  y: number;
+  scale: number;
   rx: number;
   ry: number;
   rz: number;
 }
 
+interface DieDomNodes {
+  arc: HTMLDivElement | null;
+  cube: HTMLDivElement | null;
+  shadow: HTMLDivElement | null;
+}
+
+interface LandingTarget {
+  startX: number;
+  startY: number;
+  startScale: number;
+  startRx: number;
+  startRy: number;
+  startRz: number;
+  targetRx: number;
+  targetRy: number;
+  targetRz: number;
+  startTimeMs: number;
+  durationMs: number;
+}
+
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeOutQuart = (t: number) => 1 - Math.pow(1 - t, 4);
+
+function nextForwardAngle(current: number, targetDeg: number, extraTurns = 1): number {
+  const mod = ((current % 360) + 360) % 360;
+  const targetMod = ((targetDeg % 360) + 360) % 360;
+  let delta = targetMod - mod;
+  if (delta <= 0) delta += 360;
+  return current + delta + extraTurns * 360;
+}
+
+function applyDieTransform(nodes: DieDomNodes, pose: DiePose) {
+  if (nodes.arc) {
+    nodes.arc.style.transform = `translate3d(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px, 0px) scale(${pose.scale.toFixed(4)})`;
+  }
+  if (nodes.cube) {
+    nodes.cube.style.transform = `rotateX(${pose.rx.toFixed(2)}deg) rotateY(${pose.ry.toFixed(2)}deg) rotateZ(${pose.rz.toFixed(2)}deg)`;
+  }
+  if (nodes.shadow) {
+    const heightRatio = Math.max(0, Math.min(1, -pose.y / 110));
+    const shadowScaleX = 1.05 - heightRatio * 0.62;
+    const shadowScaleY = 1.0 - heightRatio * 0.64;
+    const shadowOpacity = 0.68 - heightRatio * 0.48;
+    nodes.shadow.style.transform = `translate3d(${(pose.x * 0.72).toFixed(2)}px, 0px, 0px) scale(${shadowScaleX.toFixed(3)}, ${shadowScaleY.toFixed(3)})`;
+    nodes.shadow.style.opacity = shadowOpacity.toFixed(3);
+  }
+}
+
 const Tossed3DCube: React.FC<{
-  rotation: CubeRot;
-  isRolling: boolean;
-  isLanding: boolean;
-  isClickable: boolean;
+  nodesRef: React.MutableRefObject<DieDomNodes>;
   showShockwave: boolean;
-  tossOffsetX: number;
   tiltSign?: 1 | -1;
-  delayBounce?: number;
-}> = ({
-  rotation,
-  isRolling,
-  isLanding,
-  isClickable,
-  showShockwave,
-  tossOffsetX,
-  tiltSign = 1,
-  delayBounce = 0,
-}) => (
+}> = ({ nodesRef, showShockwave, tiltSign = 1 }) => (
   <div className="relative flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 overflow-visible">
-    {/* Board Felt Shadow beneath tossed die (shrinks as die flies high above board) */}
-    <motion.div
-      animate={{
-        scaleX: isRolling ? 0.38 : isLanding ? [0.42, 1.38, 0.85, 1.15, 1] : 1,
-        scaleY: isRolling ? 0.32 : isLanding ? [0.35, 1.25, 0.78, 1.08, 1] : 1,
-        x: isRolling ? [0, tossOffsetX * 0.9, tossOffsetX * 0.65] : 0,
-        opacity: isRolling ? 0.2 : isLanding ? [0.22, 0.85, 0.45, 0.75, 0.6] : 0.6,
+    {/* Board Felt Shadow beneath tossed die (smoothly synced in rAF) */}
+    <div
+      ref={(el) => {
+        nodesRef.current.shadow = el;
       }}
-      transition={{ duration: isRolling ? 0.45 : 0.62 }}
+      style={{ willChange: 'transform, opacity' }}
       className="absolute bottom-0 w-12 h-3 rounded-full bg-[#042F21]/85 blur-sm pointer-events-none"
     />
 
@@ -153,80 +187,40 @@ const Tossed3DCube: React.FC<{
             initial={{ scale: 0.4, opacity: 0.95 }}
             animate={{ scale: 2.35, opacity: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.48, ease: 'easeOut' }}
+            transition={{ duration: 0.44, ease: 'easeOut' }}
             className="absolute bottom-0 w-14 h-3.5 rounded-full border-2 border-[#FBBF24] pointer-events-none"
           />
           <motion.div
             initial={{ scale: 0.35, opacity: 0.75 }}
             animate={{ scale: 1.75, opacity: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.36, delay: 0.08, ease: 'easeOut' }}
+            transition={{ duration: 0.34, delay: 0.06, ease: 'easeOut' }}
             className="absolute bottom-0 w-12 h-3 rounded-full border-2 border-[#FFF4D6] pointer-events-none"
           />
         </>
       )}
     </AnimatePresence>
 
-    {/* Tossed High-Arc Ballistic Throw Upward Above Board & Multi-Bounce Settle */}
-    <motion.div
-      animate={
-        isRolling
-          ? {
-              x: [0, tossOffsetX * 1.45, -tossOffsetX * 0.45, tossOffsetX * 0.75],
-              y: [34, -118, -104, -88],
-              scale: [0.86, 1.62, 1.54, 1.44],
-            }
-          : isLanding
-          ? {
-              x: [tossOffsetX * 0.55, -tossOffsetX * 0.14, tossOffsetX * 0.06, 0],
-              y: [-88, 7, -28, 3, -9, 0],
-              scale: [1.44, 0.92, 1.12, 0.96, 1.03, 1],
-            }
-          : isClickable
-          ? {
-              x: 0,
-              y: [0, -5, 0],
-              scale: 1,
-              transition: { repeat: Infinity, duration: 1.75, delay: delayBounce, ease: 'easeInOut' },
-            }
-          : { x: 0, y: 0, scale: 1 }
-      }
-      transition={
-        isRolling
-          ? { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
-          : isLanding
-          ? {
-              duration: 0.62,
-              delay: delayBounce * 0.35,
-              times: [0, 0.36, 0.56, 0.74, 0.88, 1],
-              ease: 'easeOut',
-            }
-          : undefined
-      }
-      style={{ perspective: 720 }}
+    {/* GPU-Composited Ballistic Throw & Bounce Wrapper */}
+    <div
+      ref={(el) => {
+        nodesRef.current.arc = el;
+      }}
+      style={{ perspective: 760, willChange: 'transform' }}
       className="relative z-10 w-[52px] h-[52px] flex items-center justify-center"
     >
       <div
-        className="w-full h-full flex items-center justify-center transition-transform duration-500 ease-out"
+        className="w-full h-full flex items-center justify-center"
         style={{
           transformStyle: 'preserve-3d',
-          transform: isRolling
-            ? `rotateX(${-12 * tiltSign}deg) rotateY(${14 * tiltSign}deg)`
-            : `rotateX(-16deg) rotateY(${18 * tiltSign}deg)`,
+          transform: `rotateX(-16deg) rotateY(${18 * tiltSign}deg)`,
         }}
       >
-        <motion.div
-          animate={{
-            rotateX: rotation.rx,
-            rotateY: rotation.ry,
-            rotateZ: rotation.rz,
+        <div
+          ref={(el) => {
+            nodesRef.current.cube = el;
           }}
-          transition={
-            isRolling
-              ? { duration: 0.012, ease: 'linear' }
-              : { duration: 0.46, ease: [0.18, 1.15, 0.32, 1] }
-          }
-          style={{ transformStyle: 'preserve-3d' }}
+          style={{ transformStyle: 'preserve-3d', willChange: 'transform' }}
           className="relative w-[52px] h-[52px]"
         >
           {CORE_FACES.map((t, i) => (
@@ -251,9 +245,9 @@ const Tossed3DCube: React.FC<{
               <DiceFacePips face={num} />
             </div>
           ))}
-        </motion.div>
+        </div>
       </div>
-    </motion.div>
+    </div>
   </div>
 );
 
@@ -267,81 +261,227 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   onRoll,
   label,
 }) => {
-  const [isRolling, setIsRolling] = useState(false);
-  const [isLanding, setIsLanding] = useState(false);
+  const [animState, setAnimState] = useState<'idle' | 'rolling' | 'landing'>('idle');
   const [revealedDice, setRevealedDice] = useState<[number, number] | null>(dice);
   const [showBanner, setShowBanner] = useState(false);
   const [showShockwave, setShowShockwave] = useState(false);
 
   const d1Init = dice && dice[0] >= 1 && dice[0] <= 6 ? dice[0] : 1;
   const d2Init = dice && dice[1] >= 1 && dice[1] <= 6 ? dice[1] : 6;
-  const [rot1, setRot1] = useState<CubeRot>({
+
+  const nodes1Ref = useRef<DieDomNodes>({ arc: null, cube: null, shadow: null });
+  const nodes2Ref = useRef<DieDomNodes>({ arc: null, cube: null, shadow: null });
+
+  const pose1Ref = useRef<DiePose>({
+    x: 0,
+    y: 0,
+    scale: 1,
     rx: FACE_ANGLES[d1Init].rx,
     ry: FACE_ANGLES[d1Init].ry,
     rz: 0,
   });
-  const [rot2, setRot2] = useState<CubeRot>({
+  const pose2Ref = useRef<DiePose>({
+    x: 0,
+    y: 0,
+    scale: 1,
     rx: FACE_ANGLES[d2Init].rx,
     ry: FACE_ANGLES[d2Init].ry,
     rz: 0,
   });
 
-  const rot1Ref = useRef(rot1);
-  rot1Ref.current = rot1;
-  const rot2Ref = useRef(rot2);
-  rot2Ref.current = rot2;
+  const phaseRef = useRef<'idle' | 'rolling' | 'landing'>('idle');
+  const rollStartPerfRef = useRef(0);
+  const lastFramePerfRef = useRef(0);
+  const land1Ref = useRef<LandingTarget | null>(null);
+  const land2Ref = useRef<LandingTarget | null>(null);
+  const landingValuesRef = useRef<[number, number]>([d1Init, d2Init]);
+  const impactTriggeredRef = useRef(false);
+  const settleCompletedRef = useRef(false);
+  const isClickableRef = useRef(false);
 
   const isAwaitingServerRef = useRef(false);
-  const rollStartTimeRef = useRef(0);
+  const rollStartDateRef = useRef(0);
   const prevSeqRef = useRef<number>(moveSeq);
   const landTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const bannerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const safetyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const rollingRafRef = useRef<number | null>(null);
-  const isRollingRef = useRef(false);
 
-  const nextForwardAngle = (current: number, targetDeg: number, extraTurns = 1) => {
-    const mod = ((current % 360) + 360) % 360;
-    const targetMod = ((targetDeg % 360) + 360) % 360;
-    let delta = targetMod - mod;
-    if (delta <= 0) delta += 360;
-    return current + delta + extraTurns * 360;
-  };
+  const isRolling = animState === 'rolling';
+  const isLanding = animState === 'landing';
+  const isClickable = canRoll && isMyTurn && animState === 'idle' && !isBusy;
+  isClickableRef.current = isClickable;
 
-  const stopRafSpin = () => {
-    if (rollingRafRef.current !== null) {
-      cancelAnimationFrame(rollingRafRef.current);
-      rollingRafRef.current = null;
-    }
-  };
+  // Single unified 60/120fps GPU-composited rAF loop (zero React setState during frames!)
+  useEffect(() => {
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const prev = lastFramePerfRef.current || now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+      lastFramePerfRef.current = now;
+
+      const phase = phaseRef.current;
+
+      if (phase === 'idle') {
+        if (isClickableRef.current) {
+          const t = now / 1000;
+          pose1Ref.current.x = 0;
+          pose1Ref.current.y = -3 + Math.sin(t * 3.4) * 3.2;
+          pose1Ref.current.scale = 1 + Math.sin(t * 3.4) * 0.015;
+
+          pose2Ref.current.x = 0;
+          pose2Ref.current.y = -3 + Math.sin(t * 3.4 + 0.7) * 3.2;
+          pose2Ref.current.scale = 1 + Math.sin(t * 3.4 + 0.7) * 0.015;
+        } else {
+          pose1Ref.current.x = 0;
+          pose1Ref.current.y = 0;
+          pose1Ref.current.scale = 1;
+          pose2Ref.current.x = 0;
+          pose2Ref.current.y = 0;
+          pose2Ref.current.scale = 1;
+        }
+        applyDieTransform(nodes1Ref.current, pose1Ref.current);
+        applyDieTransform(nodes2Ref.current, pose2Ref.current);
+      } else if (phase === 'rolling') {
+        const elapsedSec = (now - rollStartPerfRef.current) / 1000;
+        // Parabolic upward launch peaking around -102px cleanly over 0.42s
+        const riseP = Math.min(1, elapsedSec / 0.36);
+        const hoverWave = elapsedSec > 0.36 ? Math.sin((elapsedSec - 0.36) * 11) * 5 : 0;
+        const arcY = -102 * easeOutCubic(riseP) + hoverWave;
+        const arcScale = 1 + 0.46 * easeOutCubic(riseP);
+        const spreadP = easeOutCubic(Math.min(1, elapsedSec / 0.32));
+
+        pose1Ref.current.x = -26 * spreadP + Math.sin(elapsedSec * 9) * 3;
+        pose1Ref.current.y = arcY;
+        pose1Ref.current.scale = arcScale;
+        pose1Ref.current.rx += 560 * dt;
+        pose1Ref.current.ry += 690 * dt;
+        pose1Ref.current.rz += 310 * dt;
+
+        pose2Ref.current.x = 26 * spreadP - Math.sin(elapsedSec * 9.5) * 3;
+        pose2Ref.current.y = arcY - 4;
+        pose2Ref.current.scale = arcScale;
+        pose2Ref.current.rx += 640 * dt;
+        pose2Ref.current.ry -= 590 * dt;
+        pose2Ref.current.rz += 360 * dt;
+
+        applyDieTransform(nodes1Ref.current, pose1Ref.current);
+        applyDieTransform(nodes2Ref.current, pose2Ref.current);
+      } else if (phase === 'landing' && land1Ref.current && land2Ref.current) {
+        const l1 = land1Ref.current;
+        const l2 = land2Ref.current;
+        const rawU = (now - l1.startTimeMs) / l1.durationMs;
+        const u = Math.max(0, Math.min(1, rawU));
+
+        // First impact happens smoothly at u = 0.40
+        const rotU = easeOutQuart(Math.min(1, u / 0.86));
+        const glideU = easeOutCubic(Math.min(1, u / 0.85));
+
+        const computeVerticalAndScale = (startY: number, startScale: number, phaseLag: number) => {
+          const pu = Math.max(0, Math.min(1, (u - phaseLag) / (1 - phaseLag)));
+          if (pu <= 0.42) {
+            // Smooth accelerated drop to felt
+            const d = pu / 0.42;
+            const grav = d * d;
+            return {
+              y: startY * (1 - grav),
+              scale: startScale + (1 - startScale) * grav,
+            };
+          }
+          if (pu <= 0.72) {
+            // Bounce #1
+            const b = (pu - 0.42) / 0.3;
+            const bounce = Math.sin(b * Math.PI);
+            const squash = b < 0.14 ? 0.94 : 1 + bounce * 0.06;
+            return { y: -22 * bounce, scale: squash };
+          }
+          if (pu <= 0.92) {
+            // Micro Bounce #2
+            const b = (pu - 0.72) / 0.2;
+            const bounce = Math.sin(b * Math.PI);
+            return { y: -6.5 * bounce, scale: 1 + bounce * 0.02 };
+          }
+          return { y: 0, scale: 1 };
+        };
+
+        const v1Pos = computeVerticalAndScale(l1.startY, l1.startScale, 0);
+        const v2Pos = computeVerticalAndScale(l2.startY, l2.startScale, 0.05);
+
+        pose1Ref.current = {
+          x: l1.startX * (1 - glideU),
+          y: v1Pos.y,
+          scale: v1Pos.scale,
+          rx: l1.startRx + (l1.targetRx - l1.startRx) * rotU,
+          ry: l1.startRy + (l1.targetRy - l1.startRy) * rotU,
+          rz: l1.startRz + (l1.targetRz - l1.startRz) * rotU,
+        };
+
+        pose2Ref.current = {
+          x: l2.startX * (1 - glideU),
+          y: v2Pos.y,
+          scale: v2Pos.scale,
+          rx: l2.startRx + (l2.targetRx - l2.startRx) * rotU,
+          ry: l2.startRy + (l2.targetRy - l2.startRy) * rotU,
+          rz: l2.startRz + (l2.targetRz - l2.startRz) * rotU,
+        };
+
+        applyDieTransform(nodes1Ref.current, pose1Ref.current);
+        applyDieTransform(nodes2Ref.current, pose2Ref.current);
+
+        if (!impactTriggeredRef.current && u >= 0.4) {
+          impactTriggeredRef.current = true;
+          const [v1, v2] = landingValuesRef.current;
+          setShowShockwave(true);
+          setShowBanner(true);
+          soundManager.playDiceImpact();
+          soundManager.playNumberReveal(Math.min(6, Math.max(1, v1 === v2 ? 6 : Math.round((v1 + v2) / 2))));
+        }
+
+        if (!settleCompletedRef.current && u >= 1) {
+          settleCompletedRef.current = true;
+          pose1Ref.current = {
+            x: 0,
+            y: 0,
+            scale: 1,
+            rx: l1.targetRx,
+            ry: l1.targetRy,
+            rz: l1.targetRz,
+          };
+          pose2Ref.current = {
+            x: 0,
+            y: 0,
+            scale: 1,
+            rx: l2.targetRx,
+            ry: l2.targetRy,
+            rz: l2.targetRz,
+          };
+          applyDieTransform(nodes1Ref.current, pose1Ref.current);
+          applyDieTransform(nodes2Ref.current, pose2Ref.current);
+          phaseRef.current = 'idle';
+          setAnimState('idle');
+          setShowShockwave(false);
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
 
   const startTumbling = () => {
-    isRollingRef.current = true;
-    setIsRolling(true);
-    setIsLanding(false);
+    phaseRef.current = 'rolling';
+    rollStartPerfRef.current = performance.now();
+    impactTriggeredRef.current = false;
+    settleCompletedRef.current = false;
+    setAnimState('rolling');
     setShowBanner(false);
     setShowShockwave(false);
     soundManager.playDiceRoll();
-
-    const spin = () => {
-      if (!isRollingRef.current) return;
-      const c1 = rot1Ref.current;
-      const c2 = rot2Ref.current;
-      const n1 = { rx: c1.rx + 6.4, ry: c1.ry + 8.1, rz: c1.rz + 3.8 };
-      const n2 = { rx: c2.rx + 7.5, ry: c2.ry - 6.8, rz: c2.rz + 4.4 };
-      rot1Ref.current = n1;
-      rot2Ref.current = n2;
-      setRot1(n1);
-      setRot2(n2);
-      rollingRafRef.current = requestAnimationFrame(spin);
-    };
-    stopRafSpin();
-    rollingRafRef.current = requestAnimationFrame(spin);
   };
 
   const landOnValues = (vals: [number, number]) => {
-    isRollingRef.current = false;
-    stopRafSpin();
     if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
     if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
 
@@ -350,31 +490,45 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
     const t1 = FACE_ANGLES[v1] || FACE_ANGLES[1];
     const t2 = FACE_ANGLES[v2] || FACE_ANGLES[1];
 
-    setRot1({
-      rx: nextForwardAngle(rot1Ref.current.rx, t1.rx, 1),
-      ry: nextForwardAngle(rot1Ref.current.ry, t1.ry, 1),
-      rz: nextForwardAngle(rot1Ref.current.rz, 0, 0),
-    });
-    setRot2({
-      rx: nextForwardAngle(rot2Ref.current.rx, t2.rx, 1),
-      ry: nextForwardAngle(rot2Ref.current.ry, t2.ry, 1),
-      rz: nextForwardAngle(rot2Ref.current.rz, 0, 0),
-    });
+    landingValuesRef.current = [v1, v2];
+    const now = performance.now();
 
+    const p1 = pose1Ref.current;
+    const p2 = pose2Ref.current;
+
+    land1Ref.current = {
+      startX: p1.x,
+      startY: p1.y,
+      startScale: p1.scale,
+      startRx: p1.rx,
+      startRy: p1.ry,
+      startRz: p1.rz,
+      targetRx: nextForwardAngle(p1.rx, t1.rx, 1),
+      targetRy: nextForwardAngle(p1.ry, t1.ry, 1),
+      targetRz: nextForwardAngle(p1.rz, 0, 0),
+      startTimeMs: now,
+      durationMs: 560,
+    };
+
+    land2Ref.current = {
+      startX: p2.x,
+      startY: p2.y,
+      startScale: p2.scale,
+      startRx: p2.rx,
+      startRy: p2.ry,
+      startRz: p2.rz,
+      targetRx: nextForwardAngle(p2.rx, t2.rx, 1),
+      targetRy: nextForwardAngle(p2.ry, t2.ry, 1),
+      targetRz: nextForwardAngle(p2.rz, 0, 0),
+      startTimeMs: now,
+      durationMs: 560,
+    };
+
+    impactTriggeredRef.current = false;
+    settleCompletedRef.current = false;
+    phaseRef.current = 'landing';
     setRevealedDice([v1, v2]);
-    setIsRolling(false);
-    setIsLanding(true);
-
-    setTimeout(() => {
-      setShowShockwave(true);
-      setShowBanner(true);
-      soundManager.playDiceImpact();
-      soundManager.playNumberReveal(Math.min(6, Math.max(1, v1 === v2 ? 6 : Math.round((v1 + v2) / 2))));
-      setTimeout(() => {
-        setIsLanding(false);
-        setShowShockwave(false);
-      }, 480);
-    }, 240);
+    setAnimState('landing');
 
     if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
     bannerTimeoutRef.current = setTimeout(() => {
@@ -383,6 +537,9 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   };
 
   useEffect(() => {
+    if (moveSeq < prevSeqRef.current) {
+      prevSeqRef.current = moveSeq;
+    }
     if (moveSeq > prevSeqRef.current && dice && dice[0] > 0 && dice[1] > 0) {
       prevSeqRef.current = moveSeq;
       if (safetyTimeoutRef.current) {
@@ -392,34 +549,30 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
 
       if (isAwaitingServerRef.current) {
         isAwaitingServerRef.current = false;
-        const elapsed = Date.now() - rollStartTimeRef.current;
-        const remaining = Math.max(0, 480 - elapsed);
+        const elapsed = Date.now() - rollStartDateRef.current;
+        const remaining = Math.max(0, 420 - elapsed);
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
         landTimeoutRef.current = setTimeout(() => landOnValues(dice), remaining);
       } else {
         startTumbling();
         if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
-        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 480);
+        landTimeoutRef.current = setTimeout(() => landOnValues(dice), 420);
       }
     }
   }, [moveSeq, dice]);
 
-  const isClickable = canRoll && isMyTurn && !isRolling && !isLanding && !isBusy;
-
   const handleRoll = () => {
     if (!isClickable) return;
     isAwaitingServerRef.current = true;
-    rollStartTimeRef.current = Date.now();
+    rollStartDateRef.current = Date.now();
     startTumbling();
     onRoll();
 
     if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
     safetyTimeoutRef.current = setTimeout(() => {
       isAwaitingServerRef.current = false;
-      isRollingRef.current = false;
-      stopRafSpin();
-      setIsRolling(false);
-      setIsLanding(false);
+      phaseRef.current = 'idle';
+      setAnimState('idle');
     }, 4500);
   };
 
@@ -439,8 +592,6 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
 
   useEffect(() => {
     return () => {
-      isRollingRef.current = false;
-      stopRafSpin();
       if (landTimeoutRef.current) clearTimeout(landTimeoutRef.current);
       if (bannerTimeoutRef.current) clearTimeout(bannerTimeoutRef.current);
       if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
@@ -498,25 +649,8 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
           />
         )}
 
-        <Tossed3DCube
-          rotation={rot1}
-          isRolling={isRolling}
-          isLanding={isLanding}
-          isClickable={isClickable}
-          showShockwave={showShockwave}
-          tossOffsetX={-24}
-          tiltSign={1}
-        />
-        <Tossed3DCube
-          rotation={rot2}
-          isRolling={isRolling}
-          isLanding={isLanding}
-          isClickable={isClickable}
-          showShockwave={showShockwave}
-          tossOffsetX={24}
-          tiltSign={-1}
-          delayBounce={0.22}
-        />
+        <Tossed3DCube nodesRef={nodes1Ref} showShockwave={showShockwave} tiltSign={1} />
+        <Tossed3DCube nodesRef={nodes2Ref} showShockwave={showShockwave} tiltSign={-1} />
       </div>
 
       {/* Action CTA + Timer */}

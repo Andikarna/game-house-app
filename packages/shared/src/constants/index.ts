@@ -1154,7 +1154,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'railroad',
     price: 200_000,
     mortgageValue: 100_000,
-    houseCost: 100_000,
     rent: [25_000, 50_000, 100_000, 200_000],
   },
   {
@@ -1220,7 +1219,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'utility',
     price: 150_000,
     mortgageValue: 75_000,
-    houseCost: 100_000,
   },
   {
     index: 13,
@@ -1257,7 +1255,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'railroad',
     price: 200_000,
     mortgageValue: 100_000,
-    houseCost: 100_000,
     rent: [25_000, 50_000, 100_000, 200_000],
   },
   {
@@ -1350,7 +1347,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'railroad',
     price: 200_000,
     mortgageValue: 100_000,
-    houseCost: 100_000,
     rent: [25_000, 50_000, 100_000, 200_000],
   },
   {
@@ -1388,7 +1384,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'utility',
     price: 150_000,
     mortgageValue: 75_000,
-    houseCost: 100_000,
   },
   {
     index: 29,
@@ -1453,7 +1448,6 @@ export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
     type: 'railroad',
     price: 200_000,
     mortgageValue: 100_000,
-    houseCost: 100_000,
     rent: [25_000, 50_000, 100_000, 200_000],
   },
   { index: 36, name: 'Kesempatan', shortName: 'Kesempatan', cityBadge: '❓', type: 'chance' },
