@@ -87,10 +87,10 @@ export const CharacterShowcase: React.FC = () => {
       </div>
 
       {/* Main White Stage Container */}
-      <div className="rounded-3xl bg-white border-2 border-[#C7D8F4] p-5 sm:p-7 shadow-[0_12px_30px_-8px_rgba(38,50,74,0.10),0_6px_0_0_#D5E3FA]">
+      <div className="rounded-3xl bg-white border-2 border-[#C7D8F4] p-4 sm:p-7 shadow-[0_12px_30px_-8px_rgba(38,50,74,0.10),0_6px_0_0_#D5E3FA]">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left: 8-Character Chibi Grid */}
-          <div className="lg:col-span-7 grid grid-cols-4 gap-3 sm:gap-4">
+          <div className="lg:col-span-7 grid grid-cols-4 gap-2 sm:gap-4">
             {primaryOptions.map((char) => {
               const isSelected = normActiveId === char.id;
               return (
@@ -98,26 +98,26 @@ export const CharacterShowcase: React.FC = () => {
                   key={char.id}
                   type="button"
                   onClick={() => setActiveId(char.id)}
-                  className={`group relative rounded-2xl p-2.5 sm:p-3 border-2 flex flex-col items-center transition-all duration-150 cursor-pointer ${
+                  className={`group relative rounded-2xl p-1.5 sm:p-3 border-2 flex flex-col items-center transition-all duration-150 cursor-pointer min-w-0 ${
                     isSelected
                       ? 'bg-[#EAF3FF] border-[#287BFA] -translate-y-1 shadow-[0_5px_0_0_#287BFA]'
                       : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#287BFA] hover:bg-white shadow-[0_3px_0_0_#D5E3FA]'
                   }`}
                 >
-                  <ClimberAvatarIcon avatar={char.id} size={62} />
+                  <ClimberAvatarIcon avatar={char.id} size={46} className="sm:!w-[60px] sm:!h-[60px]" />
                   <span
-                    className={`mt-2 text-xs sm:text-sm font-black truncate w-full text-center ${
+                    className={`mt-1.5 sm:mt-2 text-[11px] sm:text-sm font-black truncate w-full text-center ${
                       isSelected ? 'text-[#1D64D8]' : 'text-[#26324A]'
                     }`}
                   >
                     {char.name}
                   </span>
-                  <span className="text-[10px] font-extrabold text-[#7B8AA6] truncate w-full text-center">
+                  <span className="text-[9px] sm:text-[10px] font-extrabold text-[#7B8AA6] truncate w-full text-center">
                     {char.subtitle}
                   </span>
 
                   {isSelected && (
-                    <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#FF8A26] text-white border-2 border-white flex items-center justify-center text-[11px] shadow-md">
+                    <span className="absolute -top-1.5 -right-1.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#FF8A26] text-white border-2 border-white flex items-center justify-center text-[10px] sm:text-[11px] shadow-md">
                       ★
                     </span>
                   )}

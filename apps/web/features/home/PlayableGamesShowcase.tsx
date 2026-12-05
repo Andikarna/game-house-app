@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge, StatusBadgeTone } from '../../components/ui/StatusBadge';
 import { GameId } from '@gamehouse/shared';
-import { HiddenTeamRulesModal } from '../games/hidden-team/components/HiddenTeamRulesModal';
+import { GameRulesModal } from './GameRulesModal';
 import { GameObjectProp, GameObjectKind } from '../../components/design/DesignAssets';
 import {
   Users,
@@ -35,6 +35,7 @@ interface ShowcaseGame {
   category: string;
   banner: string;
   status: GameStatus;
+  hasRules: boolean;
   objectProp: GameObjectKind;
   accentHex: string;
   tone: 'blue' | 'purple' | 'orange' | 'green' | 'pink';
@@ -57,6 +58,7 @@ const GAMES: ShowcaseGame[] = [
     category: 'Strategy Board',
     banner: '/assets/gameplay/monopoli_party_banner.jpg',
     status: 'playable',
+    hasRules: true,
     objectProp: 'coins',
     accentHex: '#FF8A26',
     tone: 'orange',
@@ -74,6 +76,7 @@ const GAMES: ShowcaseGame[] = [
     category: 'Party Card',
     banner: '/assets/gameplay/uno_party_banner.jpg',
     status: 'playable',
+    hasRules: true,
     objectProp: 'starsConfetti',
     accentHex: '#FF6B9A',
     tone: 'pink',
@@ -91,6 +94,7 @@ const GAMES: ShowcaseGame[] = [
     category: 'Classic Board',
     banner: '/assets/gameplay/ludo_party_banner.jpg',
     status: 'playable',
+    hasRules: true,
     objectProp: 'dice',
     accentHex: '#287BFA',
     tone: 'blue',
@@ -108,6 +112,7 @@ const GAMES: ShowcaseGame[] = [
     category: '2.5D Race',
     banner: '/assets/gameplay/snake_ladder_banner.jpg',
     status: 'playable',
+    hasRules: true,
     objectProp: 'trophy',
     accentHex: '#20B981',
     tone: 'green',
@@ -125,10 +130,11 @@ const GAMES: ShowcaseGame[] = [
     category: 'Arcade Climb',
     banner: '/assets/gameplay/panjat_pinang_battle_banner.jpg',
     status: 'maintenance',
+    hasRules: false,
     objectProp: 'crown',
     accentHex: '#FF8A26',
     tone: 'orange',
-    badgeText: 'MAINTENANCE',
+    badgeText: '',
     buttonVariant: 'orange',
   },
   {
@@ -142,10 +148,11 @@ const GAMES: ShowcaseGame[] = [
     category: 'Social Deduction',
     banner: '/assets/gameplay/impostor_desa_banner.jpg',
     status: 'coming-soon',
+    hasRules: false,
     objectProp: 'chest',
     accentHex: '#20B981',
     tone: 'green',
-    badgeText: 'COMING SOON',
+    badgeText: '',
     buttonVariant: 'success',
   },
   {
@@ -155,27 +162,28 @@ const GAMES: ShowcaseGame[] = [
     description:
       '6 pemain dalam dewan rahasia penuh manipulasi suara, penukaran peran taktis, dan perang faksi!',
     emoji: '🕵️',
-    players: 'Tepat 6 Pemain',
+    players: '6 Pemain',
     category: 'Secret Role',
     banner: '/assets/gameplay/hidden_team_banner.jpg',
     status: 'coming-soon',
+    hasRules: true,
     objectProp: 'crown',
     accentHex: '#A855F7',
     tone: 'purple',
-    badgeText: 'COMING SOON',
+    badgeText: '',
     buttonVariant: 'purple',
   },
 ];
 
-const FILTER_OPTIONS: { id: FilterId; label: string; emoji: string; tag?: string }[] = [
+const FILTER_OPTIONS: { id: FilterId; label: string; emoji: string }[] = [
   { id: 'all', label: `Semua (${GAMES.length})`, emoji: '🎮' },
   { id: 'monopoli', label: 'Monopoli', emoji: '🎩' },
   { id: 'uno', label: 'UNO Party', emoji: '🃏' },
   { id: 'ludo', label: 'Ludo Party', emoji: '🎲' },
   { id: 'snake-ladder', label: 'Ular Tangga', emoji: '🐍' },
-  { id: 'panjat-pinang', label: 'Panjat Pinang', emoji: '🌴', tag: 'MAINT' },
-  { id: 'impostor-desa', label: "I'amPostor", emoji: '🌾', tag: 'SOON' },
-  { id: 'hidden-team', label: 'Hidden Team', emoji: '🕵️', tag: 'SOON' },
+  { id: 'panjat-pinang', label: 'Panjat Pinang', emoji: '🌴' },
+  { id: 'impostor-desa', label: "I'amPostor", emoji: '🌾' },
+  { id: 'hidden-team', label: 'Hidden Team', emoji: '🕵️' },
 ];
 
 export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
@@ -183,7 +191,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
 }) => {
   const [selectedFilter, setSelectedFilter] = useState<FilterId>('all');
   const [page, setPage] = useState(0);
-  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [rulesModalGame, setRulesModalGame] = useState<GameId | null>(null);
 
   const filteredGames = useMemo(
     () =>
@@ -207,9 +215,9 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
 
   return (
     <section className="space-y-6 sm:space-y-8">
-      {/* Section Header & Category Filter Strip */}
+      {/* Section Header & Clean Icon Filter Bar */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 min-w-0">
           <StatusBadge tone="blue" pulse icon={<Sparkles className="w-3.5 h-3.5" />}>
             Koleksi Mini-Game Pilihan
           </StatusBadge>
@@ -225,8 +233,8 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
           </p>
         </div>
 
-        {/* Playful White Pill Bar for Filtering */}
-        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#D5E3FA]">
+        {/* Filter Bar — icons + clean labels (no status clutter) */}
+        <div className="w-full lg:w-auto flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#D5E3FA]">
           {FILTER_OPTIONS.map((opt) => {
             const active = selectedFilter === opt.id;
             return (
@@ -234,7 +242,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => handleSelectFilter(opt.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
                   active
                     ? 'bg-[#287BFA] text-white shadow-[0_3px_0_0_#1554BD]'
                     : 'text-[#566582] hover:text-[#26324A] hover:bg-[#EAF3FF]'
@@ -242,37 +250,20 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
               >
                 <span>{opt.emoji}</span>
                 <span>{opt.label}</span>
-                {opt.tag && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
-                      active
-                        ? 'bg-white/25 text-white'
-                        : opt.tag === 'MAINT'
-                          ? 'bg-[#FFF3E6] text-[#D46000]'
-                          : 'bg-[#F5EDFF] text-[#8B35E0]'
-                    }`}
-                  >
-                    {opt.tag}
-                  </span>
-                )}
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 4-Column Compact Toy-Card Grid (max 8 per page) */}
+      {/* 4-Column Compact Toy-Card Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {pagedGames.map((game, idx) => {
           const isMaintenance = game.status === 'maintenance';
           const isComingSoon = game.status === 'coming-soon';
           const isBlocked = isMaintenance || isComingSoon;
 
-          const statusTone: StatusBadgeTone = isMaintenance
-            ? 'orange'
-            : isComingSoon
-              ? 'purple'
-              : game.tone;
+          const statusTone: StatusBadgeTone = game.tone;
 
           return (
             <motion.div
@@ -281,7 +272,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.1 }}
               transition={{ duration: 0.25, delay: idx * 0.04 }}
-              className={`group rounded-3xl bg-white border-2 p-4 flex flex-col justify-between transition-all duration-200 ${
+              className={`group min-w-0 rounded-3xl bg-white border-2 p-4 flex flex-col justify-between transition-all duration-200 ${
                 isBlocked
                   ? 'border-[#D5E3FA] opacity-90'
                   : 'border-[#C7D8F4] hover:border-[#287BFA] hover:-translate-y-1 shadow-[0_8px_22px_-6px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA]'
@@ -298,30 +289,40 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
                     }`}
                   />
 
-                  {/* Top Badges */}
+                  {/* Top Badges — icon-only for blocked cards, crisp pill for playable */}
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 z-10">
-                    <StatusBadge
-                      tone={statusTone}
-                      pulse={!isBlocked}
-                      icon={
-                        isMaintenance ? (
-                          <Wrench className="w-3 h-3" />
-                        ) : isComingSoon ? (
-                          <Clock className="w-3 h-3" />
-                        ) : undefined
-                      }
-                      className="text-[10px] py-0.5 px-2 bg-white/95"
-                    >
-                      {game.badgeText}
-                    </StatusBadge>
+                    {isBlocked ? (
+                      <span
+                        title={isMaintenance ? 'Maintenance' : 'Coming Soon'}
+                        className={`w-7 h-7 rounded-full bg-white/95 border flex items-center justify-center shadow-sm ${
+                          isMaintenance
+                            ? 'border-[#FFD3AC] text-[#D46000]'
+                            : 'border-[#DFC4FE] text-[#8B35E0]'
+                        }`}
+                      >
+                        {isMaintenance ? (
+                          <Wrench className="w-3.5 h-3.5" />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+                    ) : (
+                      <StatusBadge
+                        tone={statusTone}
+                        pulse
+                        className="text-[10px] py-0.5 px-2 bg-white/95"
+                      >
+                        {game.badgeText}
+                      </StatusBadge>
+                    )}
 
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 border border-[#D5E3FA] text-[#26324A] text-[10px] font-extrabold shadow-sm">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/95 border border-[#D5E3FA] text-[#26324A] text-[10px] font-extrabold shadow-sm shrink-0">
                       <Users className="w-3 h-3 text-[#287BFA]" />
                       {game.players}
                     </span>
                   </div>
 
-                  {/* Blocked Banner Overlay */}
+                  {/* Center Status Overlay for Blocked Games */}
                   {isBlocked && (
                     <div className="absolute inset-0 bg-[#26324A]/35 flex items-center justify-center p-2">
                       <span
@@ -366,7 +367,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
                   {game.description}
                 </p>
 
-                {/* Info Pills */}
+                {/* Category Chip */}
                 <div className="flex items-center gap-1.5 mb-4">
                   <span className="px-2.5 py-1 rounded-xl bg-[#F3F7FE] border border-[#D5E3FA] text-[10px] font-extrabold text-[#566582]">
                     {game.category}
@@ -374,7 +375,7 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
                 </div>
               </div>
 
-              {/* Action Footer */}
+              {/* Action Footer — Rules icon button (no "Aturan" text) */}
               <div className="flex items-center gap-2 pt-3 border-t-2 border-[#F3F7FE]">
                 {isBlocked ? (
                   <>
@@ -394,29 +395,42 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
                     >
                       {isMaintenance ? 'Maintenance' : 'Coming Soon'}
                     </Button>
-                    {game.id === 'hidden-team' && (
-                      <Button
-                        tone="playful"
-                        variant="purple"
-                        size="sm"
-                        onClick={() => setRulesModalOpen(true)}
-                        icon={<BookOpen className="w-3.5 h-3.5" />}
+                    {game.hasRules && (
+                      <button
+                        type="button"
+                        onClick={() => setRulesModalGame(game.id)}
+                        title={`Lihat Aturan ${game.title}`}
+                        aria-label={`Lihat Aturan ${game.title}`}
+                        className="w-9 h-9 rounded-xl bg-[#F5EDFF] hover:bg-[#A855F7] text-[#8B35E0] hover:text-white border-2 border-[#DFC4FE] shadow-[0_3px_0_0_#DFC4FE] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                       >
-                        Aturan
-                      </Button>
+                        <BookOpen className="w-4 h-4" />
+                      </button>
                     )}
                   </>
                 ) : (
-                  <Button
-                    tone="playful"
-                    variant={game.buttonVariant}
-                    size="sm"
-                    onClick={() => onSelectGame(game.id)}
-                    icon={<Play className="w-3.5 h-3.5 fill-current" />}
-                    className="w-full"
-                  >
-                    Main Sekarang
-                  </Button>
+                  <>
+                    <Button
+                      tone="playful"
+                      variant={game.buttonVariant}
+                      size="sm"
+                      onClick={() => onSelectGame(game.id)}
+                      icon={<Play className="w-3.5 h-3.5 fill-current" />}
+                      className="flex-1"
+                    >
+                      Main Sekarang
+                    </Button>
+                    {game.hasRules && (
+                      <button
+                        type="button"
+                        onClick={() => setRulesModalGame(game.id)}
+                        title={`Lihat Aturan ${game.title}`}
+                        aria-label={`Lihat Aturan ${game.title}`}
+                        className="w-9 h-9 rounded-xl bg-[#F3F7FE] hover:bg-[#EAF3FF] text-[#287BFA] border-2 border-[#B6CEF5] shadow-[0_3px_0_0_#C7D8F4] active:translate-y-[2px] flex items-center justify-center transition-all cursor-pointer shrink-0"
+                      >
+                        <BookOpen className="w-4 h-4" />
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             </motion.div>
@@ -449,10 +463,12 @@ export const PlayableGamesShowcase: React.FC<PlayableGamesShowcaseProps> = ({
         </div>
       )}
 
-      <HiddenTeamRulesModal
-        isOpen={rulesModalOpen}
-        onClose={() => setRulesModalOpen(false)}
-        tone="playful"
+      {/* Redesigned Playful Rules Modal for All Playable Games + Hidden Team */}
+      <GameRulesModal
+        isOpen={Boolean(rulesModalGame)}
+        onClose={() => setRulesModalGame(null)}
+        initialGameId={rulesModalGame || 'monopoli'}
+        onPlayGame={(gid) => onSelectGame(gid)}
       />
     </section>
   );

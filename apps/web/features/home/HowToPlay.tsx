@@ -243,7 +243,7 @@ export const HowToPlay: React.FC = () => {
         </p>
 
         {/* Guide Switcher Tabs */}
-        <div className="inline-flex flex-wrap justify-center gap-1.5 p-1.5 bg-white border-2 border-[#D5E3FA] rounded-2xl shadow-[0_4px_0_0_#D5E3FA] mt-4">
+        <div className="flex flex-wrap justify-center gap-1.5 p-1.5 bg-white border-2 border-[#D5E3FA] rounded-2xl shadow-[0_4px_0_0_#D5E3FA] mt-4 w-full sm:w-auto sm:inline-flex">
           {tabs.map((tab) => {
             const active = guideTab === tab.id;
             return (

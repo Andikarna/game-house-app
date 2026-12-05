@@ -109,9 +109,9 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({
   );
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-3 min-w-0 w-full">
       {/* Crisp 4x3 / 6x2 Character Grid (12 Eye-Candy Characters) */}
-      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-56 sm:max-h-none overflow-y-auto pr-0.5 pt-1">
+      <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2 max-h-56 sm:max-h-none overflow-y-auto overflow-x-hidden pr-0.5 pt-1">
         {primaryOptions.map((item) => {
           const isSelected = normSelected === item.id;
           const isTaken = !isSelected && disabledSet.has(item.id);
@@ -123,23 +123,23 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({
               disabled={isTaken}
               title={isTaken ? `Sudah dipakai oleh ${takenBy || 'pemain lain'}` : item.name}
               onClick={() => !isTaken && onSelect(item.id)}
-              className={`group relative flex flex-col items-center p-1.5 sm:p-2 rounded-2xl border-2 transition-all duration-150 ${
+              className={`group relative min-w-0 overflow-hidden flex flex-col items-center p-1.5 sm:p-2 rounded-2xl border-2 transition-all duration-150 ${
                 isPlayful
                   ? isSelected
-                    ? 'bg-[#EAF3FF] border-[#287BFA] scale-[1.03] shadow-[0_3px_0_0_#287BFA] cursor-pointer'
+                    ? 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA] cursor-pointer'
                     : isTaken
                     ? 'bg-[#F3F7FE] border-[#E1ECFC] opacity-45 grayscale cursor-not-allowed'
                     : 'bg-white border-[#D5E3FA] hover:border-[#287BFA] hover:bg-[#F7FAFF] shadow-[0_2px_0_0_#D5E3FA] cursor-pointer'
                   : isSelected
-                  ? 'bg-indigo-600/30 border-indigo-400 scale-[1.03] shadow-glow-primary ring-2 ring-indigo-400/40 cursor-pointer'
+                  ? 'bg-indigo-600/30 border-indigo-400 shadow-glow-primary ring-2 ring-indigo-400/40 cursor-pointer'
                   : isTaken
                   ? 'bg-slate-900/50 border-slate-800/80 opacity-45 grayscale cursor-not-allowed'
                   : 'bg-surface-elevated/80 border-slate-700/70 hover:border-slate-500 hover:bg-surface-elevated cursor-pointer'
               }`}
             >
-              <ClimberAvatarIcon avatar={item.id} size={46} />
+              <ClimberAvatarIcon avatar={item.id} size={40} className="sm:!w-[46px] sm:!h-[46px]" />
 
-              <span className={`mt-1.5 text-xs font-black truncate w-full text-center ${
+              <span className={`mt-1 text-[11px] sm:text-xs font-black truncate w-full text-center ${
                 isPlayful
                   ? isSelected ? 'text-[#1D64D8]' : 'text-[#26324A]'
                   : isSelected ? 'text-white' : 'text-slate-200 group-hover:text-white'
@@ -147,7 +147,7 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({
                 {item.name}
               </span>
 
-              <span className={`text-[10px] font-semibold truncate w-full text-center leading-tight ${
+              <span className={`text-[9px] sm:text-[10px] font-semibold truncate w-full text-center leading-tight ${
                 isPlayful ? 'text-[#566582]' : 'text-slate-400'
               }`}>
                 {isTaken ? (takenBy ? `${takenBy}` : 'Dipakai') : item.badge}

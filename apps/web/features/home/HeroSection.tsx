@@ -28,7 +28,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* Left Column: Playful Headline, Badges & Primary Actions */}
-          <div className="lg:col-span-7 text-center lg:text-left">
+          <div className="lg:col-span-7 min-w-0 text-center lg:text-left">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -124,7 +124,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.45, delay: 0.12 }}
-            className="lg:col-span-5"
+            className="lg:col-span-5 min-w-0"
           >
             <div className="relative rounded-3xl bg-white/95 border-2 border-[#C7D8F4] p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(38,50,74,0.16),0_6px_0_0_#C7D8F4]">
               {/* Top Floating Ribbon Badge */}
@@ -138,13 +138,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
 
               {/* Playful Stage Box with Chibi Mascot + Game Objects */}
-              <div className="relative rounded-2xl bg-[#EAF3FF] border-2 border-[#D5E3FA] p-4 sm:p-5 overflow-hidden">
-                <div className="flex items-center justify-between gap-3 relative z-10">
-                  <div className="flex items-center -space-x-3">
+              <div className="relative rounded-2xl bg-[#EAF3FF] border-2 border-[#D5E3FA] p-3.5 sm:p-5 overflow-hidden">
+                <div className="flex items-center justify-between gap-2 relative z-10">
+                  <div className="flex items-center -space-x-2.5 sm:-space-x-3">
                     {['budi', 'rara', 'koko', 'siti'].map((charId, idx) => (
                       <div
                         key={charId}
-                        className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 border-white bg-white shadow-md overflow-hidden"
+                        className="w-11 h-11 sm:w-16 sm:h-16 rounded-2xl border-2 border-white bg-white shadow-md overflow-hidden"
                         style={{ zIndex: 10 - idx }}
                       >
                         <img
@@ -159,13 +159,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <motion.div
                     animate={{ y: [0, -6, 0] }}
                     transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                    className="shrink-0"
                   >
-                    <GameObjectProp kind="starsConfetti" alt="Bintang dan konfeti" size={68} />
+                    <GameObjectProp kind="starsConfetti" alt="Bintang dan konfeti" size={54} className="sm:w-[68px] sm:h-[68px]" />
                   </motion.div>
                 </div>
 
                 {/* Isolated 3D Game Object Tray */}
-                <div className="mt-4 pt-3.5 border-t-2 border-white/80 grid grid-cols-4 gap-2">
+                <div className="mt-4 pt-3.5 border-t-2 border-white/80 grid grid-cols-4 gap-1.5 sm:gap-2">
                   {[
                     { kind: 'dice' as const, label: 'Dadu', bg: 'bg-white' },
                     { kind: 'coins' as const, label: 'Koin', bg: 'bg-white' },
@@ -174,9 +175,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   ].map((obj) => (
                     <div
                       key={obj.kind}
-                      className={`${obj.bg} rounded-2xl p-2 border border-[#D5E3FA] flex flex-col items-center justify-center shadow-sm hover:-translate-y-0.5 transition-transform`}
+                      className={`${obj.bg} rounded-2xl p-1.5 sm:p-2 border border-[#D5E3FA] flex flex-col items-center justify-center shadow-sm hover:-translate-y-0.5 transition-transform`}
                     >
-                      <GameObjectProp kind={obj.kind} alt={obj.label} size={42} />
+                      <GameObjectProp kind={obj.kind} alt={obj.label} size={34} className="sm:w-[42px] sm:h-[42px]" />
                       <span className="mt-1 text-[10px] font-extrabold text-[#26324A]">
                         {obj.label}
                       </span>
@@ -186,15 +187,15 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
 
               {/* Quick Start Shortcut Footer */}
-              <div className="mt-4 flex items-center justify-between gap-3 px-1">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <GameObjectProp kind="crown" alt="Juara" size={34} />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 px-1">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <GameObjectProp kind="crown" alt="Juara" size={30} />
                   <div className="min-w-0">
                     <p className="text-xs font-black text-[#26324A] truncate">
                       Langsung Mabar atau Solo AI
                     </p>
                     <p className="text-[11px] font-bold text-[#566582] truncate">
-                      Bagikan kode 5 digit atau gabung room publik
+                      Bagikan kode 5 digit atau gabung room
                     </p>
                   </div>
                 </div>

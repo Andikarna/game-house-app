@@ -74,12 +74,12 @@ export const HomeContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col relative selection:bg-[#287BFA] selection:text-white">
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col relative overflow-x-hidden selection:bg-[#287BFA] selection:text-white">
       <ToastContainer />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3 pointer-events-none">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 h-16 sm:h-[70px] flex items-center justify-between rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_24px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] pointer-events-auto">
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-2.5 sm:pt-3 pointer-events-none">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-14 sm:h-[70px] flex items-center justify-between gap-2 rounded-2xl sm:rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_24px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] pointer-events-auto">
           <GameHouseLogo size="sm" tone="playful" />
 
           {/* Desktop Center Anchor Nav */}
@@ -100,7 +100,7 @@ export const HomeContent: React.FC = () => {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <MusicControl variant="playful" compact />
             <Button
               tone="playful"
@@ -108,9 +108,9 @@ export const HomeContent: React.FC = () => {
               size="sm"
               onClick={() => handleOpenJoin()}
               icon={<LogIn className="w-4 h-4 text-[#287BFA]" />}
+              className="hidden sm:inline-flex"
             >
-              <span className="hidden sm:inline">Masuk Room</span>
-              <span className="sm:hidden">Masuk</span>
+              Masuk Room
             </Button>
             <Button
               tone="playful"
@@ -118,16 +118,16 @@ export const HomeContent: React.FC = () => {
               size="sm"
               onClick={() => handleOpenCreate()}
               icon={<Plus className="w-4 h-4" />}
+              className="hidden sm:inline-flex"
             >
-              <span className="hidden sm:inline">Buat Room</span>
-              <span className="sm:hidden">Buat</span>
+              Buat Room
             </Button>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-24 sm:pb-12">
+      <main className="flex-1 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12">
         <HeroSection
           onCreateRoom={(id) => handleOpenCreate(id)}
           onJoinRoom={() => handleOpenJoin()}
@@ -135,7 +135,7 @@ export const HomeContent: React.FC = () => {
           activeRooms={stats.activeRooms}
         />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-20 sm:space-y-24 mt-6">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 space-y-16 sm:space-y-24 mt-6">
           {/* Playable Mini-Game Showcase */}
           <section id="games-showcase" className="scroll-mt-24">
             <PlayableGamesShowcase

@@ -566,15 +566,15 @@ export const LobbyView: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] p-3 sm:p-6 pb-32 sm:pb-10 flex flex-col items-center relative overflow-hidden">
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] p-2.5 sm:p-6 pb-28 sm:pb-10 flex flex-col items-center relative overflow-x-hidden">
       <NusantaraSkyBackdrop className="absolute inset-x-0 top-0 h-[420px]" />
 
       {/* Top Navigation Pill */}
-      <header className="w-full max-w-6xl mb-4 sm:mb-5 px-4 sm:px-5 h-16 flex items-center justify-between rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_22px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] z-10">
+      <header className="w-full max-w-6xl mb-3.5 sm:mb-5 px-3 sm:px-5 h-14 sm:h-16 flex items-center justify-between gap-2 rounded-2xl sm:rounded-3xl bg-white/95 border-2 border-[#D5E3FA] shadow-[0_8px_22px_-8px_rgba(38,50,74,0.12),0_4px_0_0_#D5E3FA] z-10">
         <GameHouseLogo size="sm" tone="playful" />
 
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="hidden xs:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E7F9F2] border border-[#A7EBCE] text-[11px] sm:text-xs font-extrabold text-[#0E8F63]">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E7F9F2] border border-[#A7EBCE] text-xs font-extrabold text-[#0E8F63]">
             <Wifi className="w-3.5 h-3.5 text-[#20B981]" />
             <span>{ping > 0 ? `${ping}ms` : 'Online'}</span>
           </div>
@@ -587,22 +587,23 @@ export const LobbyView: React.FC = () => {
             size="sm"
             onClick={handleLeaveRoom}
             icon={<LogOut className="w-3.5 h-3.5 text-[#FF6B9A]" />}
+            className="px-2.5 sm:px-3"
           >
-            Keluar
+            <span className="hidden xs:inline">Keluar</span>
           </Button>
         </div>
       </header>
 
       {/* Playful Game-Themed Room Banner */}
-      <div className="w-full max-w-6xl mb-4 sm:mb-5 rounded-3xl overflow-hidden border-2 border-[#C7D8F4] bg-white shadow-[0_10px_28px_-8px_rgba(38,50,74,0.12),0_5px_0_0_#D5E3FA] z-10">
+      <div className="w-full max-w-6xl mb-3.5 sm:mb-5 rounded-3xl overflow-hidden border-2 border-[#C7D8F4] bg-white shadow-[0_10px_28px_-8px_rgba(38,50,74,0.12),0_5px_0_0_#D5E3FA] z-10">
         <div className="grid grid-cols-1 md:grid-cols-12 items-center">
-          <div className="md:col-span-8 p-4 sm:p-5 flex items-center gap-3.5 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-[#EAF3FF] border-2 border-[#B6CEF5] flex items-center justify-center text-3xl shrink-0 shadow-sm">
+          <div className="md:col-span-8 p-3.5 sm:p-5 flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-[#EAF3FF] border-2 border-[#B6CEF5] flex items-center justify-center text-2xl sm:text-3xl shrink-0 shadow-sm">
               {activeTheme.icon}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display text-lg sm:text-2xl font-bold text-[#26324A] truncate">
+              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <h1 className="font-display text-base sm:text-2xl font-bold text-[#26324A] truncate">
                   {room.settings.name || activeTheme.title}
                 </h1>
                 <StatusBadge tone={activeTheme.badgeTone}>
@@ -612,7 +613,7 @@ export const LobbyView: React.FC = () => {
                   {room.players.length}/{room.settings.maxPlayers} {activeTheme.unitLabel}
                 </StatusBadge>
               </div>
-              <p className="text-xs sm:text-sm font-bold text-[#566582] truncate mt-1">
+              <p className="text-[11px] sm:text-sm font-bold text-[#566582] truncate mt-0.5 sm:mt-1">
                 {activeTheme.subtitle}
               </p>
             </div>
@@ -664,24 +665,24 @@ export const LobbyView: React.FC = () => {
       </div>
 
       {/* Main Lobby Two-Column Grid */}
-      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 z-10">
+      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 z-10">
         {/* Left Column: Invite Code & Game Settings */}
         <div
-          className={`lg:col-span-5 flex flex-col gap-5 ${
+          className={`lg:col-span-5 min-w-0 flex flex-col gap-4 sm:gap-5 ${
             mobileTab === 'settings' ? 'flex' : 'hidden lg:flex'
           }`}
         >
           {/* Room Code & Invite Card */}
-          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA]">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs uppercase font-extrabold tracking-wider text-[#566582]">
+          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-4 sm:p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA]">
+            <div className="flex items-center justify-between mb-3 gap-2">
+              <span className="text-[11px] sm:text-xs uppercase font-extrabold tracking-wider text-[#566582]">
                 Kode Room (5 Digit)
               </span>
               <StatusBadge tone="orange">Siap Dibagikan</StatusBadge>
             </div>
 
-            <div className="flex items-center justify-between bg-[#FFF3E6] border-2 border-[#FFD3AC] rounded-2xl px-4 py-3 mb-3.5">
-              <span className="font-mono text-3xl sm:text-4xl font-black tracking-widest text-[#D46000]">
+            <div className="flex items-center justify-between gap-2 bg-[#FFF3E6] border-2 border-[#FFD3AC] rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 mb-3.5">
+              <span className="font-mono text-2xl sm:text-4xl font-black tracking-widest text-[#D46000] min-w-0 truncate">
                 {room.code}
               </span>
               <Button
@@ -696,6 +697,7 @@ export const LobbyView: React.FC = () => {
                     <Copy className="w-4 h-4 text-[#287BFA]" />
                   )
                 }
+                className="shrink-0"
               >
                 {copiedCode ? 'Tersalin' : 'Salin'}
               </Button>
@@ -891,21 +893,21 @@ export const LobbyView: React.FC = () => {
 
         {/* Right Column: Player Roster & Ready/Start Bar */}
         <div
-          className={`lg:col-span-7 flex flex-col justify-between gap-5 ${
+          className={`lg:col-span-7 min-w-0 flex flex-col justify-between gap-4 sm:gap-5 ${
             mobileTab === 'players' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA] flex-1 flex flex-col">
-            <div className="flex items-center justify-between pb-3.5 mb-4 border-b-2 border-[#EAF3FF] gap-2 flex-wrap">
+          <div className="bg-white border-2 border-[#C7D8F4] rounded-3xl p-4 sm:p-5 shadow-[0_10px_24px_-8px_rgba(38,50,74,0.10),0_5px_0_0_#D5E3FA] flex-1 flex flex-col">
+            <div className="flex flex-col xs:flex-row xs:items-center justify-between pb-3.5 mb-4 border-b-2 border-[#EAF3FF] gap-1.5">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5" style={{ color: activeTheme.accentHex }} />
-                <h3 className="font-display text-lg font-bold text-[#26324A]">
+                <h3 className="font-display text-base sm:text-lg font-bold text-[#26324A]">
                   {isHiddenTeam ? 'Dewan Pemain' : activeTheme.unitLabel} ({room.players.length}/
                   {room.settings.maxPlayers})
                 </h3>
               </div>
 
-              <span className="text-xs font-extrabold text-[#566582]">
+              <span className="text-[11px] sm:text-xs font-extrabold text-[#566582]">
                 {isHiddenTeam
                   ? 'Tepat 6 pemain (bisa diisi Bot)'
                   : isUno
@@ -915,6 +917,25 @@ export const LobbyView: React.FC = () => {
                   : 'Min. 2 pemain untuk mulai'}
               </span>
             </div>
+
+            {/* Mobile Quick Fill Bot Helper */}
+            {isHost && !isGameDisabled && (isMonopoly || isUno || isHiddenTeam) && room.players.length < minPlayersRequired && (
+              <div className="sm:hidden mb-3 p-3 rounded-2xl bg-[#FFF3E6] border-2 border-[#FFD3AC] flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-[#D46000]">
+                  Butuh {minPlayersRequired - room.players.length} pemain lagi untuk mulai
+                </span>
+                <Button
+                  tone="playful"
+                  variant="orange"
+                  size="sm"
+                  onClick={handleFillBots}
+                  icon={<Sparkles className="w-3.5 h-3.5" />}
+                  className="shrink-0"
+                >
+                  Isi Bot
+                </Button>
+              </div>
+            )}
 
             {/* Players Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 overflow-y-auto max-h-[500px] pr-1 content-start">
@@ -931,7 +952,7 @@ export const LobbyView: React.FC = () => {
                 return (
                   <div
                     key={p.id}
-                    className={`flex items-center justify-between gap-3 p-3 rounded-2xl border-2 transition-all min-h-[78px] ${
+                    className={`min-w-0 flex items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-2xl border-2 transition-all min-h-[74px] ${
                       isThisPlayerMe
                         ? activeTheme.selfCardClass
                         : 'bg-[#F3F7FE] border-[#D5E3FA] hover:border-[#287BFA]'

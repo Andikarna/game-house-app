@@ -151,13 +151,13 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
   // If not yet in room, show the playful Join form
   if (!isInThisRoom) {
     return (
-      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-4 py-10 relative overflow-hidden">
+      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-3 sm:p-4 py-8 sm:py-10 relative overflow-x-hidden">
         <NusantaraSkyBackdrop className="absolute inset-0" />
 
-        <div className="w-full max-w-lg bg-white border-2 border-[#C7D8F4] rounded-3xl p-5 sm:p-8 shadow-[0_20px_50px_-12px_rgba(38,50,74,0.22),0_6px_0_0_#D5E3FA] z-10 text-center relative">
-          <div className="flex items-center justify-between gap-2 mb-5">
+        <div className="w-full max-w-lg bg-white border-2 border-[#C7D8F4] rounded-3xl p-4 sm:p-8 shadow-[0_20px_50px_-12px_rgba(38,50,74,0.22),0_6px_0_0_#D5E3FA] z-10 text-center relative">
+          <div className="flex items-center justify-between gap-2 mb-4 sm:mb-5">
             <GameHouseLogo size="sm" tone="playful" />
-            <GameObjectProp kind="dice" alt="" size={42} />
+            <GameObjectProp kind="dice" alt="" size={34} className="sm:w-[42px] sm:h-[42px]" />
           </div>
 
           <div className="flex flex-col items-center mb-5">

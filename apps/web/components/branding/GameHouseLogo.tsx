@@ -14,17 +14,17 @@ export const GameHouseLogo: React.FC<LogoProps> = ({
   tone = 'dark',
 }) => {
   const sizeMap = {
-    sm: { icon: 32, text: 'text-lg', sub: 'text-[9px]' },
-    md: { icon: 42, text: 'text-2xl', sub: 'text-[10px]' },
-    lg: { icon: 54, text: 'text-3xl', sub: 'text-xs' },
-    xl: { icon: 72, text: 'text-5xl', sub: 'text-sm' },
+    sm: { icon: 30, text: 'text-base sm:text-lg', sub: 'text-[8px] sm:text-[9px]' },
+    md: { icon: 42, text: 'text-xl sm:text-2xl', sub: 'text-[9px] sm:text-[10px]' },
+    lg: { icon: 54, text: 'text-2xl sm:text-3xl', sub: 'text-xs' },
+    xl: { icon: 72, text: 'text-4xl sm:text-5xl', sub: 'text-sm' },
   };
 
   const { icon: iconSize, text: textSize, sub: subSize } = sizeMap[size];
   const isPlayful = tone === 'playful';
 
   return (
-    <div className={`flex items-center gap-3 select-none ${className}`}>
+    <div className={`flex items-center gap-2 sm:gap-3 select-none min-w-0 shrink-0 ${className}`}>
       {/* Playful 3D House + Game Controller Emblem */}
       <div
         className={`relative flex items-center justify-center rounded-2xl p-[2.5px] transition-transform duration-300 hover:scale-105 ${
@@ -96,11 +96,11 @@ export const GameHouseLogo: React.FC<LogoProps> = ({
             </span>
           </div>
           <span
-            className={`font-extrabold tracking-wider uppercase ${
+            className={`font-extrabold tracking-wider uppercase whitespace-nowrap hidden xs:block ${
               isPlayful ? 'text-[#FF8A26]' : 'text-indigo-300/70'
             } ${subSize}`}
           >
-            Nusantara Party Arena
+            Nusantara Party
           </span>
         </div>
       )}
