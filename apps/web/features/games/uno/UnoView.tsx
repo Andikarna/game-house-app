@@ -16,6 +16,8 @@ import { UnoPlayerHand } from './UnoPlayerHand';
 import { UnoAnimationLayer, CardFlightEvent, ComboCardBanner } from './UnoAnimationLayer';
 import { UnoColorPickerModal } from './UnoColorPickerModal';
 import { UnoSwapTargetModal } from './UnoSwapTargetModal';
+import { UnoEnemyRevealTargetModal } from './UnoEnemyRevealTargetModal';
+import { UnoPublicRevealModal } from './UnoPublicRevealModal';
 import { UnoResultModal } from './UnoResultModal';
 import { UnoLeaderboardModal } from './UnoLeaderboardModal';
 import { LudoChatBox } from '../ludo/LudoChatBox';
@@ -48,6 +50,7 @@ export const UnoView: React.FC = () => {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [pendingWildCard, setPendingWildCard] = useState<UnoCardType | null>(null);
   const [pendingSwapCard, setPendingSwapCard] = useState<UnoCardType | null>(null);
+  const [pendingEnemyRevealCard, setPendingEnemyRevealCard] = useState<UnoCardType | null>(null);
   const [shakeTrigger, setShakeTrigger] = useState(0);
   const [turnTimeLeft, setTurnTimeLeft] = useState<number>(20);
   const [mobileLayout, setMobileLayout] = useState<'vertical' | 'horizontal'>(() => {
@@ -292,9 +295,17 @@ export const UnoView: React.FC = () => {
         subtitle: `Meja berganti ke warna ${fx.chosenColor ? fx.chosenColor.toUpperCase() : 'BARU'}!`,
         colorHex: '#A855F7',
       }, 1700);
+    } else if (fx.type === 'reveal') {
+      showBanner({
+        id: `combo-${fx.seq}`,
+        type: 'wild_chain',
+        title: 'KARTU DIBUKA! 👁️',
+        subtitle: fx.message || `Kartu ${fx.targetNickname || 'musuh'} terbuka ke publik selama 10 detik!`,
+        colorHex: '#06B6D4',
+      }, 2400);
     }
 
-    if (fx.type === 'catch' || fx.type === 'swap' || fx.type === 'rotate') {
+    if (fx.type === 'catch' || fx.type === 'swap' || fx.type === 'rotate' || fx.type === 'reveal') {
       addToast(fx.message, fx.type === 'catch' ? 'warning' : 'info');
     }
   }, [unoState?.lastFx, addToast]);
@@ -341,7 +352,7 @@ export const UnoView: React.FC = () => {
       emitUnoInput({
         action: 'play-card',
         cardId: card.id,
-        chosenColor: card.color === 'wild' ? resolvedColor : undefined,
+        chosenColor: chosenColor ? resolvedColor : undefined,
         targetPlayerId,
       });
     },
@@ -350,9 +361,28 @@ export const UnoView: React.FC = () => {
 
   const handleCardClick = useCallback(
     (card: UnoCardType) => {
-      if (!unoState) return;
-      if (card.color === 'wild') { setPendingWildCard(card); return; }
-      if (unoState.gameMode === 'uno-chaos' && card.value === '7') { setPendingSwapCard(card); return; }
+      if (!unoState || unoState.pendingWildReveal) return;
+      const isTagTeam = unoState.gameMode === 'uno-tag-team';
+      const isChaos = unoState.gameMode === 'uno-chaos' || isTagTeam;
+
+      // In Tag Tim mode, regular 'wild' (NOT wild_draw4) reveals 1 enemy's cards for 10s before choosing color
+      if (isTagTeam && card.value === 'wild') {
+        if ((unoState.myHand?.length || 0) <= 1) {
+          commitPlayCard(card);
+        } else {
+          setPendingEnemyRevealCard(card);
+        }
+        return;
+      }
+
+      if (card.color === 'wild') {
+        setPendingWildCard(card);
+        return;
+      }
+      if (isChaos && card.value === '7') {
+        setPendingSwapCard(card);
+        return;
+      }
       commitPlayCard(card);
     },
     [unoState, commitPlayCard]
@@ -466,7 +496,8 @@ export const UnoView: React.FC = () => {
   }
 
   const myPlayer = unoState.players[playerId];
-  const isMyTurn = unoState.currentTurnPlayerId === playerId && !optimisticMove;
+  const isMyTurn =
+    unoState.currentTurnPlayerId === playerId && !optimisticMove && !unoState.pendingWildReveal;
   const displayedActiveColor: UnoColor = optimisticMove?.color || unoState.activeColor || 'red';
   const displayedTopCard = heldTopCard ? heldTopCard.card : (optimisticMove?.card || unoState.topCard);
   const displayedHand = optimisticMove
@@ -481,14 +512,26 @@ export const UnoView: React.FC = () => {
   const nextTurnPlayer = nextTurnPlayerId ? unoState.players[nextTurnPlayerId] : undefined;
 
   const modeBadgeLabel =
-    unoState.gameMode === 'uno-chaos' ? 'Chaos 7-0'
-    : unoState.gameMode === 'uno-stack' ? 'Turbo Stack'
-    : 'Classic';
+    unoState.gameMode === 'uno-tag-team'
+      ? 'Tag Tim'
+      : unoState.gameMode === 'uno-chaos'
+      ? 'Chaos 7-0'
+      : unoState.gameMode === 'uno-stack'
+      ? 'Turbo Stack'
+      : 'Classic';
 
   const modeBadgeColor =
-    unoState.gameMode === 'uno-chaos' ? 'bg-fuchsia-500/25 border-fuchsia-400/50 text-fuchsia-200'
-    : unoState.gameMode === 'uno-stack' ? 'bg-orange-500/25 border-orange-400/50 text-orange-200'
-    : 'bg-indigo-500/25 border-indigo-400/40 text-indigo-200';
+    unoState.gameMode === 'uno-tag-team'
+      ? 'bg-gradient-to-r from-rose-500/25 to-sky-500/25 border-cyan-400/50 text-cyan-100'
+      : unoState.gameMode === 'uno-chaos'
+      ? 'bg-fuchsia-500/25 border-fuchsia-400/50 text-fuchsia-200'
+      : unoState.gameMode === 'uno-stack'
+      ? 'bg-orange-500/25 border-orange-400/50 text-orange-200'
+      : 'bg-indigo-500/25 border-indigo-400/40 text-indigo-200';
+
+  const enemyPlayers = opponentsOrdered.filter(
+    (opp) => !myPlayer?.teamId || opp.teamId !== myPlayer.teamId
+  );
 
   return (
     <motion.div
@@ -606,6 +649,17 @@ export const UnoView: React.FC = () => {
                 <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-lg border whitespace-nowrap shrink-0 ${modeBadgeColor} uppercase`}>
                   {modeBadgeLabel}
                 </span>
+                {myPlayer?.teamId && (
+                  <span
+                    className={`text-[9px] font-black px-1.5 py-0.5 rounded-lg border whitespace-nowrap shrink-0 uppercase ${
+                      myPlayer.teamId === 'A'
+                        ? 'bg-rose-500/25 border-rose-400/60 text-rose-200'
+                        : 'bg-sky-500/25 border-sky-400/60 text-sky-200'
+                    }`}
+                  >
+                    TIM {myPlayer.teamId}
+                  </span>
+                )}
               </div>
               <span className="text-[10px] text-slate-400 font-mono block truncate">
                 Room <strong className="text-amber-400 font-black">{room?.code}</strong>
@@ -697,6 +751,7 @@ export const UnoView: React.FC = () => {
         opponentsOrdered={opponentsOrdered}
         currentTurnPlayerId={unoState.currentTurnPlayerId}
         nextTurnPlayerId={nextTurnPlayerId}
+        myTeamId={myPlayer?.teamId}
         activeColor={displayedActiveColor}
         direction={unoState.direction}
         turnTimeLeft={turnTimeLeft}
@@ -769,7 +824,7 @@ export const UnoView: React.FC = () => {
 
       {/* Modals */}
       <UnoColorPickerModal
-        isOpen={Boolean(pendingWildCard)}
+        isOpen={Boolean(pendingWildCard) && isMyTurn}
         isWildDraw4={pendingWildCard?.value === 'wild_draw4'}
         onSelectColor={(chosenColor) => {
           if (pendingWildCard) commitPlayCard(pendingWildCard, chosenColor);
@@ -779,13 +834,39 @@ export const UnoView: React.FC = () => {
       />
 
       <UnoSwapTargetModal
-        isOpen={Boolean(pendingSwapCard)}
+        isOpen={Boolean(pendingSwapCard) && isMyTurn}
         opponents={opponentsOrdered}
+        myTeamId={myPlayer?.teamId}
         onSelectTarget={(targetId) => {
           if (pendingSwapCard) commitPlayCard(pendingSwapCard, undefined, targetId);
           setPendingSwapCard(null);
         }}
         onCancel={() => setPendingSwapCard(null)}
+      />
+
+      <UnoEnemyRevealTargetModal
+        isOpen={Boolean(pendingEnemyRevealCard) && isMyTurn}
+        enemies={enemyPlayers}
+        onSelectEnemy={(targetId) => {
+          if (pendingEnemyRevealCard) commitPlayCard(pendingEnemyRevealCard, undefined, targetId);
+          setPendingEnemyRevealCard(null);
+        }}
+        onCancel={() => setPendingEnemyRevealCard(null)}
+      />
+
+      <UnoPublicRevealModal
+        reveal={unoState.pendingWildReveal || null}
+        actorNickname={
+          (unoState.pendingWildReveal &&
+            unoState.players[unoState.pendingWildReveal.actorId]?.nickname) ||
+          'Pemain'
+        }
+        isActor={Boolean(
+          unoState.pendingWildReveal && unoState.pendingWildReveal.actorId === playerId
+        )}
+        onChooseColor={(chosenColor) => {
+          emitUnoInput({ action: 'choose-wild-color', chosenColor });
+        }}
       />
 
       <UnoLeaderboardModal

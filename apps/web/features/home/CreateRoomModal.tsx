@@ -422,11 +422,21 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 { id: 'uno-classic', title: 'Klasik (Resmi)' },
                 { id: 'uno-stack', title: 'Turbo Stack (+2/+4)' },
                 { id: 'uno-chaos', title: 'Chaos 7-0' },
+                { id: 'uno-tag-team', title: 'Tag Tim (2 Tim Genap)' },
               ].map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setGameMode(m.id as GameMode)}
+                  onClick={() => {
+                    const nextMode = m.id as GameMode;
+                    setGameMode(nextMode);
+                    if (nextMode === 'uno-tag-team') {
+                      setMaxPlayers((prev) => {
+                        const clamped = Math.min(10, Math.max(4, prev));
+                        return clamped % 2 !== 0 ? (clamped < 10 ? clamped + 1 : 10) : clamped;
+                      });
+                    }
+                  }}
                   className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${
                     gameMode === m.id
                       ? 'bg-[#FFEAF1] text-[#D63B6F] border-[#FF6B9A] shadow-[0_2px_0_0_#FF6B9A]'
@@ -507,7 +517,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               {selectedGame === 'hidden-team'
                 ? 'Tepat 6 Pemain Dewan'
                 : selectedGame === 'uno'
-                ? '4 - 10 Pemain'
+                ? gameMode === 'uno-tag-team'
+                  ? 'Genap: 4, 6, 8, atau 10 Pemain'
+                  : '4 - 10 Pemain'
                 : selectedGame === 'impostor-desa' || selectedGame === 'monopoli'
                 ? '4 - 6 Pemain'
                 : selectedGame === 'ludo'
@@ -580,8 +592,15 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   ? 6
                   : 8
               }
+              step={selectedGame === 'uno' && gameMode === 'uno-tag-team' ? 2 : 1}
               value={maxPlayers}
-              onChange={(e) => setMaxPlayers(parseInt(e.target.value, 10))}
+              onChange={(e) => {
+                let nextVal = parseInt(e.target.value, 10);
+                if (selectedGame === 'uno' && gameMode === 'uno-tag-team' && nextVal % 2 !== 0) {
+                  nextVal = nextVal < 10 ? nextVal + 1 : 10;
+                }
+                setMaxPlayers(nextVal);
+              }}
               className="w-full accent-[#287BFA] cursor-pointer"
             />
           )}

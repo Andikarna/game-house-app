@@ -452,3 +452,212 @@ describe('UNO Party E2E Socket.IO Multiplayer Flow (4 Real Clients)', () => {
     assert.ok(rttMs < 500, `Expected low-latency state broadcast, got ${rttMs}ms`);
   });
 });
+
+describe('UNO Tag Tim Mode (uno-tag-team)', () => {
+  const mockIo: any = {
+    to: () => ({
+      emit: () => {},
+    }),
+  };
+
+  const tagTeamSettings: RoomSettings = {
+    name: 'UNO Tag Tim Room',
+    gameId: 'uno',
+    gameMode: 'uno-tag-team',
+    maxPlayers: 10,
+    durationSeconds: 480,
+  };
+
+  it('enforces even player counts (4, 6, 8, 10) in Room.canStartGame()', () => {
+    const host = makePlayer('p1', 1);
+    const room = new Room('r-uno-tt', 'ROOMTT', host, tagTeamSettings, mockIo);
+    ['p2', 'p3', 'p4'].forEach((id, i) => {
+      room.addPlayer(makePlayer(id, i + 2));
+      room.setPlayerReady(id, true);
+    });
+
+    assert.strictEqual(room.canStartGame('p1').canStart, true, '4 players (even) should be allowed');
+
+    room.addPlayer(makePlayer('p5', 5));
+    room.setPlayerReady('p5', true);
+    const oddFive = room.canStartGame('p1');
+    assert.strictEqual(oddFive.canStart, false, '5 players (odd) must be rejected');
+    assert.ok(oddFive.reason?.toLowerCase().includes('genap'));
+
+    room.addPlayer(makePlayer('p6', 6));
+    room.setPlayerReady('p6', true);
+    assert.strictEqual(room.canStartGame('p1').canStart, true, '6 players (even) should be allowed');
+
+    room.addPlayer(makePlayer('p7', 7));
+    room.setPlayerReady('p7', true);
+    assert.strictEqual(room.canStartGame('p1').canStart, false, '7 players (odd) must be rejected');
+    room.cleanup();
+  });
+
+  it('assigns balanced Team A/B and seats players in alternating A, B, A, B order', () => {
+    const game = new UnoGame();
+    const players = Array.from({ length: 6 }, (_, i) => makePlayer(`p${i + 1}`, i + 1));
+    game.initialize('uno-tt-1', players, tagTeamSettings, mockIo);
+
+    const state = game.getState();
+    assert.strictEqual(state.playerOrder.length, 6);
+
+    const teams = state.playerOrder.map((id) => state.players[id]?.teamId);
+    const countA = teams.filter((t) => t === 'A').length;
+    const countB = teams.filter((t) => t === 'B').length;
+    assert.strictEqual(countA, 3);
+    assert.strictEqual(countB, 3);
+
+    for (let i = 0; i < teams.length; i++) {
+      const next = teams[(i + 1) % teams.length];
+      assert.notStrictEqual(teams[i], next, `Adjacent seats ${i} and ${(i + 1) % teams.length} must be opposite teams`);
+    }
+  });
+
+  it('applies Chaos 7-0 rules (0 rotates all hands) and skips reveal for Wild +4', () => {
+    const game = new UnoGame();
+    const players = Array.from({ length: 4 }, (_, i) => makePlayer(`p${i + 1}`, i + 1));
+    game.initialize('uno-tt-chaos', players, tagTeamSettings, mockIo);
+
+    const s0 = game.getStateWithSecrets();
+    const actorId = s0.playerOrder[0];
+    const p1Id = s0.playerOrder[1];
+    const p2Id = s0.playerOrder[2];
+    const p3Id = s0.playerOrder[3];
+
+    const zeroCard = { id: 'c_tt_0', color: 'red' as const, value: '0' as const };
+    const w4Card = { id: 'c_tt_w4', color: 'wild' as const, value: 'wild_draw4' as const };
+    const p1Marker = { id: 'c_tt_p1', color: 'blue' as const, value: '5' as const };
+    const p2Marker = { id: 'c_tt_p2', color: 'green' as const, value: '8' as const };
+    const p3Marker = { id: 'c_tt_p3', color: 'yellow' as const, value: '3' as const };
+
+    game.restoreState({
+      ...s0,
+      currentTurnPlayerId: actorId,
+      activeColor: 'red',
+      topCard: { id: 'c_tt_top', color: 'red', value: '9' },
+      privateDiscardPile: [{ id: 'c_tt_top', color: 'red', value: '9' }],
+      privateHands: {
+        ...s0.privateHands,
+        [actorId]: [zeroCard, { id: 'c_tt_keep', color: 'red', value: '2' }],
+        [p1Id]: [w4Card, p1Marker],
+        [p2Id]: [p2Marker],
+        [p3Id]: [p3Marker],
+      },
+    });
+
+    // Playing 0 rotates hands forward along direction (+1)
+    game.handleInput(actorId, { action: 'play-card', cardId: zeroCard.id });
+    const afterZero = game.getStateWithSecrets();
+    assert.strictEqual(afterZero.privateHands![p1Id]![0].id, 'c_tt_keep');
+
+    // Now simulate p1 playing wild_draw4 -> must NOT trigger pendingWildReveal
+    game.restoreState({
+      ...afterZero,
+      currentTurnPlayerId: p1Id,
+      privateHands: {
+        ...afterZero.privateHands,
+        [p1Id]: [w4Card, { id: 'c_tt_p1_extra', color: 'blue', value: '4' }],
+      },
+    });
+    game.handleInput(p1Id, { action: 'play-card', cardId: w4Card.id, chosenColor: 'green' });
+    const afterW4 = game.getState();
+    assert.strictEqual(afterW4.pendingWildReveal ?? null, null, 'Wild +4 must NOT trigger enemy reveal');
+    assert.strictEqual(afterW4.activeColor, 'green');
+    assert.strictEqual(afterW4.currentTurnPlayerId, p2Id);
+  });
+
+  it('reveals 1 enemy hand for 10s on regular Wild, then lets actor choose color', () => {
+    const game = new UnoGame();
+    const players = Array.from({ length: 4 }, (_, i) => makePlayer(`p${i + 1}`, i + 1));
+    game.initialize('uno-tt-wild', players, tagTeamSettings, mockIo);
+
+    const s0 = game.getStateWithSecrets();
+    const actorId = s0.playerOrder[0];
+    const actorTeam = s0.players[actorId].teamId!;
+    const enemyId = s0.playerOrder.find((id) => s0.players[id].teamId !== actorTeam)!;
+
+    const wildCard = { id: 'c_tt_wild', color: 'wild' as const, value: 'wild' as const };
+    const extraCard = { id: 'c_tt_actor2', color: 'red' as const, value: '6' as const };
+    const enemySecretCard = { id: 'c_tt_enemy_secret', color: 'blue' as const, value: '9' as const };
+
+    game.restoreState({
+      ...s0,
+      currentTurnPlayerId: actorId,
+      activeColor: 'red',
+      topCard: { id: 'c_tt_top2', color: 'red', value: '1' },
+      privateDiscardPile: [{ id: 'c_tt_top2', color: 'red', value: '1' }],
+      privateHands: {
+        ...s0.privateHands,
+        [actorId]: [wildCard, extraCard],
+        [enemyId]: [enemySecretCard],
+      },
+    });
+
+    game.handleInput(actorId, {
+      action: 'play-card',
+      cardId: wildCard.id,
+      targetPlayerId: enemyId,
+    });
+
+    const duringReveal = game.getState();
+    assert.ok(duringReveal.pendingWildReveal, 'pendingWildReveal must be active');
+    assert.strictEqual(duringReveal.pendingWildReveal.actorId, actorId);
+    assert.strictEqual(duringReveal.pendingWildReveal.targetPlayerId, enemyId);
+    assert.strictEqual(duringReveal.pendingWildReveal.revealedHand[0]?.id, enemySecretCard.id);
+    assert.strictEqual(duringReveal.currentTurnPlayerId, actorId, 'Turn must remain on actor during reveal');
+    assert.strictEqual(game.getPlayableCardIds(actorId).length, 0, 'Cards locked during reveal');
+
+    // Early choose-wild-color before 10s ends must be ignored
+    game.handleInput(actorId, { action: 'choose-wild-color', chosenColor: 'yellow' });
+    assert.ok(game.getState().pendingWildReveal, 'Early color pick must not bypass reveal timer');
+
+    // Simulate 10s reveal completing
+    const withSecrets = game.getStateWithSecrets();
+    game.restoreState({
+      ...withSecrets,
+      pendingWildReveal: {
+        ...withSecrets.pendingWildReveal!,
+        revealEndsAt: Date.now() - 100,
+      },
+    });
+
+    game.handleInput(actorId, { action: 'choose-wild-color', chosenColor: 'yellow' });
+    const afterPick = game.getState();
+    assert.strictEqual(afterPick.pendingWildReveal, null);
+    assert.strictEqual(afterPick.activeColor, 'yellow');
+    assert.strictEqual(afterPick.currentTurnPlayerId, afterPick.playerOrder[1]);
+  });
+
+  it('awards victory to the entire team when any team member empties their hand', () => {
+    const game = new UnoGame();
+    const players = Array.from({ length: 4 }, (_, i) => makePlayer(`p${i + 1}`, i + 1));
+    game.initialize('uno-tt-win', players, tagTeamSettings, mockIo);
+
+    const s0 = game.getStateWithSecrets();
+    const finisherId = s0.playerOrder[0];
+    const finisherTeam = s0.players[finisherId].teamId!;
+    const lastCard = { id: 'c_tt_last', color: 'red' as const, value: '7' as const };
+
+    game.restoreState({
+      ...s0,
+      currentTurnPlayerId: finisherId,
+      activeColor: 'red',
+      topCard: { id: 'c_tt_top3', color: 'red', value: '4' },
+      privateDiscardPile: [{ id: 'c_tt_top3', color: 'red', value: '4' }],
+      privateHands: {
+        ...s0.privateHands,
+        [finisherId]: [lastCard],
+      },
+    });
+
+    game.handleInput(finisherId, { action: 'play-card', cardId: lastCard.id });
+    assert.strictEqual(game.isFinished(), true);
+
+    const results = game.getResults();
+    assert.strictEqual(results.winnerTeam, finisherTeam);
+    // Top 2 rankings must both belong to the winning team
+    assert.strictEqual(results.rankings[0].teamId, finisherTeam);
+    assert.strictEqual(results.rankings[1].teamId, finisherTeam);
+  });
+});

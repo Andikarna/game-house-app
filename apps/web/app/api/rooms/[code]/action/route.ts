@@ -379,6 +379,13 @@ export async function POST(
       if (body.gameMode) room.settings.gameMode = body.gameMode;
       if (body.durationSeconds) room.settings.durationSeconds = Number(body.durationSeconds);
       if (body.maxPlayers) room.settings.maxPlayers = Number(body.maxPlayers);
+      if (room.settings.gameId === 'uno' && room.settings.gameMode === 'uno-tag-team') {
+        let normalizedMax = Math.min(10, Math.max(4, Number(room.settings.maxPlayers) || 4));
+        if (normalizedMax % 2 !== 0) {
+          normalizedMax = normalizedMax < 10 ? normalizedMax + 1 : 10;
+        }
+        room.settings.maxPlayers = normalizedMax;
+      }
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
       saveMemoryRoom(room, gameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
 
@@ -408,13 +415,16 @@ export async function POST(
         return NextResponse.json({ success: false, error: 'Only host can add bots.' }, { status: 403 });
       }
       const isSixPlayerGame = room.settings.gameId === 'impostor-desa' || room.settings.gameId === 'hidden-team';
-      const maxCap = isSixPlayerGame
+      let maxCap = isSixPlayerGame
         ? 6
         : isMonopoly
         ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
         : isUno
         ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
         : (room.settings.maxPlayers || 4);
+      if (isUno && room.settings.gameMode === 'uno-tag-team' && maxCap % 2 !== 0) {
+        maxCap = maxCap < 10 ? maxCap + 1 : 10;
+      }
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
       if (room.players.length < maxCap) {
         const botPreset = pickBotPreset(room.players);
@@ -449,13 +459,16 @@ export async function POST(
         return NextResponse.json({ success: false, error: 'Only host can fill bots.' }, { status: 403 });
       }
       const isSixPlayerGame = room.settings.gameId === 'impostor-desa' || room.settings.gameId === 'hidden-team';
-      const maxCap = isSixPlayerGame
+      let maxCap = isSixPlayerGame
         ? 6
         : isMonopoly
         ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
         : isUno
         ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
         : (room.settings.maxPlayers || 4);
+      if (isUno && room.settings.gameMode === 'uno-tag-team' && maxCap % 2 !== 0) {
+        maxCap = maxCap < 10 ? maxCap + 1 : 10;
+      }
       const addedBots: Array<{ id: string; nickname: string; avatar: AvatarId; joinedAt: number }> = [];
       let offset = 0;
       while (room.players.length < maxCap) {
@@ -543,6 +556,12 @@ export async function POST(
       if (isUno && (room.players.length < 4 || room.players.length > 10)) {
         return NextResponse.json({ success: false, error: 'UNO Party membutuhkan 4 hingga 10 pemain untuk memulai.' }, { status: 400 });
       }
+      if (isUno && room.settings.gameMode === 'uno-tag-team' && room.players.length % 2 !== 0) {
+        return NextResponse.json(
+          { success: false, error: 'UNO Tag Tim membutuhkan jumlah pemain genap (4, 6, 8, atau 10 pemain) agar kedua tim seimbang.' },
+          { status: 400 }
+        );
+      }
       if (isMonopoly && (room.players.length < 4 || room.players.length > 6)) {
         return NextResponse.json({ success: false, error: 'Monopoli Nusantara membutuhkan 4 hingga 6 pemain untuk memulai.' }, { status: 400 });
       }
@@ -600,7 +619,8 @@ export async function POST(
           action === 'draw-card' ||
           action === 'pass-turn' ||
           action === 'call-uno' ||
-          action === 'catch-uno'))
+          action === 'catch-uno' ||
+          action === 'choose-wild-color'))
     ) {
       const { gameState: newGameState, results } = await persistUnoTransition(code, roomData, playerId, body);
       return NextResponse.json({

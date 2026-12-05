@@ -427,6 +427,25 @@ export class Room {
           this.players.delete(id);
         }
       }
+    } else if (merged.gameId === 'uno' && merged.gameMode === 'uno-tag-team') {
+      let normalizedMax = Math.min(10, Math.max(4, Number(merged.maxPlayers) || 4));
+      if (normalizedMax % 2 !== 0) {
+        normalizedMax = normalizedMax < 10 ? normalizedMax + 1 : 10;
+      }
+      const humanCount = Array.from(this.players.values()).filter((p) => !p.isBot).length;
+      if (humanCount > normalizedMax) {
+        return false;
+      }
+      merged.maxPlayers = normalizedMax;
+      if (this.players.size > normalizedMax) {
+        const botIds = Array.from(this.players.values())
+          .filter((p) => p.isBot)
+          .map((p) => p.id);
+        while (this.players.size > normalizedMax && botIds.length > 0) {
+          const id = botIds.pop()!;
+          this.players.delete(id);
+        }
+      }
     }
 
     this.settings = merged;
@@ -576,7 +595,7 @@ export class Room {
           this.settings.gameId === 'monopoli'
         ? 4
         : 2;
-    const maxTarget =
+    let maxTarget =
       this.settings.gameId === 'impostor-desa' || this.settings.gameId === 'hidden-team'
         ? 6
         : this.settings.gameId === 'monopoli'
@@ -584,7 +603,13 @@ export class Room {
         : this.settings.gameId === 'uno'
         ? Math.min(10, Math.max(4, this.settings.maxPlayers || 6))
         : this.settings.maxPlayers;
-    const desired = Math.min(Math.max(targetCount || maxTarget, minTarget), maxTarget);
+    if (this.settings.gameId === 'uno' && this.settings.gameMode === 'uno-tag-team' && maxTarget % 2 !== 0) {
+      maxTarget = maxTarget < 10 ? maxTarget + 1 : 10;
+    }
+    let desired = Math.min(Math.max(targetCount || maxTarget, minTarget), maxTarget);
+    if (this.settings.gameId === 'uno' && this.settings.gameMode === 'uno-tag-team' && desired % 2 !== 0) {
+      desired = desired < 10 ? desired + 1 : 8;
+    }
 
     let addedCount = 0;
     while (this.players.size < desired) {
@@ -636,6 +661,12 @@ export class Room {
       }
       if (this.players.size > 10) {
         return { canStart: false, reason: 'UNO Party mendukung maksimal 10 pemain.' };
+      }
+      if (this.settings.gameMode === 'uno-tag-team' && this.players.size % 2 !== 0) {
+        return {
+          canStart: false,
+          reason: 'UNO Tag Tim membutuhkan jumlah pemain genap (4, 6, 8, atau 10 pemain) agar kedua tim seimbang.',
+        };
       }
     } else if (this.settings.gameId === 'monopoli') {
       if (this.players.size < 4) {

@@ -13,6 +13,8 @@ import {
   UnoPlayerPublic,
   UnoGameState,
   UnoInput,
+  UnoPendingWildReveal,
+  UnoTeamId,
   UNO_PLAYER_LIMITS,
 } from '@gamehouse/shared';
 import { GameModule } from '../../core/GameModule';
@@ -75,7 +77,7 @@ export class UnoGame implements GameModule {
   public readonly name: string = 'UNO Party';
   public readonly minPlayers: number = UNO_PLAYER_LIMITS.minPlayers;
   public readonly maxPlayers: number = UNO_PLAYER_LIMITS.maxPlayers;
-  public readonly availableModes: GameMode[] = ['uno-classic', 'uno-stack', 'uno-chaos'];
+  public readonly availableModes: GameMode[] = ['uno-classic', 'uno-stack', 'uno-chaos', 'uno-tag-team'];
 
   private roomId: string = '';
   private io!: SocketIOServer;
@@ -95,6 +97,7 @@ export class UnoGame implements GameModule {
   private pendingDrawCount: number = 0;
   private pendingDrawType: 'draw2' | 'wild_draw4' | null = null;
   private drawnPlayableCardId: string | null = null;
+  private pendingWildReveal: UnoPendingWildReveal | null = null;
 
   private turnDurationSeconds: number = UNO_PLAYER_LIMITS.turnDurationSeconds;
   private turnTimeRemaining: number = UNO_PLAYER_LIMITS.turnDurationSeconds;
@@ -107,6 +110,7 @@ export class UnoGame implements GameModule {
   private lastMoveNotice: string = '';
 
   private winnerId: string | null = null;
+  private winnerTeam: UnoTeamId | null = null;
   private rankings: PlayerGameResult[] = [];
   private finished: boolean = false;
 
@@ -138,11 +142,13 @@ export class UnoGame implements GameModule {
     this.playerOrder = [];
     this.rankings = [];
     this.winnerId = null;
+    this.winnerTeam = null;
     this.finished = false;
     this.direction = 1;
     this.pendingDrawCount = 0;
     this.pendingDrawType = null;
     this.drawnPlayableCardId = null;
+    this.pendingWildReveal = null;
     this.turnCount = 0;
     this.stateVersion = 1;
     this.fxSeq = 1;
@@ -157,7 +163,29 @@ export class UnoGame implements GameModule {
     this.drawPile = createUnoDeck(deckCopies, this.deckGenerationSalt++);
     this.discardPile = [];
 
-    players.forEach((p, idx) => {
+    const isTagTeam = settings.gameMode === 'uno-tag-team';
+    let seatedPlayers = [...players];
+    const teamMap = new Map<string, UnoTeamId>();
+
+    if (isTagTeam) {
+      // Randomly shuffle players, split evenly into Team A & Team B, then interleave A, B, A, B...
+      const shuffled = shuffleCards(players);
+      const half = Math.ceil(shuffled.length / 2);
+      const teamA = shuffled.slice(0, half);
+      const teamB = shuffled.slice(half);
+      teamA.forEach((p) => teamMap.set(p.id, 'A'));
+      teamB.forEach((p) => teamMap.set(p.id, 'B'));
+
+      const interleaved: Player[] = [];
+      const maxLen = Math.max(teamA.length, teamB.length);
+      for (let i = 0; i < maxLen; i++) {
+        if (teamA[i]) interleaved.push(teamA[i]);
+        if (teamB[i]) interleaved.push(teamB[i]);
+      }
+      seatedPlayers = interleaved;
+    }
+
+    seatedPlayers.forEach((p, idx) => {
       const dealt = this.drawPile.splice(0, UNO_PLAYER_LIMITS.startingCards);
       this.hands.set(p.id, dealt);
       this.socketIds.set(p.id, p.socketId);
@@ -168,6 +196,7 @@ export class UnoGame implements GameModule {
         nickname: p.nickname,
         avatar: p.avatar,
         seatIndex: idx,
+        teamId: isTagTeam ? teamMap.get(p.id) : undefined,
         cardCount: dealt.length,
         calledUno: false,
         unoPreArmed: false,
@@ -219,6 +248,35 @@ export class UnoGame implements GameModule {
     const currentPlayer = this.players.get(currentPlayerId);
     if (!currentPlayer) return;
 
+    // Pending public reveal before Wild color choice in Tag Tim mode
+    if (this.pendingWildReveal) {
+      if (currentPlayer.isBot) {
+        if (this.botActionPending) {
+          this.botTimer -= deltaTime;
+          if (this.botTimer <= 0 || Date.now() >= this.pendingWildReveal.revealEndsAt) {
+            this.botActionPending = false;
+            const hand = this.hands.get(currentPlayer.playerId) || [];
+            this.handleChooseWildColor(currentPlayer, this.pickMajorityColor(hand), true);
+          }
+        }
+        return;
+      }
+
+      this.turnTimeRemaining = Math.max(0, this.turnTimeRemaining - deltaTime);
+      if (Date.now() >= this.pendingWildReveal.colorPickDeadlineAt || this.turnTimeRemaining <= 0) {
+        const hand = this.hands.get(currentPlayer.playerId) || [];
+        this.handleChooseWildColor(currentPlayer, this.pickMajorityColor(hand), true);
+        return;
+      }
+
+      this.tickAccumulator += deltaTime;
+      if (this.tickAccumulator >= 1.0) {
+        this.tickAccumulator = 0;
+        this.broadcastState();
+      }
+      return;
+    }
+
     if (currentPlayer.isBot) {
       if (this.botActionPending) {
         this.botTimer -= deltaTime;
@@ -263,6 +321,14 @@ export class UnoGame implements GameModule {
 
     const player = this.players.get(playerId);
     if (!player) return;
+
+    if (input.action === 'choose-wild-color') {
+      this.handleChooseWildColor(player, input.chosenColor);
+      return;
+    }
+
+    // Block card/draw/pass inputs while waiting for public Wild reveal & color selection
+    if (this.pendingWildReveal) return;
 
     if (input.action === 'play-card') {
       this.handlePlayCard(player, input.cardId, input.chosenColor, input.targetPlayerId);
@@ -310,9 +376,30 @@ export class UnoGame implements GameModule {
     this.stateVersion++;
 
     if (this.playerOrder.length <= 1) {
+      this.pendingWildReveal = null;
       const soleId = this.playerOrder[0] || null;
       this.finishGame(soleId, `${removed?.nickname || 'Pemain'} keluar. Pertandingan berakhir!`);
       return;
+    }
+
+    if (this.settings.gameMode === 'uno-tag-team') {
+      const remainingTeams = new Set(
+        this.playerOrder.map((id) => this.players.get(id)?.teamId).filter(Boolean)
+      );
+      if (remainingTeams.size === 1) {
+        this.pendingWildReveal = null;
+        const soleTeamWinnerId = this.playerOrder[0] || null;
+        const winTeam = soleTeamWinnerId ? this.players.get(soleTeamWinnerId)?.teamId : null;
+        this.finishGame(
+          soleTeamWinnerId,
+          `🏆 TIM ${winTeam === 'A' ? 'A (MERAH)' : 'B (BIRU)'} MENANG karena seluruh pemain tim lawan keluar!`
+        );
+        return;
+      }
+    }
+
+    if (this.pendingWildReveal?.actorId === playerId) {
+      this.pendingWildReveal = null;
     }
 
     if (wasCurrent) {
@@ -345,7 +432,7 @@ export class UnoGame implements GameModule {
   }
 
   public getPlayableCardIds(playerId: string): string[] {
-    if (this.finished) return [];
+    if (this.finished || this.pendingWildReveal) return [];
     const currentPlayerId = this.playerOrder[this.currentTurnIndex];
     if (playerId !== currentPlayerId) return [];
 
@@ -412,6 +499,7 @@ export class UnoGame implements GameModule {
       gameId: 'uno',
       gameMode: this.settings.gameMode,
       winner: winnerRanking,
+      winnerTeam: this.winnerTeam,
       rankings: this.rankings,
       endedAt: Date.now(),
     };
@@ -429,6 +517,24 @@ export class UnoGame implements GameModule {
     const currentPlayerId = this.playerOrder[this.currentTurnIndex];
     const currentPlayer = this.players.get(currentPlayerId);
     if (!currentPlayer) return false;
+
+    if (this.pendingWildReveal) {
+      if (currentPlayer.isBot) {
+        if (now >= this.pendingWildReveal.revealEndsAt) {
+          const hand = this.hands.get(currentPlayer.playerId) || [];
+          this.handleChooseWildColor(currentPlayer, this.pickMajorityColor(hand), true);
+          return true;
+        }
+        return false;
+      }
+
+      if (now >= this.pendingWildReveal.colorPickDeadlineAt) {
+        const hand = this.hands.get(currentPlayer.playerId) || [];
+        this.handleChooseWildColor(currentPlayer, this.pickMajorityColor(hand), true);
+        return true;
+      }
+      return false;
+    }
 
     const elapsedSeconds = (now - this.turnStartedAt) / 1000;
     if (currentPlayer.isBot) {
@@ -462,6 +568,14 @@ export class UnoGame implements GameModule {
     this.pendingDrawCount = state.pendingDrawCount || 0;
     this.pendingDrawType = state.pendingDrawType || null;
     this.drawnPlayableCardId = state.drawnPlayableCardId || null;
+    this.pendingWildReveal = state.pendingWildReveal
+      ? {
+          ...state.pendingWildReveal,
+          revealedHand: Array.isArray(state.pendingWildReveal.revealedHand)
+            ? [...state.pendingWildReveal.revealedHand]
+            : [],
+        }
+      : null;
     this.turnDurationSeconds = state.turnDurationSeconds || UNO_PLAYER_LIMITS.turnDurationSeconds;
     this.turnStartedAt = state.turnStartedAt || Date.now();
     this.startedAt = state.startedAt || Date.now();
@@ -473,6 +587,7 @@ export class UnoGame implements GameModule {
     this.fxSeq = state.lastFx?.seq || 1;
     this.lastMoveNotice = state.lastMoveNotice || '';
     this.winnerId = state.winnerId || null;
+    this.winnerTeam = state.winnerTeam || null;
     this.rankings = state.rankings || [];
     this.finished = state.status === 'finished' || Boolean(state.winnerId);
 
@@ -500,7 +615,11 @@ export class UnoGame implements GameModule {
     const myHand: UnoCard[] = Array.isArray(privateHands[playerId]) ? privateHands[playerId] : [];
     let playableCardIds: string[] = [];
 
-    if (publicPart.status !== 'finished' && publicPart.currentTurnPlayerId === playerId) {
+    if (
+      publicPart.status !== 'finished' &&
+      publicPart.currentTurnPlayerId === playerId &&
+      !publicPart.pendingWildReveal
+    ) {
       if (publicPart.drawnPlayableCardId) {
         playableCardIds = myHand.some((c) => c.id === publicPart.drawnPlayableCardId)
           ? [publicPart.drawnPlayableCardId]
@@ -617,22 +736,36 @@ export class UnoGame implements GameModule {
             ? (chosenColor as UnoColor)
             : this.activeColor
           : playedCard.color;
-      this.emitFx('win', player.playerId, undefined, playedCard, this.activeColor, undefined, `🏆 ${player.nickname} menghabiskan semua kartunya dan MENANG UNO!`);
-      this.finishGame(player.playerId, `🏆 ${player.nickname} MENANG UNO!`);
+      const isTagTeamWin = this.settings.gameMode === 'uno-tag-team' && player.teamId;
+      const winTeamLabel = player.teamId === 'A' ? 'TIM A (MERAH)' : 'TIM B (BIRU)';
+      const winNotice = isTagTeamWin
+        ? `🏆 ${winTeamLabel} MENANG UNO! ${player.nickname} menghabiskan semua kartunya!`
+        : `🏆 ${player.nickname} menghabiskan semua kartunya dan MENANG UNO!`;
+      this.emitFx('win', player.playerId, undefined, playedCard, this.activeColor, undefined, winNotice);
+      this.finishGame(
+        player.playerId,
+        isTagTeamWin ? `🏆 ${winTeamLabel} MENANG UNO!` : `🏆 ${player.nickname} MENANG UNO!`
+      );
       return;
     }
 
+    const isTagTeamMode = this.settings.gameMode === 'uno-tag-team';
     const isStackMode =
-      this.settings.gameMode === 'uno-stack' || this.settings.gameMode === 'uno-chaos';
-    const isChaosMode = this.settings.gameMode === 'uno-chaos';
+      this.settings.gameMode === 'uno-stack' ||
+      this.settings.gameMode === 'uno-chaos' ||
+      isTagTeamMode;
+    const isChaosMode = this.settings.gameMode === 'uno-chaos' || isTagTeamMode;
 
-    // Update active color
-    if (playedCard.color === 'wild') {
-      this.activeColor = UNO_COLORS.includes(chosenColor as UnoColor)
-        ? (chosenColor as UnoColor)
-        : this.pickMajorityColor(hand);
-    } else {
-      this.activeColor = playedCard.color;
+    // Update active color (defer on regular 'wild' in Tag Tim until enemy reveal completes)
+    const defersWildColorForReveal = isTagTeamMode && playedCard.value === 'wild';
+    if (!defersWildColorForReveal) {
+      if (playedCard.color === 'wild') {
+        this.activeColor = UNO_COLORS.includes(chosenColor as UnoColor)
+          ? (chosenColor as UnoColor)
+          : this.pickMajorityColor(hand);
+      } else {
+        this.activeColor = playedCard.color;
+      }
     }
 
     // Apply card effect
@@ -733,6 +866,50 @@ export class UnoGame implements GameModule {
         );
       }
     } else if (playedCard.value === 'wild') {
+      if (isTagTeamMode) {
+        const enemyTarget = this.pickWildRevealEnemy(player.playerId, targetPlayerId);
+        if (enemyTarget) {
+          const now = Date.now();
+          const revealDurationMs = player.isBot ? 4500 : 10000;
+          const enemyHand = [...(this.hands.get(enemyTarget.playerId) || [])];
+          this.pendingWildReveal = {
+            actorId: player.playerId,
+            actorNickname: player.nickname,
+            targetPlayerId: enemyTarget.playerId,
+            targetNickname: enemyTarget.nickname,
+            targetTeam: enemyTarget.teamId || 'B',
+            revealedHand: enemyHand,
+            startedAt: now,
+            revealEndsAt: now + revealDurationMs,
+            colorPickDeadlineAt: now + revealDurationMs + 15000,
+          };
+          player.lastAction = `Intip ${enemyTarget.nickname} 👀`;
+          enemyTarget.lastAction = 'Kartu Dibuka! 👀';
+          this.turnDurationSeconds = Math.ceil((revealDurationMs + 15000) / 1000);
+          this.turnTimeRemaining = this.turnDurationSeconds;
+          this.turnStartedAt = now;
+          this.tickAccumulator = 0;
+          this.emitFx(
+            'reveal',
+            player.playerId,
+            enemyTarget.playerId,
+            playedCard,
+            this.activeColor,
+            undefined,
+            `👁️ TAG TIM! ${player.nickname} membuka kartu ${enemyTarget.nickname} ke publik selama 10 detik sebelum memilih warna!`
+          );
+          if (player.isBot) {
+            this.botActionPending = true;
+            this.botTimer = revealDurationMs / 1000 + 0.25;
+          } else {
+            this.botActionPending = false;
+            this.botTimer = 0;
+          }
+          this.broadcastState();
+          return;
+        }
+      }
+
       player.lastAction = `Wild (${this.activeColor})`;
       this.advanceTurnIndex(1);
       this.emitFx(
@@ -750,7 +927,7 @@ export class UnoGame implements GameModule {
         targetPlayerId !== player.playerId &&
         this.players.has(targetPlayerId)
           ? this.players.get(targetPlayerId)!
-          : this.pickLowestCardOpponent(player.playerId);
+          : this.pickLowestCardOpponent(player.playerId, isTagTeamMode);
 
       if (validTarget) {
         const myHand = this.hands.get(player.playerId) || [];
@@ -807,6 +984,44 @@ export class UnoGame implements GameModule {
       );
     }
 
+    this.resetTurnTimer();
+    this.scheduleBotIfNeeded();
+    this.broadcastState();
+  }
+
+  private handleChooseWildColor(
+    player: UnoPlayerPublic,
+    chosenColor: UnoColor,
+    isAuto: boolean = false
+  ): void {
+    if (!this.pendingWildReveal || this.pendingWildReveal.actorId !== player.playerId) return;
+
+    const now = Date.now();
+    // Enforce ~10s public reveal window (with 1s network/clock tolerance) for manual selections
+    if (!isAuto && now < this.pendingWildReveal.revealEndsAt - 1000) {
+      return;
+    }
+
+    const hand = this.hands.get(player.playerId) || [];
+    const finalColor: UnoColor = UNO_COLORS.includes(chosenColor)
+      ? chosenColor
+      : this.pickMajorityColor(hand);
+
+    this.pendingWildReveal = null;
+    this.activeColor = finalColor;
+    this.stateVersion++;
+    this.turnDurationSeconds = UNO_PLAYER_LIMITS.turnDurationSeconds;
+    player.lastAction = `Wild (${finalColor})`;
+    this.advanceTurnIndex(1);
+    this.emitFx(
+      'wild',
+      player.playerId,
+      undefined,
+      this.getTopCard(),
+      finalColor,
+      undefined,
+      `🌈 ${player.nickname} selesai mengintip dan mengubah warna meja menjadi ${finalColor.toUpperCase()}!`
+    );
     this.resetTurnTimer();
     this.scheduleBotIfNeeded();
     this.broadcastState();
@@ -981,6 +1196,12 @@ export class UnoGame implements GameModule {
   }
 
   private handleTurnTimeout(player: UnoPlayerPublic): void {
+    if (this.pendingWildReveal && this.pendingWildReveal.actorId === player.playerId) {
+      const hand = this.hands.get(player.playerId) || [];
+      this.handleChooseWildColor(player, this.pickMajorityColor(hand), true);
+      return;
+    }
+
     this.stateVersion++;
     if (this.drawnPlayableCardId) {
       this.drawnPlayableCardId = null;
@@ -1078,6 +1299,12 @@ export class UnoGame implements GameModule {
   private executeBotTurn(bot: UnoPlayerPublic): void {
     if (this.finished) return;
 
+    if (this.pendingWildReveal && this.pendingWildReveal.actorId === bot.playerId) {
+      const hand = this.hands.get(bot.playerId) || [];
+      this.handleChooseWildColor(bot, this.pickMajorityColor(hand), true);
+      return;
+    }
+
     // Opportunistic catch if another player has 1 card and forgot UNO!
     for (const otherId of this.playerOrder) {
       if (otherId === bot.playerId) continue;
@@ -1122,13 +1349,20 @@ export class UnoGame implements GameModule {
       this.unoShoutCounts.set(bot.playerId, (this.unoShoutCounts.get(bot.playerId) || 0) + 1);
     }
 
-    const chosenColor = chosen.color === 'wild' ? this.pickMajorityColor(hand.filter((c) => c.id !== chosen.id)) : undefined;
-    const swapTarget =
-      this.settings.gameMode === 'uno-chaos' && chosen.value === '7'
-        ? this.pickLowestCardOpponent(bot.playerId)?.playerId
+    const isTagTeam = this.settings.gameMode === 'uno-tag-team';
+    const isChaos = this.settings.gameMode === 'uno-chaos' || isTagTeam;
+    const chosenColor =
+      chosen.color === 'wild'
+        ? this.pickMajorityColor(hand.filter((c) => c.id !== chosen.id))
+        : undefined;
+    const targetPlayerId =
+      isChaos && chosen.value === '7'
+        ? this.pickLowestCardOpponent(bot.playerId, isTagTeam)?.playerId
+        : isTagTeam && chosen.value === 'wild'
+        ? this.pickWildRevealEnemy(bot.playerId)?.playerId
         : undefined;
 
-    this.handlePlayCard(bot, chosen.id, chosenColor, swapTarget);
+    this.handlePlayCard(bot, chosen.id, chosenColor, targetPlayerId);
   }
 
   private pickMajorityColor(cards: UnoCard[]): UnoColor {
@@ -1147,17 +1381,50 @@ export class UnoGame implements GameModule {
     return best;
   }
 
-  private pickLowestCardOpponent(excludeId: string): UnoPlayerPublic | undefined {
-    let best: UnoPlayerPublic | undefined;
+  private pickLowestCardOpponent(
+    excludeId: string,
+    preferEnemy: boolean = false
+  ): UnoPlayerPublic | undefined {
+    const actorTeam = this.players.get(excludeId)?.teamId;
+    let bestEnemy: UnoPlayerPublic | undefined;
+    let bestAny: UnoPlayerPublic | undefined;
+
     for (const id of this.playerOrder) {
       if (id === excludeId) continue;
       const p = this.players.get(id);
       if (!p) continue;
-      if (!best || p.cardCount < best.cardCount) {
-        best = p;
+      if (!bestAny || p.cardCount < bestAny.cardCount) {
+        bestAny = p;
+      }
+      if (preferEnemy && actorTeam && p.teamId !== actorTeam) {
+        if (!bestEnemy || p.cardCount < bestEnemy.cardCount) {
+          bestEnemy = p;
+        }
       }
     }
-    return best;
+    return bestEnemy || bestAny;
+  }
+
+  private pickWildRevealEnemy(
+    actorId: string,
+    preferredTargetId?: string
+  ): UnoPlayerPublic | undefined {
+    const actorTeam = this.players.get(actorId)?.teamId;
+    const enemies = this.playerOrder
+      .map((id) => this.players.get(id))
+      .filter(
+        (p): p is UnoPlayerPublic =>
+          Boolean(p) && p!.playerId !== actorId && (!actorTeam || p!.teamId !== actorTeam)
+      );
+
+    if (preferredTargetId) {
+      const explicit = enemies.find((e) => e.playerId === preferredTargetId);
+      if (explicit) return explicit;
+    }
+
+    if (enemies.length === 0) return undefined;
+    // Prefer enemy closest to winning (fewest cards)
+    return [...enemies].sort((a, b) => a.cardCount - b.cardCount)[0];
   }
 
   // =========================================================================
@@ -1167,10 +1434,15 @@ export class UnoGame implements GameModule {
   private finishGame(winnerId: string | null, notice: string): void {
     this.finished = true;
     this.winnerId = winnerId;
+    const isTagTeam = this.settings.gameMode === 'uno-tag-team';
+    const winTeam: UnoTeamId | null =
+      isTagTeam && winnerId ? this.players.get(winnerId)?.teamId || null : null;
+    this.winnerTeam = winTeam;
     this.lastMoveNotice = notice;
     this.botActionPending = false;
     this.pendingDrawCount = 0;
     this.pendingDrawType = null;
+    this.pendingWildReveal = null;
     this.stateVersion++;
 
     // Calculate UNO points from opponents' remaining cards
@@ -1182,13 +1454,19 @@ export class UnoGame implements GameModule {
       if (!p) return;
       const hand = this.hands.get(pId) || [];
       const handPoints = hand.reduce((acc, c) => acc + getCardPoints(c), 0);
-      if (pId !== winnerId) {
+      const countsTowardPool = isTagTeam && winTeam ? p.teamId !== winTeam : pId !== winnerId;
+      if (countsTowardPool) {
         opponentPointPool += handPoints;
       }
       entries.push({ player: p, cardsLeft: hand.length, handPoints });
     });
 
     entries.sort((a, b) => {
+      if (isTagTeam && winTeam) {
+        const aTeamWin = a.player.teamId === winTeam;
+        const bTeamWin = b.player.teamId === winTeam;
+        if (aTeamWin !== bTeamWin) return aTeamWin ? -1 : 1;
+      }
       if (a.player.playerId === winnerId) return -1;
       if (b.player.playerId === winnerId) return 1;
       if (a.cardsLeft !== b.cardsLeft) return a.cardsLeft - b.cardsLeft;
@@ -1197,7 +1475,10 @@ export class UnoGame implements GameModule {
 
     this.rankings = entries.map((entry, idx) => {
       const rank = idx + 1;
-      const isWinner = entry.player.playerId === winnerId;
+      const isWinner =
+        isTagTeam && winTeam
+          ? entry.player.teamId === winTeam
+          : entry.player.playerId === winnerId;
       const matchPoints = isWinner ? 100 + opponentPointPool : Math.max(10, 60 - rank * 8);
       entry.player.rank = rank;
       entry.player.score += matchPoints;
@@ -1205,6 +1486,7 @@ export class UnoGame implements GameModule {
         playerId: entry.player.playerId,
         nickname: entry.player.nickname,
         avatar: entry.player.avatar,
+        teamId: entry.player.teamId,
         rank,
         finalHeight: entry.cardsLeft, // Remaining cards at match end
         fallCount: entry.handPoints, // Remaining card point penalty
@@ -1276,6 +1558,7 @@ export class UnoGame implements GameModule {
       pendingDrawCount: this.pendingDrawCount,
       pendingDrawType: this.pendingDrawType,
       drawnPlayableCardId: this.drawnPlayableCardId,
+      pendingWildReveal: this.pendingWildReveal,
       turnTimeRemaining: Math.ceil(this.turnTimeRemaining),
       turnStartedAt: this.turnStartedAt,
       turnDurationSeconds: this.turnDurationSeconds,
@@ -1284,6 +1567,7 @@ export class UnoGame implements GameModule {
       lastFx: this.lastFx,
       lastMoveNotice: this.lastMoveNotice,
       winnerId: this.winnerId,
+      winnerTeam: this.winnerTeam,
       rankings: this.rankings,
     };
   }

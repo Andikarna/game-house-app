@@ -1,6 +1,6 @@
 export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
 
-export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'monopoli-klasik' | 'monopoli-cepat' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
+export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'uno-tag-team' | 'monopoli-klasik' | 'monopoli-cepat' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'in-game' | 'finished';
 
@@ -168,12 +168,14 @@ export interface PlayerGameResult {
   fallCount: number;
   skillsUsedCount: number;
   score: number;
+  teamId?: 'A' | 'B';
 }
 
 export interface GameResultData {
   gameId: GameId;
   gameMode: GameMode;
   winner: PlayerGameResult | null;
+  winnerTeam?: 'A' | 'B' | null;
   rankings: PlayerGameResult[];
   endedAt: number;
 }
@@ -502,6 +504,8 @@ export interface UnoCard {
   value: UnoCardValue;
 }
 
+export type UnoTeamId = 'A' | 'B';
+
 export type UnoFxType =
   | 'start'
   | 'play'
@@ -511,6 +515,7 @@ export type UnoFxType =
   | 'draw2'
   | 'wild'
   | 'wild_draw4'
+  | 'reveal'
   | 'uno'
   | 'catch'
   | 'swap'
@@ -533,11 +538,24 @@ export interface UnoActionFx {
   timestamp: number;
 }
 
+export interface UnoPendingWildReveal {
+  actorId: string;
+  actorNickname: string;
+  targetPlayerId: string;
+  targetNickname: string;
+  targetTeam?: UnoTeamId;
+  revealedHand: UnoCard[];
+  startedAt: number;
+  revealEndsAt: number;
+  colorPickDeadlineAt: number;
+}
+
 export interface UnoPlayerPublic {
   playerId: string;
   nickname: string;
   avatar: AvatarId;
   seatIndex: number;
+  teamId?: UnoTeamId;
   cardCount: number;
   calledUno: boolean;
   unoPreArmed?: boolean;
@@ -564,6 +582,8 @@ export interface UnoGameState {
   pendingDrawCount: number;
   pendingDrawType: 'draw2' | 'wild_draw4' | null;
   drawnPlayableCardId: string | null;
+  pendingWildReveal?: UnoPendingWildReveal | null;
+  winnerTeam?: UnoTeamId | null;
   turnTimeRemaining: number;
   turnStartedAt: number;
   turnDurationSeconds: number;
@@ -582,6 +602,7 @@ export interface UnoGameState {
 
 export type UnoInput =
   | { action: 'play-card'; cardId: string; chosenColor?: UnoColor; targetPlayerId?: string }
+  | { action: 'choose-wild-color'; chosenColor: UnoColor }
   | { action: 'draw-card' }
   | { action: 'pass-turn' }
   | { action: 'call-uno' }

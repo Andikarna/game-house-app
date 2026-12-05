@@ -24,7 +24,12 @@ export const UnoResultModal: React.FC<UnoResultModalProps> = ({
 }) => {
   const { playerId } = useGameStore();
   const winner = results.winner;
-  const isMeWinner = winner?.playerId === playerId;
+  const isTagTeam = results.gameMode === 'uno-tag-team' && Boolean(results.winnerTeam);
+  const myRanking = results.rankings.find((r) => r.playerId === playerId);
+  const isMeWinner = isTagTeam
+    ? Boolean(myRanking?.teamId && myRanking.teamId === results.winnerTeam)
+    : winner?.playerId === playerId;
+  const winTeamName = results.winnerTeam === 'A' ? 'TIM A (MERAH)' : 'TIM B (BIRU)';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-background/85 backdrop-blur-md overflow-y-auto">
@@ -45,10 +50,18 @@ export const UnoResultModal: React.FC<UnoResultModalProps> = ({
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            {isMeWinner ? '🏆 KAMU JUARA UNO!!' : 'PERTANDINGAN UNO SELESAI!'}
+            {isTagTeam
+              ? isMeWinner
+                ? '🏆 TIM KAMU JUARA UNO!!'
+                : `🏆 ${winTeamName} MENANG!`
+              : isMeWinner
+              ? '🏆 KAMU JUARA UNO!!'
+              : 'PERTANDINGAN UNO SELESAI!'}
           </h2>
           <p className="text-xs sm:text-sm font-semibold text-slate-400 mt-1">
-            {winner
+            {isTagTeam && winner
+              ? `${winTeamName} menang karena ${winner.nickname} menghabiskan seluruh kartu (+${winner.score} poin)!`
+              : winner
               ? `${winner.nickname} menghabiskan seluruh kartu & meraih +${winner.score} poin!`
               : 'Pertandingan selesai.'}
           </p>
@@ -81,6 +94,17 @@ export const UnoResultModal: React.FC<UnoResultModalProps> = ({
                     <span className="truncate">
                       {res.nickname} {isMe && '(You)'}
                     </span>
+                    {res.teamId && (
+                      <span
+                        className={`shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full border ${
+                          res.teamId === 'A'
+                            ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                            : 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                        }`}
+                      >
+                        TIM {res.teamId}
+                      </span>
+                    )}
                   </div>
                   <div className="col-span-2 text-center font-mono text-xs text-slate-300">
                     {res.finalHeight} 🃏

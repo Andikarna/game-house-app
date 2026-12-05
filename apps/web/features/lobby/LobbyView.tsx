@@ -76,6 +76,8 @@ export const LobbyView: React.FC = () => {
   const isHiddenTeam = room.settings.gameId === 'hidden-team';
   const isPanjatPinang = room.settings.gameId === 'panjat-pinang';
   const isUno = room.settings.gameId === 'uno';
+  const isUnoTagTeam = isUno && room.settings.gameMode === 'uno-tag-team';
+  const isOddUnoTagTeam = isUnoTagTeam && room.players.length % 2 !== 0;
   const isMonopoly = room.settings.gameId === 'monopoli';
   if (isImpostorDesa) {
     return <ImpostorLobbyScreen />;
@@ -106,6 +108,7 @@ export const LobbyView: React.FC = () => {
     !isGameDisabled &&
     room.players.length >= minPlayersRequired &&
     room.players.length <= maxPlayersAllowed &&
+    !isOddUnoTagTeam &&
     allReady;
 
   const activeSocket = socket || getGlobalSocket();
@@ -164,6 +167,11 @@ export const LobbyView: React.FC = () => {
 
   const handleUpdateMode = (gameMode: GameMode) => {
     if (activeSocket && isHost) {
+      if (room.settings.gameId === 'uno' && gameMode === 'uno-tag-team' && room.settings.maxPlayers % 2 !== 0) {
+        const evenMax = room.settings.maxPlayers < 10 ? room.settings.maxPlayers + 1 : 10;
+        activeSocket.emit('room:update-settings', { gameMode, maxPlayers: evenMax });
+        return;
+      }
       activeSocket.emit('room:update-settings', { gameMode });
     }
   };
@@ -333,6 +341,12 @@ export const LobbyView: React.FC = () => {
       desc: 'Mainkan angka 7 untuk tukar tangan & 0 untuk putar semua kartu!',
       icon: '🌀',
     },
+    {
+      id: 'uno-tag-team',
+      title: 'Tag Tim (2 Tim Genap)',
+      desc: '2 Tim berselang-seling + aturan Chaos 7-0. Wild biasa membuka kartu 1 musuh ke publik 10 detik sebelum pilih warna!',
+      icon: '🤝',
+    },
   ];
 
   const impostorModes: { id: GameMode; title: string; desc: string; icon: string }[] = [
@@ -442,7 +456,7 @@ export const LobbyView: React.FC = () => {
     },
     uno: {
       title: 'UNO Party',
-      subtitle: 'Lounge Kartu 4–10 Pemain • Stack +2/+4 & Chaos 7-0',
+      subtitle: 'Lounge Kartu 4–10 Pemain • Stack, Chaos 7-0 & Tag Tim',
       icon: '🃏',
       banner: '/assets/gameplay/uno_party_banner.jpg',
       unitLabel: 'Card Players',
@@ -1133,6 +1147,23 @@ export const LobbyView: React.FC = () => {
                       </Button>
                     )}
                   </div>
+                ) : isOddUnoTagTeam ? (
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[#D63B6F] font-extrabold">
+                      Mode Tag Tim butuh jumlah pemain genap (4, 6, 8, atau 10). Saat ini {room.players.length} pemain.
+                    </span>
+                    {isHost && room.players.length < 10 && (
+                      <Button
+                        tone="playful"
+                        variant="pink"
+                        size="sm"
+                        onClick={handleAddBot}
+                        icon={<Bot className="w-3.5 h-3.5" />}
+                      >
+                        +1 Bot Genapkan
+                      </Button>
+                    )}
+                  </div>
                 ) : !allReady ? (
                   <span className="text-[#D46000] font-extrabold">
                     Menunggu semua pemain menekan tombol Siap...
@@ -1201,6 +1232,8 @@ export const LobbyView: React.FC = () => {
               ? `Monopoli butuh 4–6 (${room.players.length}/${room.settings.maxPlayers})`
               : isUno && room.players.length < 4
               ? `UNO butuh 4–10 (${room.players.length}/${room.settings.maxPlayers})`
+              : isOddUnoTagTeam
+              ? `Tag Tim butuh jumlah genap (${room.players.length} pemain)`
               : !allReady
               ? 'Menunggu semua siap...'
               : isHost

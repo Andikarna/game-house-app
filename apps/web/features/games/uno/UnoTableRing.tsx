@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   UnoPlayerPublic,
   UnoColor,
+  UnoTeamId,
   UNO_COLOR_META,
   AVATAR_OPTIONS,
   normalizeAvatarId,
@@ -17,6 +18,7 @@ interface UnoTableRingProps {
   opponentsOrdered: UnoPlayerPublic[];
   currentTurnPlayerId: string;
   nextTurnPlayerId?: string;
+  myTeamId?: UnoTeamId;
   activeColor: UnoColor;
   direction: 1 | -1;
   turnTimeLeft: number;
@@ -50,6 +52,7 @@ export const UnoTableRing: React.FC<UnoTableRingProps> = ({
   opponentsOrdered,
   currentTurnPlayerId,
   nextTurnPlayerId,
+  myTeamId,
   activeColor,
   direction,
   turnTimeLeft,
@@ -347,6 +350,10 @@ export const UnoTableRing: React.FC<UnoTableRingProps> = ({
                   ? 'rgba(96,165,250,0.5)'
                   : isVulnerableUno
                   ? 'rgba(251,113,133,0.75)'
+                  : opp.teamId === 'A'
+                  ? 'rgba(244,63,94,0.45)'
+                  : opp.teamId === 'B'
+                  ? 'rgba(56,189,248,0.45)'
                   : 'rgba(255,255,255,0.12)',
                 boxShadow: isTurn
                   ? `0 10px 30px -6px ${colorMeta.glow}, inset 0 1px 0 rgba(255,255,255,0.18)`
@@ -467,6 +474,19 @@ export const UnoTableRing: React.FC<UnoTableRingProps> = ({
               <div className="text-[9px] sm:text-[11px] font-extrabold text-white truncate max-w-full px-0.5 leading-tight">
                 {opp.nickname}
               </div>
+
+              {opp.teamId && (
+                <div
+                  className={`mt-0.5 px-1.5 py-[1px] rounded-full text-[7.5px] sm:text-[8.5px] font-black uppercase tracking-wider border ${
+                    opp.teamId === 'A'
+                      ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                      : 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                  }`}
+                >
+                  TIM {opp.teamId}
+                  {myTeamId ? (opp.teamId === myTeamId ? ' • KAWAN' : ' • MUSUH') : ''}
+                </div>
+              )}
 
               {/* Card count chip with dynamic mini fan */}
               <div className="flex items-center justify-center gap-1 sm:gap-1.5 mt-0.5 sm:mt-1">

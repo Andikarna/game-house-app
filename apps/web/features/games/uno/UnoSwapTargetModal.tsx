@@ -2,13 +2,14 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { UnoPlayerPublic } from '@gamehouse/shared';
+import { UnoPlayerPublic, UnoTeamId } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { Repeat, X } from 'lucide-react';
 
 interface UnoSwapTargetModalProps {
   isOpen: boolean;
   opponents: UnoPlayerPublic[];
+  myTeamId?: UnoTeamId;
   onSelectTarget: (playerId: string) => void;
   onCancel: () => void;
 }
@@ -16,6 +17,7 @@ interface UnoSwapTargetModalProps {
 export const UnoSwapTargetModal: React.FC<UnoSwapTargetModalProps> = ({
   isOpen,
   opponents,
+  myTeamId,
   onSelectTarget,
   onCancel,
 }) => {
@@ -60,7 +62,20 @@ export const UnoSwapTargetModal: React.FC<UnoSwapTargetModalProps> = ({
                 <ClimberAvatarIcon avatar={opp.avatar} size={40} shape="circle" />
                 <div className="min-w-0">
                   <div className="text-xs font-black text-white truncate">{opp.nickname}</div>
-                  <div className="text-[10px] text-slate-400">Kursi #{opp.seatIndex + 1}</div>
+                  <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                    {opp.teamId && (
+                      <span
+                        className={`text-[8.5px] font-black px-1.5 py-0.2 rounded-full border ${
+                          opp.teamId === 'A'
+                            ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
+                            : 'bg-sky-500/20 border-sky-400/50 text-sky-200'
+                        }`}
+                      >
+                        TIM {opp.teamId} {myTeamId ? (opp.teamId === myTeamId ? '(Rekan)' : '(Musuh)') : ''}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-slate-400">Kursi #{opp.seatIndex + 1}</span>
+                  </div>
                 </div>
               </div>
               <span className="shrink-0 px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-xs group-hover:scale-105 transition-transform">

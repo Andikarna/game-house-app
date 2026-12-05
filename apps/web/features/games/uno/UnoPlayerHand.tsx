@@ -178,6 +178,18 @@ export const UnoPlayerHand: React.FC<UnoPlayerHandProps> = ({
             </span>
           )}
         </span>
+
+        {myPlayer?.teamId && (
+          <span
+            className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+              myPlayer.teamId === 'A'
+                ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
+                : 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+            }`}
+          >
+            {myPlayer.teamId === 'A' ? '🤝 Tim A (Merah)' : '🤝 Tim B (Biru)'}
+          </span>
+        )}
       </div>
 
       {/* Hand strip */}
