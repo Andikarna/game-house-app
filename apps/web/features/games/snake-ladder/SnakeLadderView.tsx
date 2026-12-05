@@ -257,10 +257,7 @@ export const SnakeLadderView: React.FC = () => {
       {/* 5. FLOATING EMOTES & CHAT */}
       <FloatingEmoteLayer />
       <LudoChatBox />
-
-      <div className="fixed bottom-4 left-4 z-30">
-        <EmotePicker />
-      </div>
+      <EmotePicker buttonPosition="social-dock" />
 
       {/* 6. MODALS */}
       <VoteKickModal

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,148 220,190 128,232 36,190" fill="#0284c7"/>
+    <polygon points="128,156 208,192 128,226 48,192" fill="#38bdf8"/>
+    <!-- Hydro Pump Control Station -->
+    <polygon points="52,112 118,82 174,108 174,172 118,198 52,168" fill="#f8fafc"/>
+    <polygon points="118,82 174,108 174,172 118,198" fill="#bae6fd"/>
+    <polygon points="48,110 118,74 178,104 112,136" fill="#0369a1"/>
+    <!-- Spherical Elevated Water Tank Tower -->
+    <line x1="176" y1="92" x2="176" y2="162" stroke="#475569" stroke-width="7"/>
+    <line x1="196" y1="92" x2="196" y2="162" stroke="#475569" stroke-width="7"/>
+    <ellipse cx="186" cy="76" rx="28" ry="22" fill="#0ea5e9"/>
+    <path d="M164,74 Q186,84 208,74" stroke="#ffffff" stroke-width="4" fill="none"/>
+    <!-- Spillway Blue Waterfall Cascade -->
+    <polygon points="94,148 122,135 122,196 94,209" fill="#0ea5e9"/>
+    <circle cx="82" cy="134" r="10" fill="#e0f2fe"/>
+  
+  </g>
+</svg>

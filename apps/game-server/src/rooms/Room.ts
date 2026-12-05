@@ -6,7 +6,10 @@ import {
   SERVER_TICK_RATE,
   DEFAULT_GAME_DURATION,
   ChatMessage,
-  VoteKickState
+  VoteKickState,
+  assignUniqueAvatarInRoom,
+  findAvailableRoomAvatar,
+  normalizeAvatarId
 } from '@gamehouse/shared';
 import { Server as SocketIOServer } from 'socket.io';
 import { GameModule } from '../core/GameModule';
@@ -69,6 +72,7 @@ export class Room {
 
     hostPlayer.isHost = true;
     hostPlayer.isReady = true; // Host is inherently ready
+    hostPlayer.avatar = normalizeAvatarId(hostPlayer.avatar);
     this.players.set(hostPlayer.id, hostPlayer);
   }
 
@@ -105,10 +109,15 @@ export class Room {
         clearTimeout(graceTimer);
         this.disconnectGraceTimers.delete(existing.id);
       }
+      const { assignedAvatar } = assignUniqueAvatarInRoom(
+        Array.from(this.players.values()),
+        player.avatar || existing.avatar,
+        existing.id
+      );
       existing.socketId = player.socketId;
       existing.isConnected = true;
       existing.nickname = player.nickname;
-      existing.avatar = player.avatar;
+      existing.avatar = assignedAvatar;
       existing.lastActiveAt = Date.now();
       existing.lastSeenAt = Date.now();
       if (existing.id === this.hostId) {
@@ -155,6 +164,14 @@ export class Room {
     }
     player.nickname = finalNickname;
 
+    // Guarantee every player in the room has a distinct character avatar
+    const { assignedAvatar } = assignUniqueAvatarInRoom(
+      Array.from(this.players.values()),
+      player.avatar,
+      player.id
+    );
+    player.avatar = assignedAvatar;
+
     const isHostPlayer = this.hostId === player.id || this.players.size === 0;
     if (isHostPlayer) {
       this.hostId = player.id;
@@ -199,6 +216,8 @@ export class Room {
           this.io.to(this.id).emit('game:ludo_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'snake-ladder') {
           this.io.to(this.id).emit('game:snake_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'monopoli') {
+          this.io.to(this.id).emit('game:monopoli_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'uno') {
           this.io.to(this.id).emit('game:uno_state', this.gameInstance.getState());
         }
@@ -456,13 +475,13 @@ export class Room {
     ];
 
     const currentNicknames = new Set(Array.from(this.players.values()).map(p => p.nickname));
-    const usedAvatars = new Set(Array.from(this.players.values()).map(p => p.avatar));
+    const usedAvatars = new Set(Array.from(this.players.values()).map(p => normalizeAvatarId(p.avatar)));
     const availablePreset =
-      BOT_PRESETS.find(p => !currentNicknames.has(p.nickname) && !usedAvatars.has(p.avatar)) ||
+      BOT_PRESETS.find(p => !currentNicknames.has(p.nickname) && !usedAvatars.has(normalizeAvatarId(p.avatar))) ||
       BOT_PRESETS.find(p => !currentNicknames.has(p.nickname));
     const botNum = this.players.size + 1;
     const nickname = availablePreset?.nickname || `Bot Warga ${botNum}`;
-    const avatar = availablePreset?.avatar || 'rara';
+    const avatar = findAvailableRoomAvatar(usedAvatars, availablePreset?.avatar);
 
     const botId = `bot_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const botPlayer: Player = {
@@ -481,11 +500,22 @@ export class Room {
     return { success: true, bot: botPlayer };
   }
 
-  public updatePlayerAvatar(playerId: string, avatar: string): boolean {
+  public updatePlayerAvatar(playerId: string, avatar: string): { success: boolean; error?: string } {
     const player = this.players.get(playerId);
-    if (!player) return false;
-    player.avatar = avatar as any;
-    return true;
+    if (!player) return { success: false, error: 'Pemain tidak ditemukan.' };
+    const requested = normalizeAvatarId(avatar);
+    const takenByHuman = Array.from(this.players.values()).find(
+      (p) => p.id !== playerId && !p.isBot && normalizeAvatarId(p.avatar) === requested
+    );
+    if (takenByHuman) {
+      return {
+        success: false,
+        error: `Karakter ini sudah digunakan oleh ${takenByHuman.nickname}. Pilih karakter lain!`,
+      };
+    }
+    const { assignedAvatar } = assignUniqueAvatarInRoom(Array.from(this.players.values()), requested, playerId);
+    player.avatar = assignedAvatar;
+    return { success: true };
   }
 
   public updatePlayerNickname(playerId: string, nickname: string): { success: boolean; error?: string } {
@@ -541,12 +571,16 @@ export class Room {
     const minTarget =
       this.settings.gameId === 'hidden-team'
         ? 6
-        : this.settings.gameId === 'impostor-desa' || this.settings.gameId === 'uno'
+        : this.settings.gameId === 'impostor-desa' ||
+          this.settings.gameId === 'uno' ||
+          this.settings.gameId === 'monopoli'
         ? 4
         : 2;
     const maxTarget =
       this.settings.gameId === 'impostor-desa' || this.settings.gameId === 'hidden-team'
         ? 6
+        : this.settings.gameId === 'monopoli'
+        ? Math.min(6, Math.max(4, this.settings.maxPlayers || 4))
         : this.settings.gameId === 'uno'
         ? Math.min(10, Math.max(4, this.settings.maxPlayers || 6))
         : this.settings.maxPlayers;
@@ -602,6 +636,13 @@ export class Room {
       }
       if (this.players.size > 10) {
         return { canStart: false, reason: 'UNO Party mendukung maksimal 10 pemain.' };
+      }
+    } else if (this.settings.gameId === 'monopoli') {
+      if (this.players.size < 4) {
+        return { canStart: false, reason: 'Monopoli Nusantara membutuhkan minimal 4 pemain (4–6 pemain) untuk memulai.' };
+      }
+      if (this.players.size > 6) {
+        return { canStart: false, reason: 'Monopoli Nusantara mendukung maksimal 6 pemain.' };
       }
     } else if (this.players.size < 2) {
       return { canStart: false, reason: 'At least 2 players are required to start.' };
@@ -932,6 +973,8 @@ export class Room {
           this.io.to(this.id).emit('game:ludo_state', this.gameInstance.getState());
         } else if (this.settings.gameId === 'snake-ladder') {
           this.io.to(this.id).emit('game:snake_state', this.gameInstance.getState());
+        } else if (this.settings.gameId === 'monopoli') {
+          this.io.to(this.id).emit('game:monopoli_state', this.gameInstance.getState());
         }
       }
       this.removePlayer(targetId);

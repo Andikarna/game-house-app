@@ -1,4 +1,4 @@
-import { SkillDefinition, SkillType, AvatarId, GameId, SnakeLink, LadderLink, EmoteDefinition, EmoteCategory, ImpostorCategory, HiddenTeamRole, MainCard } from '../types';
+import { SkillDefinition, SkillType, AvatarId, GameId, SnakeLink, LadderLink, MonopolyTileDef, MonopolyCardDef, MonopolyColorGroup, MonopolyColor, EmoteDefinition, EmoteCategory, ImpostorCategory, HiddenTeamRole, MainCard } from '../types';
 export type GameAvailabilityStatus = 'playable' | 'maintenance' | 'coming-soon';
 export declare const GAME_AVAILABILITY: Record<GameId, {
     status: GameAvailabilityStatus;
@@ -19,6 +19,18 @@ export interface AvatarOption {
 }
 export declare const PRIMARY_AVATARS: AvatarId[];
 export declare function normalizeAvatarId(avatar?: string | null): AvatarId;
+export declare function findAvailableRoomAvatar(usedAvatars: Set<string>, preferred?: string | null): AvatarId;
+export declare function assignUniqueAvatarInRoom<T extends {
+    id: string;
+    avatar: AvatarId | string;
+    isBot?: boolean;
+}>(players: T[], requestedAvatar: string | null | undefined, actorPlayerId?: string): {
+    assignedAvatar: AvatarId;
+    reassignedBots: Array<{
+        id: string;
+        avatar: AvatarId;
+    }>;
+};
 export declare const AVATAR_OPTIONS: AvatarOption[];
 export declare const SKILL_DEFINITIONS: Record<SkillType, SkillDefinition>;
 export declare const PHYSICS_CONFIG: {
@@ -113,3 +125,34 @@ export declare const UNO_COLOR_META: Record<'red' | 'blue' | 'green' | 'yellow',
     gradient: string;
     ring: string;
 }>;
+export declare function formatRupiah(amount: number, compact?: boolean): string;
+export declare const MONOPOLY_PLAYER_LIMITS: {
+    minPlayers: number;
+    maxPlayers: number;
+    defaultPlayers: number;
+    startingCashClassic: number;
+    startingCashFast: number;
+    goSalary: number;
+    jailBail: number;
+    minAuctionBid: number;
+    auctionStep: number;
+    turnDurationSeconds: number;
+    auctionDurationSeconds: number;
+    totalHouses: number;
+    totalHotels: number;
+};
+export declare const MONOPOLY_PLAYER_COLOR_META: Record<MonopolyColor, {
+    label: string;
+    hex: string;
+    light: string;
+    dark: string;
+}>;
+export declare const MONOPOLY_GROUP_META: Record<MonopolyColorGroup, {
+    label: string;
+    hex: string;
+    border: string;
+    tileIndices: number[];
+}>;
+export declare const MONOPOLY_BOARD_TILES: MonopolyTileDef[];
+export declare const MONOPOLY_CHANCE_CARDS: MonopolyCardDef[];
+export declare const MONOPOLY_COMMUNITY_CARDS: MonopolyCardDef[];

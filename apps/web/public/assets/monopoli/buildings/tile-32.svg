@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <polygon points="128,150 220,192 128,234 36,192" fill="#334155"/>
+    <polygon points="62,74 128,42 194,74 194,180 128,212 62,180" fill="#1e293b"/>
+    <polygon points="128,42 194,74 194,180 128,212" fill="#0f172a"/>
+    <polygon points="62,74 128,42 194,74 128,106" fill="#22c55e"/>
+    <!-- Warm Glowing Bistro Terraces -->
+    <polygon points="72,102 120,78 120,104 72,128" fill="#fbbf24"/>
+    <polygon points="72,138 120,114 120,140 72,164" fill="#f59e0b"/>
+    <polygon points="136,78 184,102 184,128 136,104" fill="#38bdf8"/>
+    <polygon points="136,114 184,138 184,164 136,140" fill="#0ea5e9"/>
+    <circle cx="128" cy="64" r="10" fill="#4ade80"/>
+  
+  </g>
+</svg>

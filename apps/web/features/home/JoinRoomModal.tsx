@@ -65,6 +65,10 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
           const me = res.room.players?.find((p: any) => p.socketId === activeSocket.id || p.id === (res.playerId || playerId));
           if (me) {
             setPlayerId(me.id);
+            if (me.avatar && me.avatar !== avatar) {
+              setAvatar(me.avatar);
+              addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
+            }
           } else if (res.playerId) {
             setPlayerId(res.playerId);
           }

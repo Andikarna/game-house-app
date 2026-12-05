@@ -5,6 +5,10 @@ import {
   GameId,
   SnakeLink,
   LadderLink,
+  MonopolyTileDef,
+  MonopolyCardDef,
+  MonopolyColorGroup,
+  MonopolyColor,
   EmoteDefinition, 
   EmoteId, 
   EmoteCategory, 
@@ -32,6 +36,10 @@ export const GAME_AVAILABILITY: Record<GameId, { status: GameAvailabilityStatus;
     label: 'Siap Dimainkan',
   },
   'uno': {
+    status: 'playable',
+    label: 'Siap Dimainkan',
+  },
+  'monopoli': {
     status: 'playable',
     label: 'Siap Dimainkan',
   },
@@ -77,6 +85,8 @@ export const DEFAULT_GAME_DURATION: Record<string, number> = {
   'uno-classic': 480, // 8 minutes
   'uno-stack': 420, // 7 minutes
   'uno-chaos': 420, // 7 minutes
+  'monopoli-klasik': 1800, // 30 minutes
+  'monopoli-cepat': 900, // 15 minutes
   'impostor-classic': 240, // 4 minutes
   'hidden-team-standard': 600, // 10 minutes
   'hidden-team-4r': 480, // 8 minutes
@@ -123,6 +133,75 @@ export function normalizeAvatarId(avatar?: string | null): AvatarId {
     return key as AvatarId;
   }
   return 'budi';
+}
+
+export function findAvailableRoomAvatar(
+  usedAvatars: Set<string>,
+  preferred?: string | null
+): AvatarId {
+  const pref = preferred ? normalizeAvatarId(preferred) : null;
+  if (pref && !usedAvatars.has(pref)) {
+    return pref;
+  }
+  for (const candidate of PRIMARY_AVATARS) {
+    if (!usedAvatars.has(candidate)) {
+      return candidate;
+    }
+  }
+  return pref || PRIMARY_AVATARS[0];
+}
+
+export function assignUniqueAvatarInRoom<
+  T extends { id: string; avatar: AvatarId | string; isBot?: boolean }
+>(
+  players: T[],
+  requestedAvatar: string | null | undefined,
+  actorPlayerId?: string
+): { assignedAvatar: AvatarId; reassignedBots: Array<{ id: string; avatar: AvatarId }> } {
+  const requested = normalizeAvatarId(requestedAvatar);
+  const others = players.filter((p) => p.id !== actorPlayerId);
+  const humanUsed = new Set<string>(
+    others
+      .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+      .map((p) => normalizeAvatarId(p.avatar))
+  );
+  const allUsed = new Set<string>(others.map((p) => normalizeAvatarId(p.avatar)));
+
+  let assignedAvatar: AvatarId = requested;
+  const reassignedBots: Array<{ id: string; avatar: AvatarId }> = [];
+
+  if (humanUsed.has(requested)) {
+    const freeAny = PRIMARY_AVATARS.find((id) => !allUsed.has(id));
+    if (freeAny) {
+      assignedAvatar = freeAny;
+    } else {
+      const freeHuman = PRIMARY_AVATARS.find((id) => !humanUsed.has(id));
+      assignedAvatar = freeHuman || requested;
+    }
+  }
+
+  const futureUsed = new Set<string>(
+    others
+      .filter((p) => !p.isBot && !String(p.id).startsWith('bot_'))
+      .map((p) => normalizeAvatarId(p.avatar))
+  );
+  futureUsed.add(assignedAvatar);
+
+  for (const other of others) {
+    const isBot = Boolean(other.isBot || String(other.id).startsWith('bot_'));
+    if (!isBot) continue;
+    const botAvatar = normalizeAvatarId(other.avatar);
+    if (futureUsed.has(botAvatar)) {
+      const replacement = PRIMARY_AVATARS.find((id) => !futureUsed.has(id)) || botAvatar;
+      other.avatar = replacement;
+      futureUsed.add(replacement);
+      reassignedBots.push({ id: other.id, avatar: replacement });
+    } else {
+      futureUsed.add(botAvatar);
+    }
+  }
+
+  return { assignedAvatar, reassignedBots };
 }
 
 export const AVATAR_OPTIONS: AvatarOption[] = [
@@ -974,5 +1053,469 @@ export const UNO_COLOR_META: Record<'red' | 'blue' | 'green' | 'yellow', {
     ring: 'ring-amber-300',
   },
 };
+
+// =========================================================================
+// MONOPOLI NUSANTARA (4 - 6 PLAYERS) CONSTANTS (RUPIAH ECONOMY)
+// =========================================================================
+
+export function formatRupiah(amount: number, compact: boolean = false): string {
+  const val = Math.round(Number(amount || 0));
+  const abs = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+
+  if (compact) {
+    if (abs >= 1_000_000) {
+      const jt = abs / 1_000_000;
+      const str = Number.isInteger(jt) ? String(jt) : jt.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+      return `${sign}Rp ${str}jt`;
+    }
+    if (abs >= 1_000) {
+      const rb = abs / 1_000;
+      const str = Number.isInteger(rb) ? String(rb) : rb.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+      return `${sign}Rp ${str}rb`;
+    }
+  }
+
+  return `${sign}Rp ${abs.toLocaleString('id-ID')}`;
+}
+
+export const MONOPOLY_PLAYER_LIMITS = {
+  minPlayers: 4,
+  maxPlayers: 6,
+  defaultPlayers: 4,
+  startingCashClassic: 1_500_000,
+  startingCashFast: 1_800_000,
+  goSalary: 200_000,
+  jailBail: 50_000,
+  minAuctionBid: 10_000,
+  auctionStep: 10_000,
+  turnDurationSeconds: 45,
+  auctionDurationSeconds: 12,
+  totalHouses: 32,
+  totalHotels: 12,
+};
+
+export const MONOPOLY_PLAYER_COLOR_META: Record<MonopolyColor, { label: string; hex: string; light: string; dark: string }> = {
+  red: { label: 'Merah', hex: '#ef4444', light: '#fca5a5', dark: '#991b1b' },
+  blue: { label: 'Biru', hex: '#3b82f6', light: '#93c5fd', dark: '#1e40af' },
+  green: { label: 'Hijau', hex: '#22c55e', light: '#86efac', dark: '#166534' },
+  yellow: { label: 'Kuning', hex: '#eab308', light: '#fef08a', dark: '#854d0e' },
+  purple: { label: 'Ungu', hex: '#a855f7', light: '#d8b4fe', dark: '#6b21a8' },
+  orange: { label: 'Oranye', hex: '#f97316', light: '#fdba74', dark: '#9a3412' },
+};
+
+export const MONOPOLY_GROUP_META: Record<MonopolyColorGroup, { label: string; hex: string; border: string; tileIndices: number[] }> = {
+  brown: { label: 'Cokelat', hex: '#92400e', border: '#b45309', tileIndices: [1, 3] },
+  lightblue: { label: 'Biru Muda', hex: '#38bdf8', border: '#0284c7', tileIndices: [6, 8, 9] },
+  pink: { label: 'Merah Muda', hex: '#ec4899', border: '#be185d', tileIndices: [11, 13, 14] },
+  orange: { label: 'Oranye', hex: '#f97316', border: '#c2410c', tileIndices: [16, 18, 19] },
+  red: { label: 'Merah', hex: '#ef4444', border: '#b91c1c', tileIndices: [21, 23, 24] },
+  yellow: { label: 'Kuning', hex: '#eab308', border: '#a16207', tileIndices: [26, 27, 29] },
+  green: { label: 'Hijau', hex: '#16a34a', border: '#15803d', tileIndices: [31, 32, 34] },
+  darkblue: { label: 'Biru Tua', hex: '#1d4ed8', border: '#1e3a8a', tileIndices: [37, 39] },
+};
+
+export const MONOPOLY_BOARD_TILES: MonopolyTileDef[] = [
+  { index: 0, name: 'START (GO)', shortName: 'START', cityBadge: '🏁', subtitle: 'Gaji Rp 200rb', type: 'go' },
+  {
+    index: 1,
+    name: 'Blok M',
+    shortName: 'Blok M',
+    cityBadge: '🛍️',
+    subtitle: 'Jakarta Selatan',
+    type: 'property',
+    group: 'brown',
+    price: 60_000,
+    mortgageValue: 30_000,
+    houseCost: 50_000,
+    rent: [2_000, 10_000, 30_000, 90_000, 160_000, 250_000],
+  },
+  { index: 2, name: 'Dana Umum', shortName: 'Dana Umum', cityBadge: '📦', type: 'community' },
+  {
+    index: 3,
+    name: 'Pasar Baru',
+    shortName: 'Ps. Baru',
+    cityBadge: '🏮',
+    subtitle: 'Jakarta Pusat',
+    type: 'property',
+    group: 'brown',
+    price: 60_000,
+    mortgageValue: 30_000,
+    houseCost: 50_000,
+    rent: [4_000, 20_000, 60_000, 180_000, 320_000, 450_000],
+  },
+  { index: 4, name: 'Pajak Penghasilan', shortName: 'Pajak', cityBadge: '💸', type: 'tax', taxAmount: 200_000 },
+  {
+    index: 5,
+    name: 'Stasiun Gambir',
+    shortName: 'St. Gambir',
+    cityBadge: '🚂',
+    subtitle: 'Kereta Jakarta',
+    type: 'railroad',
+    price: 200_000,
+    mortgageValue: 100_000,
+    rent: [25_000, 50_000, 100_000, 200_000],
+  },
+  {
+    index: 6,
+    name: 'Kemang',
+    shortName: 'Kemang',
+    cityBadge: '☕',
+    subtitle: 'Jakarta Selatan',
+    type: 'property',
+    group: 'lightblue',
+    price: 100_000,
+    mortgageValue: 50_000,
+    houseCost: 50_000,
+    rent: [6_000, 30_000, 90_000, 270_000, 400_000, 550_000],
+  },
+  { index: 7, name: 'Kesempatan', shortName: 'Kesempatan', cityBadge: '❓', type: 'chance' },
+  {
+    index: 8,
+    name: 'Menteng',
+    shortName: 'Menteng',
+    cityBadge: '🌳',
+    subtitle: 'Jakarta Pusat',
+    type: 'property',
+    group: 'lightblue',
+    price: 100_000,
+    mortgageValue: 50_000,
+    houseCost: 50_000,
+    rent: [6_000, 30_000, 90_000, 270_000, 400_000, 550_000],
+  },
+  {
+    index: 9,
+    name: 'Cikini',
+    shortName: 'Cikini',
+    cityBadge: '🎭',
+    subtitle: 'Jakarta Pusat',
+    type: 'property',
+    group: 'lightblue',
+    price: 120_000,
+    mortgageValue: 60_000,
+    houseCost: 50_000,
+    rent: [8_000, 40_000, 100_000, 300_000, 450_000, 600_000],
+  },
+  { index: 10, name: 'Penjara / Lewat', shortName: 'Penjara', cityBadge: '🔒', type: 'jail' },
+  {
+    index: 11,
+    name: 'Dago Bandung',
+    shortName: 'Dago',
+    cityBadge: '⛰️',
+    subtitle: 'Bandung',
+    type: 'property',
+    group: 'pink',
+    price: 140_000,
+    mortgageValue: 70_000,
+    houseCost: 100_000,
+    rent: [10_000, 50_000, 150_000, 450_000, 625_000, 750_000],
+  },
+  {
+    index: 12,
+    name: 'PLN Listrik',
+    shortName: 'PLN',
+    cityBadge: '⚡',
+    subtitle: 'Utilitas Negara',
+    type: 'utility',
+    price: 150_000,
+    mortgageValue: 75_000,
+  },
+  {
+    index: 13,
+    name: 'Jalan Braga',
+    shortName: 'Braga',
+    cityBadge: '🏛️',
+    subtitle: 'Bandung',
+    type: 'property',
+    group: 'pink',
+    price: 140_000,
+    mortgageValue: 70_000,
+    houseCost: 100_000,
+    rent: [10_000, 50_000, 150_000, 450_000, 625_000, 750_000],
+  },
+  {
+    index: 14,
+    name: 'Cihampelas',
+    shortName: 'Cihampelas',
+    cityBadge: '🧥',
+    subtitle: 'Bandung',
+    type: 'property',
+    group: 'pink',
+    price: 160_000,
+    mortgageValue: 80_000,
+    houseCost: 100_000,
+    rent: [12_000, 60_000, 180_000, 500_000, 700_000, 900_000],
+  },
+  {
+    index: 15,
+    name: 'Stasiun Tugu',
+    shortName: 'St. Tugu',
+    cityBadge: '🚂',
+    subtitle: 'Kereta Yogya',
+    type: 'railroad',
+    price: 200_000,
+    mortgageValue: 100_000,
+    rent: [25_000, 50_000, 100_000, 200_000],
+  },
+  {
+    index: 16,
+    name: 'Malioboro',
+    shortName: 'Malioboro',
+    cityBadge: '🏮',
+    subtitle: 'Yogyakarta',
+    type: 'property',
+    group: 'orange',
+    price: 180_000,
+    mortgageValue: 90_000,
+    houseCost: 100_000,
+    rent: [14_000, 70_000, 200_000, 550_000, 750_000, 950_000],
+  },
+  { index: 17, name: 'Dana Umum', shortName: 'Dana Umum', cityBadge: '📦', type: 'community' },
+  {
+    index: 18,
+    name: 'Prawirotaman',
+    shortName: 'Prawiro',
+    cityBadge: '🎨',
+    subtitle: 'Yogyakarta',
+    type: 'property',
+    group: 'orange',
+    price: 180_000,
+    mortgageValue: 90_000,
+    houseCost: 100_000,
+    rent: [14_000, 70_000, 200_000, 550_000, 750_000, 950_000],
+  },
+  {
+    index: 19,
+    name: 'Keraton Yogya',
+    shortName: 'Keraton',
+    cityBadge: '👑',
+    subtitle: 'Yogyakarta',
+    type: 'property',
+    group: 'orange',
+    price: 200_000,
+    mortgageValue: 100_000,
+    houseCost: 100_000,
+    rent: [16_000, 80_000, 220_000, 600_000, 800_000, 1_000_000],
+  },
+  { index: 20, name: 'Parkir Bebas', shortName: 'Parkir', cityBadge: '🅿️', type: 'free-parking' },
+  {
+    index: 21,
+    name: 'Tunjungan',
+    shortName: 'Tunjungan',
+    cityBadge: '🌆',
+    subtitle: 'Surabaya',
+    type: 'property',
+    group: 'red',
+    price: 220_000,
+    mortgageValue: 110_000,
+    houseCost: 150_000,
+    rent: [18_000, 90_000, 250_000, 700_000, 875_000, 1_050_000],
+  },
+  { index: 22, name: 'Kesempatan', shortName: 'Kesempatan', cityBadge: '❓', type: 'chance' },
+  {
+    index: 23,
+    name: 'Pakuwon',
+    shortName: 'Pakuwon',
+    cityBadge: '🏢',
+    subtitle: 'Surabaya',
+    type: 'property',
+    group: 'red',
+    price: 220_000,
+    mortgageValue: 110_000,
+    houseCost: 150_000,
+    rent: [18_000, 90_000, 250_000, 700_000, 875_000, 1_050_000],
+  },
+  {
+    index: 24,
+    name: 'Gubeng Raya',
+    shortName: 'Gubeng',
+    cityBadge: '🌉',
+    subtitle: 'Surabaya',
+    type: 'property',
+    group: 'red',
+    price: 240_000,
+    mortgageValue: 120_000,
+    houseCost: 150_000,
+    rent: [20_000, 100_000, 300_000, 750_000, 925_000, 1_100_000],
+  },
+  {
+    index: 25,
+    name: 'Stasiun Gubeng',
+    shortName: 'St. Gubeng',
+    cityBadge: '🚂',
+    subtitle: 'Kereta Surabaya',
+    type: 'railroad',
+    price: 200_000,
+    mortgageValue: 100_000,
+    rent: [25_000, 50_000, 100_000, 200_000],
+  },
+  {
+    index: 26,
+    name: 'Seminyak',
+    shortName: 'Seminyak',
+    cityBadge: '🏖️',
+    subtitle: 'Bali',
+    type: 'property',
+    group: 'yellow',
+    price: 260_000,
+    mortgageValue: 130_000,
+    houseCost: 150_000,
+    rent: [22_000, 110_000, 330_000, 800_000, 975_000, 1_150_000],
+  },
+  {
+    index: 27,
+    name: 'Canggu Bali',
+    shortName: 'Canggu',
+    cityBadge: '🏄',
+    subtitle: 'Bali',
+    type: 'property',
+    group: 'yellow',
+    price: 260_000,
+    mortgageValue: 130_000,
+    houseCost: 150_000,
+    rent: [22_000, 110_000, 330_000, 800_000, 975_000, 1_150_000],
+  },
+  {
+    index: 28,
+    name: 'PDAM Air',
+    shortName: 'PDAM',
+    cityBadge: '💧',
+    subtitle: 'Utilitas Negara',
+    type: 'utility',
+    price: 150_000,
+    mortgageValue: 75_000,
+  },
+  {
+    index: 29,
+    name: 'Ubud Bali',
+    shortName: 'Ubud',
+    cityBadge: '🌴',
+    subtitle: 'Bali',
+    type: 'property',
+    group: 'yellow',
+    price: 280_000,
+    mortgageValue: 140_000,
+    houseCost: 150_000,
+    rent: [24_000, 120_000, 360_000, 850_000, 1_025_000, 1_200_000],
+  },
+  { index: 30, name: 'Masuk Penjara', shortName: 'Ke Penjara', cityBadge: '🚓', type: 'go-to-jail' },
+  {
+    index: 31,
+    name: 'Kuningan',
+    shortName: 'Kuningan',
+    cityBadge: '🏙️',
+    subtitle: 'Jakarta Selatan',
+    type: 'property',
+    group: 'green',
+    price: 300_000,
+    mortgageValue: 150_000,
+    houseCost: 200_000,
+    rent: [26_000, 130_000, 390_000, 900_000, 1_100_000, 1_275_000],
+  },
+  {
+    index: 32,
+    name: 'Senopati',
+    shortName: 'Senopati',
+    cityBadge: '🍽️',
+    subtitle: 'Jakarta Selatan',
+    type: 'property',
+    group: 'green',
+    price: 300_000,
+    mortgageValue: 150_000,
+    houseCost: 200_000,
+    rent: [26_000, 130_000, 390_000, 900_000, 1_100_000, 1_275_000],
+  },
+  { index: 33, name: 'Dana Umum', shortName: 'Dana Umum', cityBadge: '📦', type: 'community' },
+  {
+    index: 34,
+    name: 'SCBD Sudirman',
+    shortName: 'SCBD',
+    cityBadge: '🏦',
+    subtitle: 'Distrik Bisnis',
+    type: 'property',
+    group: 'green',
+    price: 320_000,
+    mortgageValue: 160_000,
+    houseCost: 200_000,
+    rent: [28_000, 150_000, 450_000, 1_000_000, 1_200_000, 1_400_000],
+  },
+  {
+    index: 35,
+    name: 'Stasiun Senen',
+    shortName: 'St. Senen',
+    cityBadge: '🚂',
+    subtitle: 'Kereta Jakarta',
+    type: 'railroad',
+    price: 200_000,
+    mortgageValue: 100_000,
+    rent: [25_000, 50_000, 100_000, 200_000],
+  },
+  { index: 36, name: 'Kesempatan', shortName: 'Kesempatan', cityBadge: '❓', type: 'chance' },
+  {
+    index: 37,
+    name: 'Pondok Indah',
+    shortName: 'Pd. Indah',
+    cityBadge: '🏡',
+    subtitle: 'Kawasan Elite',
+    type: 'property',
+    group: 'darkblue',
+    price: 350_000,
+    mortgageValue: 175_000,
+    houseCost: 200_000,
+    rent: [35_000, 175_000, 500_000, 1_100_000, 1_300_000, 1_500_000],
+  },
+  { index: 38, name: 'Pajak Mewah', shortName: 'Pajak Mewah', cityBadge: '💎', type: 'tax', taxAmount: 100_000 },
+  {
+    index: 39,
+    name: 'Bundaran HI',
+    shortName: 'Bundaran HI',
+    cityBadge: '⛲',
+    subtitle: 'Ikon Jakarta',
+    type: 'property',
+    group: 'darkblue',
+    price: 400_000,
+    mortgageValue: 200_000,
+    houseCost: 200_000,
+    rent: [50_000, 200_000, 600_000, 1_400_000, 1_700_000, 2_000_000],
+  },
+];
+
+export const MONOPOLY_CHANCE_CARDS: MonopolyCardDef[] = [
+  { id: 'ch-1', deck: 'chance', title: 'Maju ke START', description: 'Langsung maju ke petak START dan terima gaji Rp 200.000!', effect: 'move_to', targetTile: 0 },
+  { id: 'ch-2', deck: 'chance', title: 'Wisata ke Bundaran HI', description: 'Maju langsung menuju Bundaran HI!', effect: 'move_to', targetTile: 39 },
+  { id: 'ch-3', deck: 'chance', title: 'Rapat Bisnis di SCBD', description: 'Maju ke SCBD Sudirman. Jika melewati START, terima Rp 200.000.', effect: 'move_to', targetTile: 34 },
+  { id: 'ch-4', deck: 'chance', title: 'Liburan ke Dago Bandung', description: 'Maju ke Dago Bandung. Jika melewati START, terima Rp 200.000.', effect: 'move_to', targetTile: 11 },
+  { id: 'ch-5', deck: 'chance', title: 'Ekspres ke Stasiun Terdekat', description: 'Maju ke Stasiun terdekat! Jika sudah dimiliki, bayar sewa 2x lipat.', effect: 'move_nearest_railroad' },
+  { id: 'ch-6', deck: 'chance', title: 'Cek Utilitas Terdekat', description: 'Maju ke PLN/PDAM terdekat. Jika dimiliki, bayar 10x angka dadu (× Rp 1.000)!', effect: 'move_nearest_utility' },
+  { id: 'ch-7', deck: 'chance', title: 'Dividen Saham Bank', description: 'Bank membayar dividen sebesar Rp 50.000 kepada Anda.', effect: 'gain_cash', amount: 50_000 },
+  { id: 'ch-8', deck: 'chance', title: 'Kartu Bebas Penjara', description: 'Simpan kartu ini untuk keluar dari penjara secara gratis atau dijual.', effect: 'jail_free' },
+  { id: 'ch-9', deck: 'chance', title: 'Salah Arah!', description: 'Mundur 3 petak ke belakang.', effect: 'move_back', amount: 3 },
+  { id: 'ch-10', deck: 'chance', title: 'Masuk Penjara!', description: 'Langsung masuk Penjara tanpa melewati START dan tanpa Rp 200.000.', effect: 'go_to_jail' },
+  { id: 'ch-11', deck: 'chance', title: 'Renovasi Properti', description: 'Bayar biaya perbaikan: Rp 25.000 per Rumah dan Rp 100.000 per Hotel.', effect: 'repairs', perHouse: 25_000, perHotel: 100_000 },
+  { id: 'ch-12', deck: 'chance', title: 'Tilang Ngebut', description: 'Bayar denda tilang sebesar Rp 15.000.', effect: 'pay_cash', amount: 15_000 },
+  { id: 'ch-13', deck: 'chance', title: 'Perjalanan Stasiun Gambir', description: 'Maju ke Stasiun Gambir. Jika melewati START, terima Rp 200.000.', effect: 'move_to', targetTile: 5 },
+  { id: 'ch-14', deck: 'chance', title: 'Ketua Asosiasi Kota', description: 'Anda terpilih sebagai ketua! Bayar Rp 50.000 kepada setiap pemain aktif.', effect: 'pay_each_player', amount: 50_000 },
+  { id: 'ch-15', deck: 'chance', title: 'Investasi Properti Matang', description: 'Hasil investasi cair! Terima Rp 150.000 dari Bank.', effect: 'gain_cash', amount: 150_000 },
+  { id: 'ch-16', deck: 'chance', title: 'Kartu Bebas Biaya Denda', description: 'Simpan kartu ini untuk membebaskan diri 1× dari pajak, tilang, atau denda!', effect: 'fine_free' },
+];
+
+export const MONOPOLY_COMMUNITY_CARDS: MonopolyCardDef[] = [
+  { id: 'cc-1', deck: 'community', title: 'Maju ke START', description: 'Langsung menuju START dan kumpulkan Rp 200.000!', effect: 'move_to', targetTile: 0 },
+  { id: 'cc-2', deck: 'community', title: 'Kesalahan Pembukuan Bank', description: 'Bank salah transfer menguntungkan Anda! Terima Rp 200.000.', effect: 'gain_cash', amount: 200_000 },
+  { id: 'cc-3', deck: 'community', title: 'Biaya Dokter', description: 'Bayar tagihan pemeriksaan dokter sebesar Rp 50.000.', effect: 'pay_cash', amount: 50_000 },
+  { id: 'cc-4', deck: 'community', title: 'Penjualan Saham', description: 'Dari penjualan saham Anda mendapat Rp 50.000.', effect: 'gain_cash', amount: 50_000 },
+  { id: 'cc-5', deck: 'community', title: 'Kartu Bebas Penjara', description: 'Bebas keluar penjara kapan saja tanpa membayar denda.', effect: 'jail_free' },
+  { id: 'cc-6', deck: 'community', title: 'Sidak Pajak — Masuk Penjara!', description: 'Masuk Penjara langsung! Tidak melewati START.', effect: 'go_to_jail' },
+  { id: 'cc-7', deck: 'community', title: 'Ulang Tahun Anda!', description: 'Kumpulkan hadiah Rp 10.000 dari setiap pemain aktif!', effect: 'collect_each_player', amount: 10_000 },
+  { id: 'cc-8', deck: 'community', title: 'Dana Liburan Cair', description: 'Tabungan liburan jatuh tempo! Terima Rp 100.000.', effect: 'gain_cash', amount: 100_000 },
+  { id: 'cc-9', deck: 'community', title: 'Restitusi Pajak', description: 'Pengembalian kelebihan pajak! Terima Rp 20.000.', effect: 'gain_cash', amount: 20_000 },
+  { id: 'cc-10', deck: 'community', title: 'Asuransi Jiwa Cair', description: 'Asuransi jiwa jatuh tempo! Terima Rp 100.000.', effect: 'gain_cash', amount: 100_000 },
+  { id: 'cc-11', deck: 'community', title: 'Tagihan Rumah Sakit', description: 'Bayar biaya perawatan rumah sakit sebesar Rp 100.000.', effect: 'pay_cash', amount: 100_000 },
+  { id: 'cc-12', deck: 'community', title: 'Biaya Sekolah', description: 'Bayar uang pendidikan sebesar Rp 50.000.', effect: 'pay_cash', amount: 50_000 },
+  { id: 'cc-13', deck: 'community', title: 'Jasa Konsultasi', description: 'Terima bayaran konsultasi sebesar Rp 25.000.', effect: 'gain_cash', amount: 25_000 },
+  { id: 'cc-14', deck: 'community', title: 'Perbaikan Jalan Lingkungan', description: 'Bayar iuran jalan: Rp 40.000 per Rumah dan Rp 115.000 per Hotel.', effect: 'repairs', perHouse: 40_000, perHotel: 115_000 },
+  { id: 'cc-15', deck: 'community', title: 'Kartu Bebas Biaya Denda', description: 'Simpan kartu ini untuk membebaskan diri 1× dari pajak, biaya denda, atau sanksi bank!', effect: 'fine_free' },
+  { id: 'cc-16', deck: 'community', title: 'Warisan Keluarga', description: 'Anda menerima warisan sebesar Rp 100.000.', effect: 'gain_cash', amount: 100_000 },
+];
 
 

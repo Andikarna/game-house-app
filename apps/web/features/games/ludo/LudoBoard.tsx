@@ -5,10 +5,13 @@ import {
   LudoColor,
   LudoToken,
   AvatarId,
+  ActiveEmoteEvent,
+  EMOTE_LIST,
 } from '@gamehouse/shared';
 import { Star, Crown, RotateCcw, Sparkles } from 'lucide-react';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { useGameStore } from '../../../stores/useGameStore';
+import { useEmoteStore } from '../../../stores/useEmoteStore';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 
 interface LudoBoardProps {
@@ -508,10 +511,12 @@ interface ActiveBaseChat {
 
 const BaseSpeechBubble: React.FC<{
   chat: ActiveBaseChat | null;
+  emote?: ActiveEmoteEvent | null;
   color: LudoColor;
   boardRotationDeg: number;
   onDismiss?: () => void;
-}> = ({ chat, color, boardRotationDeg, onDismiss }) => {
+  onDismissEmote?: () => void;
+}> = ({ chat, emote, color, boardRotationDeg, onDismiss, onDismissEmote }) => {
   const colorStyles: Record<LudoColor, { border: string; text: string; glow: string; tailBorder: string }> = {
     red: { border: 'border-red-500', text: 'text-red-400', glow: 'shadow-red-500/40', tailBorder: 'border-red-500' },
     blue: { border: 'border-blue-500', text: 'text-blue-400', glow: 'shadow-blue-500/40', tailBorder: 'border-blue-500' },
@@ -522,13 +527,45 @@ const BaseSpeechBubble: React.FC<{
   };
 
   const style = colorStyles[color] || colorStyles.red;
+  const emoteMeta = emote ? EMOTE_LIST.find((e) => e.id === emote.emoteId) || EMOTE_LIST[0] : null;
 
   return (
     <div className="flex items-center justify-center pointer-events-none">
       <div
-        className="transition-transform duration-700 ease-out flex items-center justify-center pointer-events-auto"
+        className="transition-transform duration-700 ease-out flex flex-col items-center justify-center gap-1 pointer-events-auto"
         style={{ transform: `rotate(${-boardRotationDeg}deg)` }}
       >
+        <AnimatePresence>
+          {emote && emoteMeta && (
+            <motion.div
+              key={emote.id}
+              initial={{ scale: 0.3, opacity: 0, y: 12 }}
+              animate={{ scale: [0.65, 1.08, 1], opacity: 1, y: 0 }}
+              exit={{ scale: 0.25, opacity: 0, y: -10 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 22 }}
+              onClick={onDismissEmote}
+              className="relative select-none cursor-pointer"
+              title={emoteMeta.label}
+            >
+              <div className={`px-2.5 py-1.5 rounded-2xl bg-slate-950/95 border-2 ${style.border} shadow-2xl ${style.glow} backdrop-blur-md flex flex-col items-center gap-0.5`}>
+                <motion.img
+                  src={emoteMeta.image}
+                  alt={emoteMeta.label}
+                  animate={{ rotate: [0, -7, 7, 0] }}
+                  transition={{ duration: 0.65, ease: 'easeOut' }}
+                  className="w-10 h-10 sm:w-12 sm:h-12 object-contain drop-shadow"
+                />
+                <span className="text-[9px] font-black text-amber-300 whitespace-nowrap">
+                  {emoteMeta.label}
+                </span>
+                {!chat && (
+                  <div className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-slate-950 border-r-2 border-b-2 ${style.tailBorder} rotate-45`} />
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AnimatePresence>
           {chat && (
             <motion.div
@@ -610,8 +647,25 @@ function useBoardEngine(
   const [isBoardShaking, setIsBoardShaking] = useState(false);
   const [finishCelebrate, setFinishCelebrate] = useState<{ color: LudoColor; id: number } | null>(null);
 
-  // Base Speech Bubbles State
+  // Base Speech Bubbles State (Chat + Emote per color base)
   const { chatMessages } = useGameStore();
+  const activeEmotes = useEmoteStore((s) => s.activeEmotes);
+  const removeEmote = useEmoteStore((s) => s.removeEmote);
+  const activeBaseEmotes = React.useMemo(() => {
+    const map: Record<LudoColor, ActiveEmoteEvent | null> = {
+      red: null,
+      blue: null,
+      purple: null,
+      green: null,
+      yellow: null,
+      orange: null,
+    };
+    for (const ev of activeEmotes) {
+      const pColor = gameState.players[ev.playerId]?.color;
+      if (pColor) map[pColor] = ev;
+    }
+    return map;
+  }, [activeEmotes, gameState.players]);
   const [activeBaseChats, setActiveBaseChats] = useState<Record<LudoColor, ActiveBaseChat | null>>({
     red: null,
     blue: null,
@@ -898,7 +952,9 @@ function useBoardEngine(
     isBoardShaking,
     finishCelebrate,
     activeBaseChats,
+    activeBaseEmotes,
     handleDismissChat,
+    handleDismissEmote: removeEmote,
   };
 }
 
@@ -1168,7 +1224,9 @@ const LudoHexBoard: React.FC<LudoBoardProps> = ({
     isBoardShaking,
     finishCelebrate,
     activeBaseChats,
+    activeBaseEmotes,
     handleDismissChat,
+    handleDismissEmote,
   } = useBoardEngine(gameState, myPlayerId, onSelectToken, getTokenCoordinate);
 
   const [povMode, setPovMode] = useState<'player' | 'global'>('player');
@@ -1353,9 +1411,11 @@ const LudoHexBoard: React.FC<LudoBoardProps> = ({
                 >
                   <BaseSpeechBubble
                     chat={activeBaseChats[color]}
+                    emote={activeBaseEmotes[color]}
                     color={color}
                     boardRotationDeg={boardRotationDeg}
                     onDismiss={() => handleDismissChat(color)}
+                    onDismissEmote={() => activeBaseEmotes[color] && handleDismissEmote(activeBaseEmotes[color]!.id)}
                   />
                 </div>
               </React.Fragment>
@@ -1571,7 +1631,9 @@ const LudoSquareBoard: React.FC<LudoBoardProps> = ({
     isBoardShaking,
     finishCelebrate,
     activeBaseChats,
+    activeBaseEmotes,
     handleDismissChat,
+    handleDismissEmote,
   } = useBoardEngine(gameState, myPlayerId, onSelectToken, getTokenCoordinateSquare);
 
   const [povMode, setPovMode] = useState<'player' | 'global'>('player');
@@ -1708,9 +1770,11 @@ const LudoSquareBoard: React.FC<LudoBoardProps> = ({
                 >
                   <BaseSpeechBubble
                     chat={activeBaseChats[color]}
+                    emote={activeBaseEmotes[color]}
                     color={color}
                     boardRotationDeg={boardRotationDeg}
                     onDismiss={() => handleDismissChat(color)}
+                    onDismissEmote={() => activeBaseEmotes[color] && handleDismissEmote(activeBaseEmotes[color]!.id)}
                   />
                 </div>
               </React.Fragment>

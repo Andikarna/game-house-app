@@ -191,6 +191,13 @@ class PollingSocket {
           this.lastRoomStateStr = JSON.stringify(data.room);
           this.emitInternal('room:updated', data.room);
           if (this.isUnoRoom) unoRealtime.broadcast({ type: 'room', room: data.room, senderId: playerId });
+          if (typeof callback === 'function') callback({ success: true, room: data.room });
+        } else {
+          if (typeof callback === 'function') {
+            callback({ success: false, error: data.error || 'Karakter sudah digunakan pemain lain.' });
+          } else if (data.error) {
+            this.emitInternal('error:message', data.error);
+          }
         }
         return;
       }
@@ -346,6 +353,8 @@ class PollingSocket {
           this.emitInternal('game:ludo_state', data.gameState);
           if (data.gameState.gameId === 'snake-ladder') {
             this.emitInternal('game:snake_state', data.gameState);
+          } else if (data.gameState.gameId === 'monopoli') {
+            this.emitInternal('game:monopoli_state', data.gameState);
           } else if (data.gameState.gameId === 'uno') {
             this.emitInternal('game:uno_state', data.gameState);
             this.attachUnoRealtime(roomCode);
@@ -397,7 +406,24 @@ class PollingSocket {
           payload?.action === 'call-uno' ||
           payload?.action === 'catch-uno' ||
           payload?.action === 'pass-turn';
-        const isTurnGame = isLudoAction || isUnoAction;
+        const isMonopolyAction =
+          payload?.action === 'pay-jail-bail' ||
+          payload?.action === 'use-jail-card' ||
+          payload?.action === 'buy-property' ||
+          payload?.action === 'start-auction' ||
+          payload?.action === 'auction-bid' ||
+          payload?.action === 'auction-pass' ||
+          payload?.action === 'build-house' ||
+          payload?.action === 'sell-house' ||
+          payload?.action === 'mortgage-property' ||
+          payload?.action === 'unmortgage-property' ||
+          payload?.action === 'propose-trade' ||
+          payload?.action === 'respond-trade' ||
+          payload?.action === 'cancel-trade' ||
+          payload?.action === 'pay-debt' ||
+          payload?.action === 'declare-bankruptcy' ||
+          payload?.action === 'end-turn';
+        const isTurnGame = isLudoAction || isUnoAction || isMonopolyAction;
         const actionName = 'input';
         this.inFlightActionCount++;
         if (isTurnGame && this.lastGameStateVersion > 0) {
@@ -448,6 +474,9 @@ class PollingSocket {
               this.emitInternal('game:ludo_state', data.gameState);
             } else if (data.gameState.gameId === 'snake-ladder') {
               this.emitInternal('game:snake_state', data.gameState);
+              this.emitInternal('game:state', data.gameState);
+            } else if (data.gameState.gameId === 'monopoli') {
+              this.emitInternal('game:monopoli_state', data.gameState);
               this.emitInternal('game:state', data.gameState);
             } else if (data.gameState.gameId === 'uno') {
               this.emitInternal('game:uno_state', data.gameState);
@@ -916,6 +945,9 @@ class PollingSocket {
               this.emitInternal('game:ludo_state', data.gameState);
             } else if (room.settings.gameId === 'snake-ladder') {
               this.emitInternal('game:snake_state', data.gameState);
+              this.emitInternal('game:state', data.gameState);
+            } else if (room.settings.gameId === 'monopoli') {
+              this.emitInternal('game:monopoli_state', data.gameState);
               this.emitInternal('game:state', data.gameState);
             } else if (room.settings.gameId === 'uno') {
               this.emitInternal('game:uno_state', data.gameState);

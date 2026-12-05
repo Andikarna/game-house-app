@@ -105,4 +105,43 @@ describe('Room Lifecycle & Joining Verification', () => {
     assert.strictEqual(rejoin.player?.id, 'p_fixed_host');
     assert.strictEqual(room.players.size, 1, 'Player count should remain 1 on rejoin');
   });
+
+  it('enforces strictly unique character avatars for all humans and bots entering any room', () => {
+    const room = roomManager.createRoom(
+      'socket_uniq_1',
+      { nickname: 'HostUniq', avatar: 'budi' },
+      {
+        name: 'Unique Char Room',
+        gameId: 'monopoli',
+        gameMode: 'monopoli-klasik',
+        maxPlayers: 6,
+        durationSeconds: 1800,
+        isPrivate: false,
+      }
+    );
+
+    // 3 more humans all try entering with 'budi'
+    const j2 = roomManager.joinRoom('socket_uniq_2', room.code, { nickname: 'P2', avatar: 'budi' });
+    const j3 = roomManager.joinRoom('socket_uniq_3', room.code, { nickname: 'P3', avatar: 'budi' });
+    const j4 = roomManager.joinRoom('socket_uniq_4', room.code, { nickname: 'P4', avatar: 'climber-red' as any });
+    assert.strictEqual(j2.success, true);
+    assert.strictEqual(j3.success, true);
+    assert.strictEqual(j4.success, true);
+
+    // Fill remaining 2 slots with bots
+    room.fillBots();
+    const allAvatars = Array.from(room.players.values()).map((p) => p.avatar);
+    assert.strictEqual(room.players.size, 6);
+    assert.strictEqual(new Set(allAvatars).size, 6, 'Every player & bot must have a unique character avatar');
+
+    // Switching P2's avatar to host's 'budi' must be rejected cleanly
+    const badSwitch = room.updatePlayerAvatar(j2.player!.id, 'budi');
+    assert.strictEqual(badSwitch.success, false);
+
+    // Switching P2's avatar to a free character succeeds
+    const goodSwitch = room.updatePlayerAvatar(j2.player!.id, 'luna');
+    assert.strictEqual(goodSwitch.success, true);
+    const avatarsAfterSwitch = Array.from(room.players.values()).map((p) => p.avatar);
+    assert.strictEqual(new Set(avatarsAfterSwitch).size, 6);
+  });
 });

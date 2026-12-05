@@ -18,12 +18,15 @@ export async function POST(req: Request) {
     const isLudo = gameId === 'ludo';
     const isSnakeLadder = gameId === 'snake-ladder';
     const isUno = gameId === 'uno';
+    const isMonopoly = gameId === 'monopoli';
     const maxPlayers = isHiddenTeam
       ? 6
       : isImpostor
       ? Math.min(6, Math.max(4, Number(body.maxPlayers || 6)))
       : isUno
       ? Math.min(10, Math.max(4, Number(body.maxPlayers || body.settings?.maxPlayers || 6)))
+      : isMonopoly
+      ? Math.min(6, Math.max(4, Number(body.maxPlayers || body.settings?.maxPlayers || 4)))
       : isLudo
       ? Number(body.maxPlayers || body.settings?.maxPlayers || 4) > 4
         ? 6
@@ -34,9 +37,15 @@ export async function POST(req: Request) {
     const roomName =
       body.roomName ||
       body.settings?.name ||
-      (isHiddenTeam ? `${nickname}'s Council` : isUno ? `${nickname}'s UNO Party` : `${nickname}'s Arena`);
+      (isHiddenTeam
+        ? `${nickname}'s Council`
+        : isUno
+        ? `${nickname}'s UNO Party`
+        : isMonopoly
+        ? `${nickname}'s Monopoli`
+        : `${nickname}'s Arena`);
     const durationSeconds = Number(
-      body.durationSeconds || body.settings?.durationSeconds || (isHiddenTeam ? 600 : isUno ? 480 : 180)
+      body.durationSeconds || body.settings?.durationSeconds || (isHiddenTeam ? 600 : isUno ? 480 : isMonopoly ? 1800 : 180)
     );
 
     if (!nickname || nickname.length < 2) {

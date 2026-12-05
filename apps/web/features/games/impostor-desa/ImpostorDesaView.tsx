@@ -13,6 +13,8 @@ import { ResultScreen } from './components/ResultScreen';
 import { ImpostorPublicGameState } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { MusicControl } from '../../../components/audio/MusicControl';
+import { EmotePicker } from '../../../components/emotes/EmotePicker';
+import { FloatingEmoteLayer } from '../../../components/emotes/FloatingEmoteLayer';
 import { Copy, Check, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -228,6 +230,8 @@ export const ImpostorDesaView: React.FC = () => {
           />
         )}
       </main>
+      <FloatingEmoteLayer />
+      <EmotePicker buttonPosition="bottom-left" />
     </VillageBackground>
   );
 };

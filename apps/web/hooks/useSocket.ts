@@ -149,6 +149,10 @@ export function useSocket() {
         setGameState(state);
       });
 
+      targetSocket.on('game:monopoli_state', (state: any) => {
+        setGameState(state);
+      });
+
       targetSocket.on('game:finished', (results: any) => {
         setGameResults(results);
         // Snake-Ladder delays victory fanfare until the winning pawn stops on tile 100

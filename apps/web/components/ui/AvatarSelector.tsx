@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { AvatarId, AVATAR_OPTIONS, PRIMARY_AVATARS, normalizeAvatarId, AvatarOption } from '@gamehouse/shared';
-import { Check } from 'lucide-react';
+import { Check, Lock } from 'lucide-react';
 
 interface AvatarSelectorProps {
   selected: AvatarId;
   onSelect: (avatar: AvatarId) => void;
   showDetails?: boolean;
+  disabledAvatars?: AvatarId[];
+  takenByMap?: Partial<Record<AvatarId, string>>;
 }
 
 export const ClimberAvatarIcon: React.FC<{ 
@@ -91,10 +93,13 @@ export const ClimberAvatarIcon: React.FC<{
 export const AvatarSelector: React.FC<AvatarSelectorProps> = ({ 
   selected, 
   onSelect,
-  showDetails = true 
+  showDetails = true,
+  disabledAvatars = [],
+  takenByMap = {},
 }) => {
   const normSelected = normalizeAvatarId(selected);
   const selectedMeta = AVATAR_OPTIONS.find(a => a.id === normSelected) || AVATAR_OPTIONS[0];
+  const disabledSet = new Set(disabledAvatars.map((id) => normalizeAvatarId(id)));
 
   const primaryOptions = PRIMARY_AVATARS.map(id => 
     AVATAR_OPTIONS.find(opt => opt.id === id) || AVATAR_OPTIONS[0]
@@ -106,15 +111,21 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({
       <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-56 sm:max-h-none overflow-y-auto pr-0.5 pt-1">
         {primaryOptions.map((item) => {
           const isSelected = normSelected === item.id;
+          const isTaken = !isSelected && disabledSet.has(item.id);
+          const takenBy = takenByMap[item.id];
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelect(item.id)}
-              className={`group relative flex flex-col items-center p-1.5 sm:p-2 rounded-2xl border transition-all duration-200 cursor-pointer ${
+              disabled={isTaken}
+              title={isTaken ? `Sudah dipakai oleh ${takenBy || 'pemain lain'}` : item.name}
+              onClick={() => !isTaken && onSelect(item.id)}
+              className={`group relative flex flex-col items-center p-1.5 sm:p-2 rounded-2xl border transition-all duration-200 ${
                 isSelected
-                  ? 'bg-indigo-600/30 border-indigo-400 scale-[1.03] shadow-glow-primary ring-2 ring-indigo-400/40'
-                  : 'bg-surface-elevated/80 border-slate-700/70 hover:border-slate-500 hover:bg-surface-elevated'
+                  ? 'bg-indigo-600/30 border-indigo-400 scale-[1.03] shadow-glow-primary ring-2 ring-indigo-400/40 cursor-pointer'
+                  : isTaken
+                  ? 'bg-slate-900/50 border-slate-800/80 opacity-45 grayscale cursor-not-allowed'
+                  : 'bg-surface-elevated/80 border-slate-700/70 hover:border-slate-500 hover:bg-surface-elevated cursor-pointer'
               }`}
             >
               <ClimberAvatarIcon avatar={item.id} size={46} />
@@ -126,12 +137,18 @@ export const AvatarSelector: React.FC<AvatarSelectorProps> = ({
               </span>
 
               <span className="text-[10px] text-slate-400 font-semibold truncate w-full text-center leading-tight">
-                {item.badge}
+                {isTaken ? (takenBy ? `${takenBy}` : 'Dipakai') : item.badge}
               </span>
 
               {isSelected && (
                 <div className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center shadow-lg border-2 border-slate-900 z-10">
                   <Check className="w-3 h-3 stroke-[3]" />
+                </div>
+              )}
+
+              {isTaken && (
+                <div className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-lg border-2 border-slate-900 z-10">
+                  <Lock className="w-2.5 h-2.5" />
                 </div>
               )}
             </button>

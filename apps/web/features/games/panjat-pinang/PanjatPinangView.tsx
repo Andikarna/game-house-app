@@ -11,6 +11,7 @@ import { GameResultModal } from './GameResultModal';
 import { GameStartIntroOverlay } from './GameStartIntroOverlay';
 import { EmotePicker } from '../../../components/emotes/EmotePicker';
 import { FloatingEmoteLayer } from '../../../components/emotes/FloatingEmoteLayer';
+import { LudoChatBox } from '../ludo/LudoChatBox';
 import { useKeyboardControls } from '../../../hooks/useKeyboardControls';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { SkillType } from '@gamehouse/shared';
@@ -157,8 +158,9 @@ export const PanjatPinangView: React.FC = () => {
       {/* Floating Animated Emote Broadcast Layer */}
       <FloatingEmoteLayer />
 
-      {/* In-Game Emote Trigger & Drawer Button */}
-      <EmotePicker buttonPosition="top-right" />
+      {/* In-Game Emote & Quick Chat Controls */}
+      <EmotePicker buttonPosition="social-dock" />
+      <LudoChatBox />
 
       {/* Match Result Screen */}
       {gameResults && (

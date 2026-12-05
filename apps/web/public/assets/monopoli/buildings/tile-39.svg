@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <!-- Bundaran HI Circular Blue Fountain Plaza Base -->
+    <ellipse cx="128" cy="196" rx="88" ry="34" fill="#0284c7"/>
+    <ellipse cx="128" cy="194" rx="72" ry="26" fill="#38bdf8"/>
+    <!-- Ultra-Luxury Twin Spire Hotel Behind Fountain -->
+    <polygon points="74,40 128,14 182,40 182,164 128,190 74,164" fill="#1e3a8a"/>
+    <polygon points="128,14 182,40 182,164 128,190" fill="#172554"/>
+    <polygon points="74,40 128,14 182,40 128,66" fill="url(#goldGrad)"/>
+    <!-- Golden Window Strips -->
+    <path d="M84,70 L120,52 M84,92 L120,74 M84,114 L120,96 M84,136 L120,118" stroke="#fde047" stroke-width="5.5"/>
+    <path d="M136,52 L172,70 M136,74 L172,92 M136,96 L172,114 M136,118 L172,136" stroke="#facc15" stroke-width="5.5"/>
+    <!-- Iconic Monumen Selamat Datang Pedestal & Gold Statue in Foreground -->
+    <rect x="118" y="138" width="20" height="54" rx="4" fill="#f8fafc"/>
+    <circle cx="128" cy="128" r="10" fill="url(#goldGrad)"/>
+    <path d="M118,128 L108,112 M138,128 L148,112" stroke="#fde047" stroke-width="5"/>
+  
+  </g>
+</svg>

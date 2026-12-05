@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <filter id="sh" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.32"/>
+    </filter>
+    <linearGradient id="glassBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#eab308"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+    <linearGradient id="roofTerracotta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#sh)" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+    
+    <!-- Sand & Ocean Pool Deck -->
+    <polygon points="128,148 220,190 128,232 36,190" fill="#fde68a"/>
+    <polygon points="128,170 198,200 128,226 58,200" fill="#38bdf8"/>
+    <!-- Modern Bali Sunset Villa Building -->
+    <polygon points="56,104 128,70 198,104 198,164 128,196 56,164" fill="#fffbeb"/>
+    <polygon points="128,70 198,104 198,164 128,196" fill="#fed7aa"/>
+    <!-- Sleek Terraced Tropical Roof -->
+    <polygon points="48,102 128,58 206,102 128,134" fill="#d97706"/>
+    <polygon points="68,78 128,46 186,78 128,104" fill="#f59e0b"/>
+    <!-- Glass Resort Cabanas & Palm Silhouette -->
+    <rect x="74" y="120" width="38" height="32" rx="4" fill="url(#glassBlue)"/>
+    <circle cx="192" cy="144" r="11" fill="#16a34a"/>
+    <line x1="192" y1="154" x2="192" y2="178" stroke="#78350f" stroke-width="4.5"/>
+    <circle cx="64" cy="150" r="10" fill="#22c55e"/>
+    <!-- Beach Umbrella -->
+    <polygon points="116,174 134,166 144,178" fill="#f43f5e"/>
+  
+  </g>
+</svg>

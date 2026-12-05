@@ -3,6 +3,12 @@
 import React from 'react';
 import { SnakeLadderGameState, SnakeLadderColor } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
+import {
+  usePlayerChatBubbles,
+  usePlayerEmoteBubbles,
+  CharacterChatBubbleOverlay,
+  CharacterEmoteBubbleOverlay,
+} from '../shared/CharacterChatBubble';
 import { Clock, UserMinus } from 'lucide-react';
 
 interface SnakeLadderTurnHUDProps {
@@ -11,13 +17,13 @@ interface SnakeLadderTurnHUDProps {
   onTriggerVoteKick?: (targetPlayerId: string) => void;
 }
 
-const COLOR_TEXT: Record<SnakeLadderColor, { label: string; bg: string; bar: string }> = {
-  red: { label: 'MERAH', bg: 'bg-red-500', bar: 'from-red-500 to-rose-400' },
-  blue: { label: 'BIRU', bg: 'bg-blue-500', bar: 'from-blue-500 to-cyan-400' },
-  purple: { label: 'UNGU', bg: 'bg-purple-500', bar: 'from-purple-500 to-fuchsia-400' },
-  green: { label: 'HIJAU', bg: 'bg-emerald-500', bar: 'from-emerald-500 to-lime-400' },
-  yellow: { label: 'KUNING', bg: 'bg-yellow-400', bar: 'from-yellow-400 to-amber-300' },
-  orange: { label: 'ORANYE', bg: 'bg-orange-500', bar: 'from-orange-500 to-amber-400' },
+const COLOR_TEXT: Record<SnakeLadderColor, { label: string; bg: string; bar: string; hex: string }> = {
+  red: { label: 'MERAH', bg: 'bg-red-500', bar: 'from-red-500 to-rose-400', hex: '#ef4444' },
+  blue: { label: 'BIRU', bg: 'bg-blue-500', bar: 'from-blue-500 to-cyan-400', hex: '#3b82f6' },
+  purple: { label: 'UNGU', bg: 'bg-purple-500', bar: 'from-purple-500 to-fuchsia-400', hex: '#a855f7' },
+  green: { label: 'HIJAU', bg: 'bg-emerald-500', bar: 'from-emerald-500 to-lime-400', hex: '#22c55e' },
+  yellow: { label: 'KUNING', bg: 'bg-yellow-400', bar: 'from-yellow-400 to-amber-300', hex: '#eab308' },
+  orange: { label: 'ORANYE', bg: 'bg-orange-500', bar: 'from-orange-500 to-amber-400', hex: '#f97316' },
 };
 
 export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
@@ -25,6 +31,8 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
   myPlayerId,
   onTriggerVoteKick,
 }) => {
+  const { activeChats, dismissChat } = usePlayerChatBubbles();
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
   const currentPlayer = gameState.players[gameState.currentTurnPlayerId];
   const isMyTurn = gameState.currentTurnPlayerId === myPlayerId;
   const colorMeta = currentPlayer ? COLOR_TEXT[currentPlayer.color] : COLOR_TEXT.red;
@@ -117,12 +125,25 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
           return (
             <div
               key={pId}
-              className={`flex flex-col gap-1 px-2.5 py-1.5 rounded-xl border transition-all ${
+              className={`relative flex flex-col gap-1 px-2.5 py-1.5 rounded-xl border transition-all ${
                 isCurrent
                   ? 'bg-surface-elevated border-emerald-400/80 shadow-md shadow-emerald-500/10'
                   : 'bg-surface/65 border-slate-800'
               }`}
             >
+              <CharacterChatBubbleOverlay
+                chat={activeChats[pId]}
+                accentColor={cMeta.hex}
+                placement="bottom"
+                onDismiss={() => dismissChat(pId)}
+              />
+              <CharacterEmoteBubbleOverlay
+                emote={emoteByPlayer[pId]}
+                accentColor={cMeta.hex}
+                placement="bottom"
+                hasActiveChat={Boolean(activeChats[pId])}
+                onDismiss={() => emoteByPlayer[pId] && dismissEmote(emoteByPlayer[pId]!.id)}
+              />
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className={`w-2.5 h-2.5 rounded-full ${cMeta.bg} shrink-0`} />

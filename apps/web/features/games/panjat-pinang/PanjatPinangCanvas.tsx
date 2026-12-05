@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { PanjatPinangGameState, ClimberPlayerState, AVATAR_OPTIONS, AvatarId, normalizeAvatarId } from '@gamehouse/shared';
+import { PanjatPinangGameState, ClimberPlayerState, AVATAR_OPTIONS, AvatarId, normalizeAvatarId, EMOTE_LIST } from '@gamehouse/shared';
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../../../stores/useGameStore';
 import { useEmoteStore } from '../../../stores/useEmoteStore';
+import { drawPawnChatBubble, drawPawnEmoteBubble } from '../shared/Character3DPawnRenderer';
 
 interface CanvasProps {
   gameState: PanjatPinangGameState;
@@ -62,18 +63,7 @@ function getOrLoadSprite(charId: string, pose: string): HTMLImageElement | null 
   return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
 }
 
-const EMOTE_IMG_CACHE: Record<string, HTMLImageElement> = {};
 
-function getOrLoadEmoteImg(emoteId: string): HTMLImageElement | null {
-  if (typeof window === 'undefined') return null;
-  if (!EMOTE_IMG_CACHE[emoteId]) {
-    const img = new Image();
-    img.src = `/assets/emotes/${emoteId}.png`;
-    EMOTE_IMG_CACHE[emoteId] = img;
-  }
-  const cached = EMOTE_IMG_CACHE[emoteId];
-  return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
-}
 
 export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerId }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1039,38 +1029,40 @@ function drawRealisticClimber(
   const climberEmote = activeEmotes.find(e => e.playerId === climber.playerId);
 
   if (climberEmote) {
-    const emoteImg = getOrLoadEmoteImg(climberEmote.emoteId);
-    if (emoteImg) {
-      const bubbleY = headY - 64;
-      const bob = Math.sin(time * 8) * 3;
+    const emoteMeta = EMOTE_LIST.find(e => e.id === climberEmote.emoteId);
+    drawPawnEmoteBubble(
+      ctx,
+      0,
+      headY - 38,
+      climberEmote.emoteId,
+      emoteMeta?.label || '',
+      isMe ? '#FB923C' : '#F59E0B',
+      time,
+      99999
+    );
+  }
 
-      ctx.save();
-      ctx.translate(0, bubbleY + bob);
-
-      // Speech bubble background pill with golden neon glow
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
-      ctx.shadowBlur = 14;
-
-      ctx.beginPath();
-      ctx.roundRect(-26, -26, 52, 52, 14);
-      ctx.fill();
-      ctx.stroke();
-
-      // Tail pointing to climber head
-      ctx.beginPath();
-      ctx.moveTo(-4, 26);
-      ctx.lineTo(0, 32);
-      ctx.lineTo(4, 26);
-      ctx.fill();
-      ctx.stroke();
-
-      // Draw Emote Sticker inside
-      ctx.drawImage(emoteImg, -21, -21, 42, 42);
-
-      ctx.restore();
+  // Active Climber Live Chat Speech Bubble
+  const chatMsgs = useGameStore.getState().chatMessages;
+  if (chatMsgs && chatMsgs.length > 0) {
+    const nowWall = Date.now();
+    for (let ci = chatMsgs.length - 1; ci >= 0; ci--) {
+      const m = chatMsgs[ci];
+      if (nowWall - m.timestamp > 4500) break;
+      if (m.playerId === climber.playerId) {
+        const anchorY = climberEmote ? headY - 106 : headY - 46;
+        drawPawnChatBubble(
+          ctx,
+          0,
+          anchorY,
+          m.message,
+          m.nickname || nickname || `Player ${playerIndex + 1}`,
+          isMe ? '#FB923C' : '#38BDF8',
+          time,
+          99999
+        );
+        break;
+      }
     }
   }
 

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { UnoCard as UnoCardType, UnoPlayerPublic } from '@gamehouse/shared';
 import { UnoCard } from './UnoCard';
 import { Button } from '../../../components/ui/Button';
+import { usePlayerChatBubbles, CharacterChatBubbleOverlay, usePlayerEmoteBubbles, CharacterEmoteBubbleOverlay } from '../shared/CharacterChatBubble';
 import { Flame, SkipForward, Layers, Sparkles } from 'lucide-react';
 
 interface UnoPlayerHandProps {
@@ -43,6 +44,10 @@ export const UnoPlayerHand: React.FC<UnoPlayerHandProps> = ({
   onCallUno,
 }) => {
   const playableSet = useMemo(() => new Set(playableCardIds), [playableCardIds]);
+  const { activeChats, dismissChat } = usePlayerChatBubbles();
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
+  const myChat = myPlayer ? activeChats[myPlayer.playerId] : null;
+  const myEmote = myPlayer ? emoteByPlayer[myPlayer.playerId] : null;
 
   const sortedHand = useMemo(() => {
     return [...hand].sort((a, b) => {
@@ -74,10 +79,28 @@ export const UnoPlayerHand: React.FC<UnoPlayerHandProps> = ({
 
   return (
     <div
-      className={`w-full max-w-5xl mx-auto flex flex-col items-center z-20 ${
+      className={`relative w-full max-w-5xl mx-auto flex flex-col items-center z-20 ${
         compactHorizontal ? 'gap-0.5 pb-0.5 scale-[0.82] origin-bottom' : 'gap-2 pb-2'
       }`}
     >
+      {/* Local Player Speech & Emote Bubbles */}
+      {myPlayer && (
+        <>
+          <CharacterChatBubbleOverlay
+            chat={myChat}
+            accentColor="#38BDF8"
+            placement="top"
+            onDismiss={() => dismissChat(myPlayer.playerId)}
+          />
+          <CharacterEmoteBubbleOverlay
+            emote={myEmote}
+            accentColor="#FBBF24"
+            placement="top"
+            hasActiveChat={Boolean(myChat)}
+            onDismiss={() => myEmote && dismissEmote(myEmote.id)}
+          />
+        </>
+      )}
       {/* Action bar */}
       <div className="flex flex-wrap items-center justify-center gap-2 px-3">
 
