@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  --background: #0B0E17;
-  --foreground: #F8FAFC;
+  --background: #EAF3FF;
+  --foreground: #26324A;
   --font-display: 'Fredoka', 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --font-body: 'Nunito', ui-rounded, 'Segoe UI', system-ui, sans-serif;
 }
@@ -39,16 +39,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0E17;
+  background: #EAF3FF;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1E293B;
+  background: #B6CEF5;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #287BFA;
 }
 
 ::-webkit-scrollbar-corner {

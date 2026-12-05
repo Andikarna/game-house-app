@@ -51,7 +51,7 @@ export default function RootLayout({
           href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 12 L88 42 L80 48 L50 24 L20 48 L12 42 Z' fill='%23FF8A26'/><path d='M22 46 C22 42 26 38 30 38 L70 38 C74 38 78 42 78 46 L82 72 C83 80 75 86 68 82 L58 76 L42 76 L32 82 C25 86 17 80 18 72 Z' fill='%23287BFA'/></svg>"
         />
       </head>
-      <body className="bg-background font-sans text-slate-100 antialiased selection:bg-[#287BFA] selection:text-white min-h-screen overscroll-none">
+      <body className="bg-[#EAF3FF] font-sans text-[#26324A] antialiased selection:bg-[#287BFA] selection:text-white min-h-screen overscroll-none">
         {children}
       </body>
     </html>
