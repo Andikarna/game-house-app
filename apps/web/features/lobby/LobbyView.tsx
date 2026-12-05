@@ -566,7 +566,7 @@ export const LobbyView: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] p-2.5 sm:p-6 pb-28 sm:pb-10 flex flex-col items-center relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] p-2.5 sm:p-6 pb-28 sm:pb-10 flex flex-col items-center relative overflow-x-clip">
       <NusantaraSkyBackdrop className="absolute inset-x-0 top-0 h-[420px]" />
 
       {/* Top Navigation Pill */}

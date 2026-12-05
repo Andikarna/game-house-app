@@ -151,7 +151,7 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
   // If not yet in room, show the playful Join form
   if (!isInThisRoom) {
     return (
-      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-3 sm:p-4 py-8 sm:py-10 relative overflow-x-hidden">
+      <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col items-center justify-center p-3 sm:p-4 py-8 sm:py-10 relative overflow-x-clip">
         <NusantaraSkyBackdrop className="absolute inset-0" />
 
         <div className="w-full max-w-lg bg-white border-2 border-[#C7D8F4] rounded-3xl p-4 sm:p-8 shadow-[0_20px_50px_-12px_rgba(38,50,74,0.22),0_6px_0_0_#D5E3FA] z-10 text-center relative">

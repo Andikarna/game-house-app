@@ -74,7 +74,7 @@ export const HomeContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col relative overflow-x-hidden selection:bg-[#287BFA] selection:text-white">
+    <div className="min-h-screen bg-[#EAF3FF] text-[#26324A] flex flex-col relative overflow-x-clip selection:bg-[#287BFA] selection:text-white">
       <ToastContainer />
 
       {/* Top Navigation Bar */}
@@ -127,7 +127,7 @@ export const HomeContent: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-full overflow-x-hidden pb-24 sm:pb-12">
+      <main className="flex-1 w-full max-w-full overflow-x-clip pb-24 sm:pb-12">
         <HeroSection
           onCreateRoom={(id) => handleOpenCreate(id)}
           onJoinRoom={() => handleOpenJoin()}
