@@ -871,7 +871,7 @@ export const MonopolyView: React.FC = () => {
                 Total Aset: <strong className="text-[#16B981]">{formatRupiah(myPlayer.netWorth)}</strong>
               </span>
             )}
-            <EmotePicker />
+            <EmotePicker buttonPosition="inline" compact />
           </div>
         </div>
 

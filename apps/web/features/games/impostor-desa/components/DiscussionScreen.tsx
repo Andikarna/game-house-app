@@ -7,6 +7,7 @@ import {
   IMPOSTOR_CATEGORIES 
 } from '@gamehouse/shared';
 import { ChibiAvatar } from './ChibiAvatar';
+import { usePlayerEmoteBubbles, CharacterEmoteBubbleOverlay } from '../../shared/CharacterChatBubble';
 import { Clock, Vote, Send, MessageSquare, AlertCircle, Lock, Volume2, VolumeX } from 'lucide-react';
 
 interface DiscussionScreenProps {
@@ -41,6 +42,7 @@ export const DiscussionScreen: React.FC<DiscussionScreenProps> = ({
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   const chatMessages = gameState.chatMessages || [];
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
 
   // Track who has spoken and how many times ("mana yang berbicara mana yang tidak")
   const speakerStats = useMemo(() => {
@@ -183,12 +185,21 @@ export const DiscussionScreen: React.FC<DiscussionScreenProps> = ({
                 return (
                   <div
                     key={player.id}
-                    className={`flex items-center gap-2 p-1.5 sm:p-2 rounded-xl border-2 transition-all ${
+                    className={`relative flex items-center gap-2 p-1.5 sm:p-2 rounded-xl border-2 transition-all ${
                       hasSpoken
                         ? 'bg-[#18352B] border-emerald-400 text-white shadow-sm'
                         : 'bg-[#29170A] border-amber-500/40 text-amber-200/70'
                     } ${isRecent ? 'ring-2 ring-emerald-300 animate-pulse' : ''}`}
                   >
+                    <CharacterEmoteBubbleOverlay
+                      emote={emoteByPlayer[player.id]}
+                      accentColor={hasSpoken ? '#34D399' : '#FBBF24'}
+                      placement="bottom"
+                      onDismiss={() => {
+                        const ev = emoteByPlayer[player.id];
+                        if (ev) dismissEmote(ev.id);
+                      }}
+                    />
                     <div className="relative shrink-0">
                       <div className={`w-9 h-9 rounded-full flex items-center justify-center overflow-hidden border-2 ${
                         hasSpoken ? 'border-emerald-400 bg-[#0F261C]' : 'border-amber-400/50 bg-[#1A0F06]'

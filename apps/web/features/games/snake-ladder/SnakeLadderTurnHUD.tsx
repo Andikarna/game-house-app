@@ -3,7 +3,12 @@
 import React from 'react';
 import { SnakeLadderGameState, SnakeLadderColor } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
-import { usePlayerChatBubbles, CharacterChatBubbleOverlay } from '../shared/CharacterChatBubble';
+import {
+  usePlayerChatBubbles,
+  usePlayerEmoteBubbles,
+  CharacterChatBubbleOverlay,
+  CharacterEmoteBubbleOverlay,
+} from '../shared/CharacterChatBubble';
 import { Clock, UserMinus } from 'lucide-react';
 
 interface SnakeLadderTurnHUDProps {
@@ -27,6 +32,7 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
   onTriggerVoteKick,
 }) => {
   const { activeChats, dismissChat } = usePlayerChatBubbles();
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
   const currentPlayer = gameState.players[gameState.currentTurnPlayerId];
   const isMyTurn = gameState.currentTurnPlayerId === myPlayerId;
   const colorMeta = currentPlayer ? COLOR_TEXT[currentPlayer.color] : COLOR_TEXT.red;
@@ -130,6 +136,13 @@ export const SnakeLadderTurnHUD: React.FC<SnakeLadderTurnHUDProps> = ({
                 accentColor={cMeta.hex}
                 placement="bottom"
                 onDismiss={() => dismissChat(pId)}
+              />
+              <CharacterEmoteBubbleOverlay
+                emote={emoteByPlayer[pId]}
+                accentColor={cMeta.hex}
+                placement="bottom"
+                hasActiveChat={Boolean(activeChats[pId])}
+                onDismiss={() => emoteByPlayer[pId] && dismissEmote(emoteByPlayer[pId]!.id)}
               />
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 min-w-0">

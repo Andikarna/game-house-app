@@ -7,6 +7,7 @@ import {
   IMPOSTOR_CATEGORIES 
 } from '@gamehouse/shared';
 import { ChibiAvatar } from './ChibiAvatar';
+import { usePlayerEmoteBubbles, CharacterEmoteBubbleOverlay } from '../../shared/CharacterChatBubble';
 import { 
   Clock, 
   CheckCircle2, 
@@ -71,6 +72,7 @@ export const VotingScreen: React.FC<VotingScreenProps> = ({
   const [chatInput, setChatInput] = useState('');
   const [chatError, setChatError] = useState('');
   const chatBottomRef = useRef<HTMLDivElement>(null);
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
 
   const isRevote = gameState.phase === 'revote';
   const hasVoted = gameState.votedPlayerIds.includes(myPlayerId);
@@ -231,6 +233,15 @@ export const VotingScreen: React.FC<VotingScreenProps> = ({
                   key={candidate.id}
                   className="relative pt-3" // padding-top to make room for the push pin
                 >
+                  <CharacterEmoteBubbleOverlay
+                    emote={emoteByPlayer[candidate.id]}
+                    accentColor={isSelected ? '#FB923C' : '#FBBF24'}
+                    placement="top"
+                    onDismiss={() => {
+                      const ev = emoteByPlayer[candidate.id];
+                      if (ev) dismissEmote(ev.id);
+                    }}
+                  />
                   {/* Push Pin (Thumbtack) pinned to top-center of card */}
                   <div className="absolute top-0 inset-x-0 flex justify-center z-20 pointer-events-none">
                     <PushPin />

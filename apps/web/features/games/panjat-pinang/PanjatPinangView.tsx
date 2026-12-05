@@ -159,7 +159,7 @@ export const PanjatPinangView: React.FC = () => {
       <FloatingEmoteLayer />
 
       {/* In-Game Emote & Quick Chat Controls */}
-      <EmotePicker buttonPosition="top-right" />
+      <EmotePicker buttonPosition="social-dock" />
       <LudoChatBox />
 
       {/* Match Result Screen */}

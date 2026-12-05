@@ -9,10 +9,12 @@ import {
   SNAKE_LADDER_SNAKES,
   SnakeLink,
   LadderLink,
+  EMOTE_LIST,
   normalizeAvatarId,
 } from '@gamehouse/shared';
 import { soundManager } from '../../../components/audio/SoundManager';
 import { useGameStore } from '../../../stores/useGameStore';
+import { useEmoteStore } from '../../../stores/useEmoteStore';
 import {
   PAWN_COLORS,
   DrawnPawnData,
@@ -20,6 +22,7 @@ import {
   drawActiveStepPill,
   drawYouArrow,
   drawPawnChatBubble,
+  drawPawnEmoteBubble,
   drawStar,
   roundRect,
 } from '../shared/Character3DPawnRenderer';
@@ -1132,33 +1135,57 @@ export const SnakeLadderBoard25D: React.FC<SnakeLadderBoard25DProps> = ({
         }
       });
 
-      // Live chat speech bubbles directly above speaking character pawns
+      // Live Emote & Chat speech bubbles directly above character pawns
+      const activeEmotes = useEmoteStore.getState().activeEmotes;
+      const emoteByPlayer: Record<string, (typeof activeEmotes)[number]> = {};
+      for (const em of activeEmotes) {
+        emoteByPlayer[em.playerId] = em;
+      }
+
       const chatMsgs = useGameStore.getState().chatMessages;
+      const latestChatByPlayer: Record<string, (typeof chatMsgs)[number]> = {};
       if (chatMsgs && chatMsgs.length > 0) {
         const wallNow = Date.now();
-        const latestByPlayer: Record<string, (typeof chatMsgs)[number]> = {};
         for (let ci = chatMsgs.length - 1; ci >= 0; ci--) {
           const m = chatMsgs[ci];
           if (wallNow - m.timestamp > 4500) break;
-          if (!latestByPlayer[m.playerId]) latestByPlayer[m.playerId] = m;
+          if (!latestChatByPlayer[m.playerId]) latestChatByPlayer[m.playerId] = m;
         }
-        drawQueue.forEach((pawn) => {
-          const msg = latestByPlayer[pawn.playerId];
-          if (msg) {
-            const pPalette = PAWN_COLORS[pawn.color] || PAWN_COLORS.red;
-            drawPawnChatBubble(
-              ctx,
-              pawn.x,
-              pawn.y - 46 * pawn.scale - pawn.z,
-              msg.message,
-              pawn.nickname,
-              pPalette.main,
-              timeSec,
-              BOARD_SIZE
-            );
-          }
-        });
       }
+
+      drawQueue.forEach((pawn) => {
+        const pPalette = PAWN_COLORS[pawn.color] || PAWN_COLORS.red;
+        const pEmote = emoteByPlayer[pawn.playerId];
+        const msg = latestChatByPlayer[pawn.playerId];
+        const baseAnchorY = pawn.y - 46 * pawn.scale - pawn.z;
+
+        if (pEmote) {
+          const emoteMeta = EMOTE_LIST.find((e) => e.id === pEmote.emoteId) || EMOTE_LIST[0];
+          drawPawnEmoteBubble(
+            ctx,
+            pawn.x,
+            baseAnchorY,
+            pEmote.emoteId,
+            emoteMeta.label,
+            pPalette.main,
+            timeSec,
+            BOARD_SIZE
+          );
+        }
+
+        if (msg) {
+          drawPawnChatBubble(
+            ctx,
+            pawn.x,
+            pEmote ? baseAnchorY - 76 : baseAnchorY,
+            msg.message,
+            pawn.nickname,
+            pPalette.main,
+            timeSec,
+            BOARD_SIZE
+          );
+        }
+      });
 
       // ------------------------------------------------------------------
       // 5. UPDATE & DRAW PARTICLES + FLOATING FX BANNERS

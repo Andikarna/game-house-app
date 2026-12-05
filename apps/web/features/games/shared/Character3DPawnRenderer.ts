@@ -1193,6 +1193,88 @@ export function drawPawnChatBubble(
   ctx.restore();
 }
 
+const PAWN_EMOTE_SPRITE_CACHE: Record<string, HTMLImageElement> = {};
+
+export function getOrLoadEmoteSprite(emoteId: string): HTMLImageElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!PAWN_EMOTE_SPRITE_CACHE[emoteId]) {
+    const img = new Image();
+    img.src = `/assets/emotes/${emoteId}.png`;
+    PAWN_EMOTE_SPRITE_CACHE[emoteId] = img;
+  }
+  const cached = PAWN_EMOTE_SPRITE_CACHE[emoteId];
+  return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
+}
+
+export function drawPawnEmoteBubble(
+  ctx: CanvasRenderingContext2D,
+  anchorX: number,
+  anchorY: number,
+  emoteId: string,
+  label: string,
+  accentColor: string,
+  timeSec: number,
+  boardWidth = 1000
+) {
+  const emoteImg = getOrLoadEmoteSprite(emoteId);
+  if (!emoteImg) return;
+
+  ctx.save();
+  const boxW = 68;
+  const boxH = 66;
+  const bob = Math.sin(timeSec * 6.5) * 3;
+  const tilt = Math.sin(timeSec * 8) * 0.08;
+  const clampedX = Math.max(boxW / 2 + 8, Math.min(boardWidth - boxW / 2 - 8, anchorX));
+  const topY = Math.max(12, anchorY - boxH - 14 + bob);
+
+  ctx.shadowColor = 'rgba(16, 26, 53, 0.78)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 4;
+
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.96)';
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.6;
+  roundRect(ctx, clampedX - boxW / 2, topY, boxW, boxH, 14);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.stroke();
+
+  // Pointer tail aimed directly at pawn head
+  const tailX = Math.max(clampedX - boxW / 2 + 16, Math.min(clampedX + boxW / 2 - 16, anchorX));
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.96)';
+  ctx.beginPath();
+  ctx.moveTo(tailX - 6, topY + boxH - 1);
+  ctx.lineTo(tailX + 6, topY + boxH - 1);
+  ctx.lineTo(tailX, topY + boxH + 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(tailX - 6, topY + boxH);
+  ctx.lineTo(tailX, topY + boxH + 8);
+  ctx.lineTo(tailX + 6, topY + boxH);
+  ctx.stroke();
+
+  // Animated tilted sticker
+  ctx.save();
+  ctx.translate(clampedX, topY + 27);
+  ctx.rotate(tilt);
+  ctx.drawImage(emoteImg, -21, -21, 42, 42);
+  ctx.restore();
+
+  // Compact label pill inside bottom of bubble
+  ctx.font = '900 9.5px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#FBBF24';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, clampedX, topY + boxH - 9, boxW - 10);
+
+  ctx.restore();
+}
+
 export function drawStar(
   ctx: CanvasRenderingContext2D,
   cx: number,

@@ -2,19 +2,21 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Smile, X, MessageSquare, Sparkles } from 'lucide-react';
+import { Smile, X, Sparkles } from 'lucide-react';
 import { EMOTE_LIST, EMOTE_CATEGORIES, EmoteCategory, EmoteId } from '@gamehouse/shared';
 import { useEmoteStore } from '../../stores/useEmoteStore';
 import { useGameStore } from '../../stores/useGameStore';
 
 interface EmotePickerProps {
   className?: string;
-  buttonPosition?: 'bottom-left' | 'bottom-right' | 'top-right' | 'inline';
+  buttonPosition?: 'bottom-left' | 'bottom-right' | 'top-right' | 'social-dock' | 'inline';
+  compact?: boolean;
 }
 
-export const EmotePicker: React.FC<EmotePickerProps> = ({ 
+export const EmotePicker: React.FC<EmotePickerProps> = ({
   className = '',
-  buttonPosition = 'bottom-right'
+  buttonPosition = 'social-dock',
+  compact = false,
 }) => {
   const { isPickerOpen, setPickerOpen, cooldownUntil, startCooldown } = useEmoteStore();
   const { socket, room } = useGameStore();
@@ -24,8 +26,7 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
   // Keyboard shortcut: Press 'T' to toggle emote picker
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input or textarea
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
       if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         setPickerOpen(!isPickerOpen);
@@ -67,95 +68,99 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
     setPickerOpen(false);
   };
 
-  const filteredEmotes = selectedCategory === 'all'
-    ? EMOTE_LIST
-    : EMOTE_LIST.filter(e => e.category === selectedCategory);
+  const filteredEmotes =
+    selectedCategory === 'all'
+      ? EMOTE_LIST
+      : EMOTE_LIST.filter((e) => e.category === selectedCategory);
 
   const isCoolingDown = cooldownUntil > Date.now();
 
   const buttonPositionClasses = {
-    'bottom-right': 'fixed bottom-3 sm:bottom-5 right-2.5 sm:right-5 z-40',
-    'bottom-left': 'fixed bottom-3 sm:bottom-5 left-2.5 sm:left-5 z-40',
+    'bottom-right': 'fixed bottom-3 right-2.5 sm:bottom-5 sm:right-5 z-40',
+    'bottom-left': 'fixed bottom-3 left-2.5 sm:bottom-5 sm:left-5 z-40',
+    'social-dock': 'fixed bottom-3 left-[52px] sm:bottom-5 sm:left-[70px] z-40',
     'top-right': 'fixed top-16 right-2.5 sm:right-5 z-40',
-    'inline': 'relative z-10'
+    inline: 'relative z-10 shrink-0',
   }[buttonPosition];
+
+  const isInlinePill = buttonPosition === 'inline';
 
   return (
     <>
-      {/* Trigger Floating Emote Button */}
+      {/* Trigger Emote Button */}
       <div className={`${buttonPositionClasses} ${className}`}>
         <button
           type="button"
           onClick={() => setPickerOpen(!isPickerOpen)}
           disabled={isCoolingDown}
-          title="Kirim Emot (Tekan 'T')"
-          className={`relative group flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl shadow-lg md:backdrop-blur-md border transition-all duration-200 select-none cursor-pointer active:scale-90 ${
+          title="Kirim Emot Karakter (Shortcut: T)"
+          className={`relative group flex items-center justify-center overflow-hidden border transition-all duration-200 select-none cursor-pointer active:scale-95 ${
+            isInlinePill
+              ? `${compact ? 'h-8 px-2.5 rounded-xl text-[11px]' : 'h-9 px-3 rounded-xl text-xs'} gap-1.5 font-black shadow-md`
+              : 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl shadow-[0_8px_22px_rgba(16,26,53,0.65)] md:backdrop-blur-md'
+          } ${
             isPickerOpen
-              ? 'bg-amber-500 border-amber-300 text-slate-950 scale-105 shadow-amber-500/40 ring-2 ring-amber-400/30'
-              : 'bg-slate-900/95 hover:bg-slate-800 border-slate-700/80 hover:border-amber-400/80 text-amber-400 shadow-lg'
+              ? 'bg-gradient-to-br from-amber-400 to-orange-500 border-amber-200 text-slate-950 shadow-amber-500/40 ring-2 ring-amber-300/40'
+              : 'bg-gradient-to-br from-[#203250]/95 to-[#17243D]/95 hover:from-[#284066] hover:to-[#1E2E4E] border-[#FBBF24]/55 hover:border-[#FBBF24] text-[#FBBF24]'
           } ${isCoolingDown ? 'opacity-70 cursor-not-allowed' : ''}`}
         >
           {isPickerOpen ? (
-            <X className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+            <X className={`${isInlinePill ? 'w-3.5 h-3.5' : 'w-4 h-4 sm:w-5 sm:h-5'} stroke-[2.5]`} />
           ) : (
-            <>
-              <Smile className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] group-hover:scale-110 transition-transform" />
-              {/* Hotkey Badge */}
-              <span className="hidden sm:inline-block absolute -bottom-1 -right-1 bg-slate-950/90 text-amber-300 text-[9px] font-black px-1 py-0.5 rounded border border-slate-700 shadow">
-                T
-              </span>
-            </>
+            <Smile
+              className={`${
+                isInlinePill ? 'w-3.5 h-3.5' : 'w-4 h-4 sm:w-5 sm:h-5'
+              } stroke-[2.2] group-hover:scale-110 transition-transform`}
+            />
           )}
 
-          {/* Cooldown Circular Mask Overlay */}
+          {isInlinePill && (
+            <span className="tracking-wide">{isPickerOpen ? 'Tutup' : 'Emot'}</span>
+          )}
+
+          {/* Cooldown Fill Overlay */}
           {isCoolingDown && (
-            <div 
-              className="absolute inset-0 rounded-2xl bg-slate-950/70 backdrop-blur-xs flex items-center justify-center"
-            >
-              <div 
-                className="w-full h-full rounded-2xl bg-amber-500/20"
-                style={{ 
-                  clipPath: `inset(${100 - cooldownPercent}% 0 0 0)` 
-                }} 
+            <div className="absolute inset-0 bg-slate-950/65 flex items-center justify-center pointer-events-none">
+              <div
+                className="w-full h-full bg-amber-400/25"
+                style={{ clipPath: `inset(${100 - cooldownPercent}% 0 0 0)` }}
               />
             </div>
           )}
         </button>
       </div>
 
-      {/* Emote Drawer / Modal */}
+      {/* Redesigned Emote Drawer / Modal */}
       <AnimatePresence>
         {isPickerOpen && (
           <div className="fixed inset-0 z-50 pointer-events-none flex items-end sm:items-center justify-center p-3 sm:p-4">
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setPickerOpen(false)}
-              className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm pointer-events-auto"
+              className="absolute inset-0 bg-[#080E1E]/75 backdrop-blur-sm pointer-events-auto"
             />
 
-            {/* Picker Container */}
             <motion.div
-              initial={{ opacity: 0, y: 30, scale: 0.95 }}
+              initial={{ opacity: 0, y: 26, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 20, scale: 0.95 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-              className="relative w-full max-w-md bg-slate-900/95 border border-slate-700/80 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-2xl md:backdrop-blur-xl pointer-events-auto flex flex-col gap-2.5 sm:gap-3 max-h-[75vh]"
+              exit={{ opacity: 0, y: 18, scale: 0.94 }}
+              transition={{ type: 'spring', damping: 24, stiffness: 360 }}
+              className="relative w-full max-w-md bg-gradient-to-b from-[#182745] to-[#101A35] border-2 border-[#385276] rounded-3xl p-3.5 sm:p-4 shadow-[0_24px_64px_rgba(0,0,0,0.85)] md:backdrop-blur-xl pointer-events-auto flex flex-col gap-3 max-h-[78vh]"
             >
               {/* Header */}
-              <div className="flex items-center justify-between pb-2 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-                    <Smile className="w-5 h-5 stroke-[2.5]" />
+              <div className="flex items-center justify-between pb-2.5 border-b border-[#385276]/60">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-amber-400/25 to-orange-500/25 border border-amber-400/50 flex items-center justify-center text-amber-300 shadow-inner">
+                    <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm sm:text-base font-black text-white tracking-wide">
-                      Emot Karakter & Taktik
+                    <h3 className="text-sm sm:text-base font-black text-white tracking-wide leading-tight">
+                      Emot Ekspresi Karakter
                     </h3>
-                    <p className="text-[11px] text-slate-400">
-                      Kirim stiker ke semua lawan di arena
+                    <p className="text-[11px] text-[#AFC0D8]">
+                      Emot tampil langsung di karaktermu agar dilihat semua pemain
                     </p>
                   </div>
                 </div>
@@ -163,9 +168,10 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
                 <button
                   type="button"
                   onClick={() => setPickerOpen(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                  className="p-1.5 rounded-xl bg-[#203250] hover:bg-[#2B4268] text-slate-300 hover:text-white transition-colors cursor-pointer"
+                  aria-label="Tutup Emot"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
@@ -178,10 +184,10 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer ${
                         isActive
-                          ? 'bg-amber-500 text-slate-950 shadow-md font-black'
-                          : 'bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-700/50'
+                          ? 'bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 shadow-md shadow-amber-500/25 font-black'
+                          : 'bg-[#1D2D4D] text-[#AFC0D8] hover:text-white hover:bg-[#253A61] border border-[#385276]/60'
                       }`}
                     >
                       <span>{cat.badge}</span>
@@ -191,21 +197,21 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
                 })}
               </div>
 
-              {/* 24-Emote Grid */}
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2 overflow-y-auto max-h-[42vh] p-0.5">
+              {/* Emote Sticker Grid */}
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 overflow-y-auto max-h-[42vh] p-0.5 scrollbar-thin">
                 {filteredEmotes.map((emote) => (
                   <button
                     key={emote.id}
                     type="button"
                     onClick={() => handleSendEmote(emote.id)}
                     title={`${emote.label} - ${emote.description}`}
-                    className="group relative flex flex-col items-center justify-center p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-surface-elevated/70 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-400/80 transition-all duration-150 cursor-pointer shadow-sm"
+                    className="group relative flex flex-col items-center justify-center p-2 rounded-2xl bg-[#16233E]/90 hover:bg-[#23375E] border border-[#385276]/70 hover:border-amber-400/90 transition-all duration-150 cursor-pointer shadow-sm hover:-translate-y-0.5 active:scale-95"
                   >
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center">
                       <img
                         src={emote.image}
                         alt={emote.label}
-                        className="w-full h-full object-contain filter drop-shadow transition-transform duration-200 group-hover:scale-115 group-active:scale-90"
+                        className="w-full h-full object-contain filter drop-shadow-md transition-transform duration-200 group-hover:scale-115 group-active:scale-90"
                         loading="lazy"
                       />
                     </div>
@@ -216,10 +222,15 @@ export const EmotePicker: React.FC<EmotePickerProps> = ({
                 ))}
               </div>
 
-              {/* Footer Tip */}
-              <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 px-1">
-                <span>Tip: Tekan tombol <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-200 font-mono text-[10px]">T</kbd> untuk buka cepat</span>
-                <span className="text-amber-400 font-bold">24 Emot</span>
+              {/* Clean Footer */}
+              <div className="pt-2 border-t border-[#385276]/50 flex items-center justify-between text-[11px] text-[#AFC0D8] px-1">
+                <span>
+                  Shortcut cepat:{' '}
+                  <kbd className="px-1.5 py-0.5 rounded-md bg-[#203250] border border-[#385276] text-amber-300 font-mono text-[10px] font-black">
+                    T
+                  </kbd>
+                </span>
+                <span className="text-amber-300 font-black">{filteredEmotes.length} Emot</span>
               </div>
             </motion.div>
           </div>

@@ -12,7 +12,12 @@ import {
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { getMonopolyPlayerPalette } from './monopolyTheme';
-import { usePlayerChatBubbles, CharacterChatBubbleOverlay } from '../shared/CharacterChatBubble';
+import {
+  usePlayerChatBubbles,
+  usePlayerEmoteBubbles,
+  CharacterChatBubbleOverlay,
+  CharacterEmoteBubbleOverlay,
+} from '../shared/CharacterChatBubble';
 
 interface MonopolyTurnHUDProps {
   gameState: MonopolyGameState;
@@ -147,6 +152,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
   const myPlayerObj = gameState.players[myPlayerId];
   const opponentIds = gameState.playerOrder.filter((id) => id !== myPlayerId && gameState.players[id]);
   const { activeChats, dismissChat } = usePlayerChatBubbles();
+  const { emoteByPlayer, dismissEmote } = usePlayerEmoteBubbles();
 
   const renderPlayerCard = (pId: string, isFeaturedSelf: boolean) => {
     const p = gameState.players[pId];
@@ -175,12 +181,19 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
 
     return (
       <div key={pId} className="relative h-full">
-        {/* Character Live Chat Speech Bubble */}
+        {/* Character Live Chat & Emote Speech Bubbles */}
         <CharacterChatBubbleOverlay
           chat={activeChats[pId]}
           accentColor={playerPalette.hex}
           placement="bottom"
           onDismiss={() => dismissChat(pId)}
+        />
+        <CharacterEmoteBubbleOverlay
+          emote={emoteByPlayer[pId]}
+          accentColor={playerPalette.hex}
+          placement="bottom"
+          hasActiveChat={Boolean(activeChats[pId])}
+          onDismiss={() => emoteByPlayer[pId] && dismissEmote(emoteByPlayer[pId]!.id)}
         />
 
         {/* Floating +/- Rupiah Animation Badge */}

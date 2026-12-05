@@ -765,7 +765,7 @@ export const UnoView: React.FC = () => {
       {/* Emotes & Chat */}
       <FloatingEmoteLayer />
       <LudoChatBox />
-      <EmotePicker />
+      <EmotePicker buttonPosition="social-dock" />
 
       {/* Modals */}
       <UnoColorPickerModal

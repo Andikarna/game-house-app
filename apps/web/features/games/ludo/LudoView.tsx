@@ -327,8 +327,8 @@ export const LudoView: React.FC = () => {
       {/* Floating Animated Emote Broadcast Layer */}
       <FloatingEmoteLayer />
 
-      {/* Floating Emote Trigger & Drawer */}
-      <EmotePicker buttonPosition="bottom-right" />
+      {/* Floating Emote Trigger & Drawer (Paired beside Chat) */}
+      <EmotePicker buttonPosition="social-dock" />
 
       {/* Floating Free Chat Trigger & Drawer */}
       <LudoChatBox />
