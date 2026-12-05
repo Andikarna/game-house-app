@@ -5,6 +5,7 @@ import { GameHouseLogo } from '../../components/branding/GameHouseLogo';
 import { Button } from '../../components/ui/Button';
 import { HeroSection } from './HeroSection';
 import { PlayableGamesShowcase } from './PlayableGamesShowcase';
+import { RoomList } from './RoomList';
 import { CharacterShowcase } from './CharacterShowcase';
 import { ExploreGames } from './ExploreGames';
 import { HowToPlay } from './HowToPlay';
@@ -16,7 +17,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { soundManager } from '../../components/audio/SoundManager';
 import { MusicControl } from '../../components/audio/MusicControl';
 import { Sparkles, LogIn, Heart } from 'lucide-react';
-import { GameId } from '@gamehouse/shared';
+import { GameId, PublicRoomSummary } from '../../shared';
 
 export const HomeContent: React.FC = () => {
   const socket = useSocket();
@@ -24,6 +25,9 @@ export const HomeContent: React.FC = () => {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(false);
+  const [joinRoomCode, setJoinRoomCode] = useState('');
+  const [joinRoomPreview, setJoinRoomPreview] = useState<PublicRoomSummary | null>(null);
+  const [removedRoomCode, setRemovedRoomCode] = useState<string | null>(null);
   const [selectedGameForModal, setSelectedGameForModal] = useState<GameId>('uno');
   const [stats, setStats] = useState({ onlinePlayers: 18, activeRooms: 4 });
 
@@ -70,6 +74,18 @@ export const HomeContent: React.FC = () => {
     setIsCreateOpen(true);
   };
 
+  const handleJoinFromList = (roomSummary: PublicRoomSummary) => {
+    setJoinRoomCode(roomSummary.code);
+    setJoinRoomPreview(roomSummary);
+    setIsJoinOpen(true);
+  };
+
+  const handleOpenJoin = () => {
+    setJoinRoomCode('');
+    setJoinRoomPreview(null);
+    setIsJoinOpen(true);
+  };
+
   return (
     <div className="min-h-screen bg-background text-white flex flex-col relative selection:bg-indigo-500 selection:text-white pb-20 sm:pb-0">
       {/* Navigation Bar */}
@@ -84,7 +100,7 @@ export const HomeContent: React.FC = () => {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setIsJoinOpen(true)}
+              onClick={handleOpenJoin}
               icon={<LogIn className="w-4 h-4 text-indigo-400" />}
               className="text-xs sm:text-sm"
             >
@@ -112,7 +128,7 @@ export const HomeContent: React.FC = () => {
         {/* 1. Hero Section with quick game launcher */}
         <HeroSection
           onCreateRoom={handleCreateRoom}
-          onJoinRoom={() => setIsJoinOpen(true)}
+          onJoinRoom={handleOpenJoin}
           onlinePlayers={stats.onlinePlayers}
           activeRooms={stats.activeRooms}
         />
@@ -120,7 +136,14 @@ export const HomeContent: React.FC = () => {
         {/* 2. Playable Games Showcase (Panjat Pinang Battle & Ludo Party) */}
         <PlayableGamesShowcase onSelectGame={handleSelectGame} />
 
-        {/* 3. Character & Emotes Showcase (8 Avatars & 24 Emotes) */}
+        {/* 3. Live Room List (join existing rooms) */}
+        <RoomList
+          onCreateRoom={() => handleCreateRoom()}
+          onJoinRoom={handleJoinFromList}
+          removedCode={removedRoomCode}
+        />
+
+        {/* 4. Character & Emotes Showcase (8 Avatars & 24 Emotes) */}
         <CharacterShowcase />
 
         {/* 4. Explore Games Section (Playable vs Coming Soon Roadmap) */}
@@ -150,7 +173,7 @@ export const HomeContent: React.FC = () => {
         <Button
           variant="secondary"
           size="md"
-          onClick={() => setIsJoinOpen(true)}
+          onClick={handleOpenJoin}
           icon={<LogIn className="w-4 h-4 text-indigo-400" />}
           className="flex-1 font-bold"
         >
@@ -178,7 +201,13 @@ export const HomeContent: React.FC = () => {
 
       <JoinRoomModal
         isOpen={isJoinOpen}
-        onClose={() => setIsJoinOpen(false)}
+        onClose={() => {
+          setIsJoinOpen(false);
+          setJoinRoomPreview(null);
+        }}
+        initialCode={joinRoomCode}
+        roomPreview={joinRoomPreview}
+        onRoomUnavailable={(code) => setRemovedRoomCode(code)}
       />
 
       {/* Notification Toasts */}

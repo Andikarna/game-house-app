@@ -41,6 +41,17 @@ app.get('/health', (req, res) => {
   });
 });
 
+// API endpoint to list active public lobby rooms
+app.get('/api/rooms', (req, res) => {
+  const rooms = roomManager.listPublicRooms();
+  return res.json({
+    success: true,
+    rooms,
+    totalRooms: rooms.length,
+    updatedAt: Date.now(),
+  });
+});
+
 // API endpoint to query room info by code
 app.get('/api/rooms/:code', (req, res) => {
   const code = req.params.code;

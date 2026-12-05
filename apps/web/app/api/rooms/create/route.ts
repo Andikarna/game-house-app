@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { ensureTables, withConnection } from '../../../../lib/db';
 import { generateRoomCode, saveMemoryRoom } from '../../../../lib/room-service';
-import { RoomSettings, RoomInfo, Player, AvatarId, GameId, GameMode, GAME_AVAILABILITY } from '../../../../shared';
+import { broadcastLobbyEvent } from '../../../../lib/lobby-realtime';
+import { RoomSettings, RoomInfo, Player, AvatarId, GameId, GameMode, GAME_AVAILABILITY, getEffectiveMaxPlayers } from '../../../../shared';
 
 export const dynamic = 'force-dynamic';
 export const preferredRegion = 'sin1';
@@ -134,6 +135,18 @@ export async function POST(req: Request) {
         );
       }
     }
+
+    // Broadcast to dashboard room list (fire-and-forget before returning response)
+    void broadcastLobbyEvent('room:created', {
+      code: room.code,
+      name: room.settings.name,
+      gameId: room.settings.gameId,
+      gameMode: room.settings.gameMode,
+      maxPlayers: room.settings.maxPlayers,
+      playerCount: 1,
+      hostNickname: nickname,
+      createdAt: room.createdAt,
+    }).catch(() => {});
 
     return NextResponse.json({
       success: true,

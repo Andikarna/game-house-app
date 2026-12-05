@@ -5,6 +5,14 @@ export declare const GAME_AVAILABILITY: Record<GameId, {
     label: string;
     reason?: string;
 }>;
+export interface GameMetaEntry {
+    title: string;
+    emoji: string;
+    category: string;
+}
+export declare const GAME_META: Record<GameId, GameMetaEntry>;
+export declare function getGameMeta(gameId: GameId | string): GameMetaEntry;
+export declare function getEffectiveMaxPlayers(gameId: GameId | string, settingsMaxPlayers?: number): number;
 export declare const SERVER_TICK_RATE = 20;
 export declare const CLIENT_INPUT_RATE = 20;
 export declare const DEFAULT_GAME_DURATION: Record<string, number>;

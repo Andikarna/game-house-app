@@ -61,6 +61,24 @@ export interface RoomInfo {
   createdAt: number;
 }
 
+export interface PublicRoomSummary {
+  code: string;
+  name: string;
+  gameId: GameId;
+  gameMode: string;
+  status: RoomStatus;
+  maxPlayers: number;
+  playerCount: number;
+  hostNickname: string | null;
+  playersPreview?: Array<{
+    nickname: string;
+    avatar: AvatarId;
+    isHost?: boolean;
+    isBot?: boolean;
+  }>;
+  createdAt: number;
+}
+
 export type SkillType = 
   | 'iron_grip'
   | 'super_climb'

@@ -8,6 +8,7 @@ import { AvatarSelector } from '../../components/ui/AvatarSelector';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useGameStore } from '../../stores/useGameStore';
 import { getGlobalSocket } from '../../hooks/useSocket';
+import { globalPollingSocket } from '../../lib/polling-socket';
 import { GameId, GameMode } from '@gamehouse/shared';
 import { Sparkles, Users, Flame, Clock } from 'lucide-react';
 
@@ -124,11 +125,11 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       return;
     }
 
-    const activeSocket = socket?.connected ? socket : getGlobalSocket();
-    if (!activeSocket || !activeSocket.connected) {
-      addToast('Connecting to game server...', 'info');
-      return;
-    }
+    const candidateSocket = socket?.connected ? socket : getGlobalSocket();
+    const activeSocket =
+      candidateSocket && candidateSocket.connected
+        ? candidateSocket
+        : (globalPollingSocket as any);
 
     setIsLoading(true);
     activeSocket.emit(

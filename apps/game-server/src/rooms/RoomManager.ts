@@ -2,7 +2,9 @@ import {
   Player, 
   RoomInfo, 
   RoomSettings, 
-  AvatarId 
+  AvatarId,
+  PublicRoomSummary,
+  getEffectiveMaxPlayers
 } from '@gamehouse/shared';
 import { Server as SocketIOServer } from 'socket.io';
 import { Room } from './Room';
@@ -214,5 +216,38 @@ export class RoomManager {
       activeRooms: this.roomsById.size,
       onlinePlayers: totalPlayers,
     };
+  }
+
+  public listPublicRooms(): PublicRoomSummary[] {
+    const rooms: PublicRoomSummary[] = [];
+    this.roomsById.forEach((room) => {
+      if (room.settings.isPrivate) return;
+      if (room.status !== 'lobby') return;
+      if (room.players.size === 0) return;
+
+      const playerArr = Array.from(room.players.values());
+      const host = playerArr.find((p) => p.isHost || p.id === room.hostId);
+
+      rooms.push({
+        code: room.code,
+        name: room.settings.name || `Room ${room.code}`,
+        gameId: room.settings.gameId,
+        gameMode: room.settings.gameMode,
+        status: room.status,
+        maxPlayers: getEffectiveMaxPlayers(room.settings.gameId, room.settings.maxPlayers),
+        playerCount: playerArr.length,
+        hostNickname: host?.nickname || null,
+        playersPreview: playerArr.slice(0, 5).map((p) => ({
+          nickname: p.nickname,
+          avatar: p.avatar,
+          isHost: p.isHost,
+          isBot: p.isBot,
+        })),
+        createdAt: room.createdAt,
+      });
+    });
+
+    rooms.sort((a, b) => b.createdAt - a.createdAt);
+    return rooms.slice(0, 30);
   }
 }

@@ -129,6 +129,65 @@ export function updateMemoryRoom(
   return entry.room;
 }
 
+export interface PublicLobbyRoom {
+  code: string;
+  name: string;
+  gameId: GameId;
+  gameMode: GameMode;
+  maxPlayers: number;
+  playerCount: number;
+  hostNickname: string | null;
+  createdAt: number;
+}
+
+/** Player considered "active" if their lastSeenAt is within this window. */
+const PLAYER_ACTIVE_MS = 2 * 60 * 1000; // 2 minutes
+
+/**
+ * Collect all lobby rooms currently held in the in-memory store.
+ * A room is included only if at least one non-bot player has a recent
+ * lastSeenAt heartbeat. Rooms with no active players are evicted from memory.
+ */
+export function listMemoryLobbyRooms(): RoomInfo[] {
+  const seen = new Set<string>();
+  const rooms: RoomInfo[] = [];
+  const now = Date.now();
+  const activeCutoff = now - PLAYER_ACTIVE_MS;
+  const codesToEvict: string[] = [];
+
+  for (const [key, entry] of Array.from(memoryRooms.entries())) {
+    const room = entry?.room;
+    if (!room || !room.code || seen.has(room.code)) continue;
+    seen.add(room.code);
+
+    if (room.status !== 'lobby') continue;
+    if (room.settings?.isPrivate) continue;
+
+    // Count real (non-bot) players with a recent heartbeat
+    const activePlayers = room.players.filter((p) => {
+      if (p.isBot || String(p.id).startsWith('bot_')) return false;
+      const lastSeen = Number((p as any).lastSeenAt || p.joinedAt || 0);
+      return lastSeen > activeCutoff;
+    });
+
+    if (activePlayers.length === 0) {
+      // No one is actually in this room — evict it from memory
+      codesToEvict.push(room.code);
+      if (room.id) codesToEvict.push(room.id);
+      continue;
+    }
+
+    rooms.push(room);
+  }
+
+  // Evict dead rooms from the in-memory map
+  for (const key of codesToEvict) {
+    memoryRooms.delete(key);
+  }
+
+  return rooms;
+}
+
 export async function getRoomByCode(
   code: string,
   options?: { includeAux?: boolean; throwOnDbError?: boolean }
