@@ -15,6 +15,7 @@ import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { Home, Building2, Landmark, ArrowDownCircle, Crown, Sparkles, MapPin, Info, ShieldCheck } from 'lucide-react';
 import { getMonopolyTileMedia, getMonopolyBuildingArt } from './monopolyTileMedia';
 import { MONOPOLY_THEME } from './monopolyTheme';
+import { Monopoly3DBuildingPreview } from './Monopoly3DBuildingPreview';
 
 interface MonopolyTileInspectorProps {
   tileIndex: number | null;
@@ -81,6 +82,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
       prop &&
       !prop.isMortgaged &&
       prop.houses === 4 &&
+      !gameState.builtTilesThisTurn?.includes(tileIndex) &&
       tile.houseCost &&
       myPlayer &&
       myPlayer.cash >= tile.houseCost &&
@@ -228,14 +230,14 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
               <span>{media.description}</span>
             </div>
 
-            {/* Bespoke Level-5 Hotel Preview (City Property Tiles Only) */}
+            {/* Bespoke Level-5 Hotel Preview (City Property Tiles Only — live 3D canvas matching board model) */}
             {tile.type === 'property' && buildingArt && (
               <div className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-amber-950/35 via-slate-900/90 to-slate-900/90 border border-amber-500/30">
-                <div className="w-14 h-14 rounded-xl bg-slate-950/90 border border-amber-400/30 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
-                  <img
-                    src={buildingArt.src}
-                    alt={buildingArt.label}
-                    className="w-full h-full object-contain"
+                <div className="w-16 h-16 rounded-xl bg-[#0F1B33] border border-amber-400/35 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                  <Monopoly3DBuildingPreview
+                    tileIndex={tile.index}
+                    ownerColor={owner?.color}
+                    className="w-full h-full"
                   />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -253,7 +255,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   <p className="text-[10px] text-slate-400">
                     {activeTier === 5
                       ? 'Hotel 3D sudah berdiri megah! Tidak bisa diambil alih lawan.'
-                      : `Bangun 4 rumah terlebih dahulu lalu upgrade Hotel (${activeTier}/4).`}
+                      : `Model arsitektur Hotel 3D eksklusif ${tile.shortName}.`}
                   </p>
                 </div>
               </div>
@@ -301,12 +303,28 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
               )}
             </div>
 
-            {/* Live Rent Showcase: Explicit price when another player lands here */}
+            {/* Live Rent Showcase: Explicitly show rent RECEIVED on my own land/building, or rent PAID on opponent land */}
             {liveVisitorRentInfo && (
-              <div className="p-3 rounded-xl bg-gradient-to-r from-emerald-500/15 via-slate-900/90 to-amber-500/15 border border-emerald-400/45 flex items-center justify-between gap-2 shadow-inner">
+              <div
+                className={`p-3 rounded-xl border flex items-center justify-between gap-2 shadow-inner ${
+                  isOwner
+                    ? 'bg-gradient-to-r from-emerald-500/20 via-slate-900/90 to-teal-500/20 border-emerald-400/60'
+                    : owner
+                    ? 'bg-gradient-to-r from-rose-500/15 via-slate-900/90 to-amber-500/15 border-amber-400/45'
+                    : 'bg-gradient-to-r from-slate-800/70 via-slate-900/90 to-slate-800/70 border-slate-700'
+                }`}
+              >
                 <div className="min-w-0">
-                  <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300 block">
-                    💰 Harga Sewa Jika Lawan Singgah
+                  <span
+                    className={`text-[9px] font-black uppercase tracking-wider block ${
+                      isOwner ? 'text-emerald-300' : owner ? 'text-amber-300' : 'text-sky-300'
+                    }`}
+                  >
+                    {isOwner
+                      ? '💰 Sewa Diterima Jika Pemain Lain Singgah'
+                      : owner
+                      ? '💸 Harga Sewa Jika Anda / Lawan Singgah'
+                      : '📋 Estimasi Sewa Dasar (Setelah Dibeli)'}
                   </span>
                   <span className="text-[11px] text-slate-300 block truncate mt-0.5">
                     {liveVisitorRentInfo.note}
@@ -314,10 +332,14 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                 </div>
                 <strong
                   className={`text-sm sm:text-base font-black shrink-0 ${
-                    liveVisitorRentInfo.isMuted ? 'text-slate-300' : 'text-amber-300'
+                    liveVisitorRentInfo.isMuted
+                      ? 'text-slate-300'
+                      : isOwner
+                      ? 'text-emerald-300'
+                      : 'text-amber-300'
                   }`}
                 >
-                  {liveVisitorRentInfo.amountLabel}
+                  {isOwner && !prop?.isMortgaged && tile.type !== 'utility' ? `+${liveVisitorRentInfo.amountLabel}` : liveVisitorRentInfo.amountLabel}
                 </strong>
               </div>
             )}
@@ -377,12 +399,27 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   <span>Kepemilikan Stasiun</span>
                   <span>Tarif Sewa</span>
                 </div>
-                {[1, 2, 3, 4].map((cnt) => (
-                  <div key={cnt} className="px-3 py-1.5 flex justify-between text-slate-300">
-                    <span>{'🚂'.repeat(cnt)} {cnt} Stasiun</span>
-                    <strong className="text-emerald-400">{formatRupiah(25_000 * Math.pow(2, cnt - 1))}</strong>
-                  </div>
-                ))}
+                {[1, 2, 3, 4].map((cnt) => {
+                  const ownedStations = owner
+                    ? [5, 15, 25, 35].filter(
+                        (idx) => gameState.properties[idx]?.ownerId === owner.playerId && !gameState.properties[idx]?.isMortgaged
+                      ).length
+                    : 0;
+                  const isActiveRow = Boolean(owner && !prop?.isMortgaged && ownedStations === cnt);
+                  return (
+                    <div
+                      key={cnt}
+                      className={`px-3 py-1.5 flex justify-between items-center ${
+                        isActiveRow ? 'bg-emerald-500/20 text-emerald-300 font-black' : 'text-slate-300'
+                      }`}
+                    >
+                      <span>{'🚂'.repeat(cnt)} {cnt} Stasiun {isActiveRow ? '✓' : ''}</span>
+                      <strong className={isActiveRow ? 'text-emerald-300' : 'text-emerald-400'}>
+                        {formatRupiah(25_000 * Math.pow(2, cnt - 1))}
+                      </strong>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -392,14 +429,37 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   <span>Kepemilikan Utilitas</span>
                   <span>Tarif Sewa</span>
                 </div>
-                <div className="px-3 py-1.5 flex justify-between text-slate-300">
-                  <span>1 Utilitas dimiliki</span>
-                  <strong className="text-emerald-400">4 × Dadu (× Rp 1.000)</strong>
-                </div>
-                <div className="px-3 py-1.5 flex justify-between text-slate-300">
-                  <span>2 Utilitas (PLN + PDAM)</span>
-                  <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
-                </div>
+                {(() => {
+                  const ownedUtils = owner
+                    ? [12, 28].filter(
+                        (idx) => gameState.properties[idx]?.ownerId === owner.playerId && !gameState.properties[idx]?.isMortgaged
+                      ).length
+                    : 0;
+                  return (
+                    <>
+                      <div
+                        className={`px-3 py-1.5 flex justify-between ${
+                          owner && !prop?.isMortgaged && ownedUtils === 1
+                            ? 'bg-emerald-500/20 text-emerald-300 font-black'
+                            : 'text-slate-300'
+                        }`}
+                      >
+                        <span>1 Utilitas dimiliki {owner && !prop?.isMortgaged && ownedUtils === 1 ? '✓' : ''}</span>
+                        <strong className="text-emerald-400">4 × Dadu (× Rp 1.000)</strong>
+                      </div>
+                      <div
+                        className={`px-3 py-1.5 flex justify-between ${
+                          owner && !prop?.isMortgaged && ownedUtils >= 2
+                            ? 'bg-emerald-500/20 text-emerald-300 font-black'
+                            : 'text-slate-300'
+                        }`}
+                      >
+                        <span>2 Utilitas (PLN + PDAM) {owner && !prop?.isMortgaged && ownedUtils >= 2 ? '✓' : ''}</span>
+                        <strong className="text-amber-300">10 × Dadu (× Rp 1.000)</strong>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             )}
 
@@ -501,9 +561,11 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                     }`}
                   >
                     <Building2 className="w-4 h-4" />
-                    {prop?.houses === 4
+                    {prop?.houses === 5
+                      ? 'Hotel Aktif'
+                      : prop?.houses === 4
                       ? `Bangun Hotel (${formatRupiah(tile.houseCost || 0, true)})`
-                      : `Hotel (Syarat ${prop?.houses ?? 0}/4)`}
+                      : 'Bangun Hotel'}
                   </button>
                   <button
                     type="button"
@@ -662,6 +724,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                 isOwnableWithBuild &&
                 !prop.isMortgaged &&
                 prop.houses === 4 &&
+                !gameState.builtTilesThisTurn?.includes(prop.tileIndex) &&
                 tile.houseCost &&
                 myPlayer &&
                 myPlayer.cash >= tile.houseCost &&
@@ -686,6 +749,28 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
               Boolean(myPlayer && myPlayer.cash >= unmortgageCost);
             const tileMedia = getMonopolyTileMedia(prop.tileIndex);
             const buildingArt = getMonopolyBuildingArt(prop.tileIndex);
+            const portfolioRentText = (() => {
+              if (prop.isMortgaged) return 'Rp 0 (Digadai)';
+              if (tile.type === 'property' && tile.rent) {
+                const r =
+                  prop.houses > 0
+                    ? tile.rent[Math.min(5, prop.houses)]
+                    : ownsFull
+                    ? tile.rent[0] * 2
+                    : tile.rent[0];
+                return `+${formatRupiah(r)}`;
+              }
+              if (tile.type === 'railroad') {
+                const cnt = [5, 15, 25, 35].filter(
+                  (idx) => gameState.properties[idx]?.ownerId === myPlayerId && !gameState.properties[idx]?.isMortgaged
+                ).length;
+                return `+${formatRupiah(25_000 * Math.pow(2, Math.max(0, cnt - 1)))}`;
+              }
+              const uCnt = [12, 28].filter(
+                (idx) => gameState.properties[idx]?.ownerId === myPlayerId && !gameState.properties[idx]?.isMortgaged
+              ).length;
+              return uCnt >= 2 ? '10× Dadu' : '4× Dadu';
+            })();
 
             return (
               <div
@@ -738,6 +823,9 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
                           : tile.type === 'railroad'
                           ? '🚂 Stasiun'
                           : '⚡ Utilitas'}
+                      </span>
+                      <span className="text-emerald-300 font-bold">
+                        • Sewa diterima: {portfolioRentText}
                       </span>
                       {isOwnableWithBuild && tile.houseCost && (
                         <span className="text-sky-300 font-bold">• Bangun: {formatRupiah(tile.houseCost, true)}</span>

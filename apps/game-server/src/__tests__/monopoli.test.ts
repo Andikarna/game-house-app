@@ -137,7 +137,17 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     game.handleInput('p1', { action: 'build-house', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].houses, 4);
 
-    // Explicitly upgrading to Hotel with 4 houses succeeds via upgrade-hotel
+    // Building house #4 exits build_decision and blocks immediate upgrade-hotel on the same visit
+    assert.strictEqual(game.getState().phase, 'turn_end');
+    game.handleInput('p1', { action: 'upgrade-hotel', tileIndex: 1 });
+    assert.strictEqual(game.getState().properties[1].houses, 4);
+
+    // On a subsequent visit (builtTilesThisTurn cleared), upgrading to Hotel with 4 houses succeeds via upgrade-hotel
+    const stRevisit = game.getState();
+    stRevisit.builtTilesThisTurn = [];
+    stRevisit.phase = 'build_decision';
+    stRevisit.buildableTileIndex = 1;
+    game.restoreState(stRevisit);
     game.handleInput('p1', { action: 'upgrade-hotel', tileIndex: 1 });
     assert.strictEqual(game.getState().properties[1].houses, 5);
 
@@ -344,6 +354,63 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     (game as any).resolveLandingTile((game as any).players.get('p1'), 12, 6, 0);
     assert.strictEqual(game.getState().phase, 'turn_end');
     assert.strictEqual(game.getState().properties[12].ownerId, 'p2');
+  });
+
+  it('should auto-offer house building after buying land post-START and allow immediate Hotel after taking over 4-house property', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-auto-build', players, baseSettings, mockIo);
+
+    // 1. Before passing START: buying land goes straight to turn_end
+    const st1 = game.getState();
+    st1.players['p1'].hasPassedStart = false;
+    st1.players['p1'].position = 1;
+    st1.pendingTileIndex = 1;
+    st1.phase = 'buy_decision';
+    game.restoreState(st1);
+
+    game.handleInput('p1', { action: 'buy-property' });
+    assert.strictEqual(game.getState().properties[1].ownerId, 'p1');
+    assert.strictEqual(game.getState().phase, 'turn_end');
+
+    // 2. After passing START with enough cash: buying land auto-offers build_decision!
+    const st2 = game.getState();
+    st2.players['p1'].hasPassedStart = true;
+    st2.players['p1'].position = 3; // Pasar Baru (price 60rb, houseCost 50rb)
+    st2.pendingTileIndex = 3;
+    st2.phase = 'buy_decision';
+    game.restoreState(st2);
+
+    game.handleInput('p1', { action: 'buy-property' });
+    const afterAutoOffer = game.getState();
+    assert.strictEqual(afterAutoOffer.properties[3].ownerId, 'p1');
+    assert.strictEqual(afterAutoOffer.phase, 'build_decision');
+    assert.strictEqual(afterAutoOffer.buildableTileIndex, 3);
+
+    // Building up to 4 houses exits build_decision and blocks immediate Hotel on same visit
+    for (let h = 1; h <= 4; h++) {
+      game.handleInput('p1', { action: 'build-house', tileIndex: 3 });
+    }
+    assert.strictEqual(game.getState().properties[3].houses, 4);
+    assert.strictEqual(game.getState().phase, 'turn_end');
+
+    // 3. Taking over opponent's property that ALREADY has 4 houses allows immediate Hotel upgrade!
+    const st3 = game.getState();
+    st3.properties[6].ownerId = 'p2';
+    st3.properties[6].houses = 4;
+    st3.players['p1'].position = 6;
+    st3.players['p1'].cash = 1_000_000;
+    st3.builtTilesThisTurn = [];
+    st3.pendingTileIndex = 6;
+    st3.takeoverCost = 300_000;
+    st3.phase = 'takeover_decision';
+    game.restoreState(st3);
+
+    game.handleInput('p1', { action: 'acquire-property' });
+    assert.strictEqual(game.getState().properties[6].ownerId, 'p1');
+    assert.strictEqual(game.getState().phase, 'build_decision');
+    game.handleInput('p1', { action: 'upgrade-hotel', tileIndex: 6 });
+    assert.strictEqual(game.getState().properties[6].houses, 5);
   });
 
   it('should handle jail bail, jail card, debt resolution, and bankruptcy to win', () => {

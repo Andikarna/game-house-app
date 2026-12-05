@@ -1039,7 +1039,7 @@ export function drawActiveStepPill(ctx: CanvasRenderingContext2D, pawn: DrawnPaw
 
   ctx.save();
   ctx.font = '900 14px system-ui, sans-serif';
-  const text = `ðŸ‘£ ${pawn.stepBadge}`;
+  const text = `\u{1F463} ${pawn.stepBadge}`;
   const w = ctx.measureText(text).width + 16;
   const h = 24;
   ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';

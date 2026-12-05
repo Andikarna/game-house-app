@@ -761,6 +761,7 @@ export interface MonopolyGameState {
   pendingTileIndex: number | null;
   takeoverCost?: number | null;
   buildableTileIndex?: number | null;
+  builtTilesThisTurn?: number[];
   pendingCardDeck?: 'chance' | 'community' | null;
   pendingHeldCard?: MonopolyHeldCardType | null;
   pendingFine?: {

@@ -9,6 +9,7 @@ import { soundManager } from '../../../components/audio/SoundManager';
 interface MonopolyDiceProps {
   dice: [number, number] | null;
   moveSeq: number;
+  isCardMove?: boolean;
   canRoll: boolean;
   isMyTurn: boolean;
   turnColor: MonopolyColor;
@@ -254,6 +255,7 @@ const Tossed3DCube: React.FC<{
 export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
   dice,
   moveSeq,
+  isCardMove = false,
   canRoll,
   isMyTurn,
   turnTimeRemaining,
@@ -540,7 +542,18 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
     if (moveSeq < prevSeqRef.current) {
       prevSeqRef.current = moveSeq;
     }
-    if (moveSeq > prevSeqRef.current && dice && dice[0] > 0 && dice[1] > 0) {
+    if (moveSeq > prevSeqRef.current) {
+      // Card-driven teleports/moves (e.g. to START, Penjara, Bundaran HI) MUST NOT re-roll the dice!
+      if (isCardMove || !dice || dice[0] <= 0 || dice[1] <= 0) {
+        prevSeqRef.current = moveSeq;
+        isAwaitingServerRef.current = false;
+        if (safetyTimeoutRef.current) {
+          clearTimeout(safetyTimeoutRef.current);
+          safetyTimeoutRef.current = null;
+        }
+        return;
+      }
+
       prevSeqRef.current = moveSeq;
       if (safetyTimeoutRef.current) {
         clearTimeout(safetyTimeoutRef.current);
@@ -559,7 +572,7 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
         landTimeoutRef.current = setTimeout(() => landOnValues(dice), 420);
       }
     }
-  }, [moveSeq, dice]);
+  }, [moveSeq, dice, isCardMove]);
 
   const handleRoll = () => {
     if (!isClickable) return;
@@ -639,7 +652,7 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
 
       {/* Center Felt Toss Mat (non-clickable — strictly roll via the button!) */}
       <div
-        className="relative flex items-center justify-center gap-3 px-4 py-2 rounded-3xl border border-[#20B982]/50 bg-[#087B58]/80 backdrop-blur-sm shadow-[inset_0_2px_18px_rgba(16,26,53,0.45),0_8px_24px_rgba(8,123,88,0.35)]"
+        className="relative flex items-center justify-center gap-2 sm:gap-3 px-3 sm:px-4 py-1 sm:py-2 rounded-2xl sm:rounded-3xl border border-[#20B982]/50 bg-[#087B58]/80 backdrop-blur-sm shadow-[inset_0_2px_18px_rgba(16,26,53,0.45),0_8px_24px_rgba(8,123,88,0.35)] scale-[0.76] sm:scale-100 origin-center -my-2 sm:my-0"
       >
         {isClickable && (
           <motion.div
@@ -653,58 +666,41 @@ export const MonopolyDice: React.FC<MonopolyDiceProps> = ({
         <Tossed3DCube nodesRef={nodes2Ref} showShockwave={showShockwave} tiltSign={-1} />
       </div>
 
-      {/* Action CTA + Timer */}
-      <div className="mt-2 w-full flex flex-col items-center gap-1">
-        {isClickable ? (
-          <motion.button
-            type="button"
-            onClick={handleRoll}
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.95, y: 2 }}
-            className="w-full group relative px-5 py-2 rounded-2xl bg-gradient-to-b from-[#FDE68A] via-[#FBBF24] to-[#FB923C] border-t-2 border-[#FFFDF6] border-b-[4px] border-[#7C4D1B] shadow-[0_8px_22px_rgba(251,191,36,0.45)] active:border-b-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Dices className="w-4 h-4 sm:w-5 sm:h-5 text-[#101A35] group-hover:rotate-45 transition-transform duration-300" />
-            <span className="text-xs sm:text-sm font-black text-[#101A35] uppercase tracking-wider font-mono">
-              {label || 'LEMPAR DADU!'}
-            </span>
-            <span className="hidden sm:inline text-[9px] font-black px-1.5 py-0.5 rounded bg-[#101A35]/15 text-[#101A35]">
-              SPACE
-            </span>
-          </motion.button>
-        ) : isRolling || isLanding ? (
-          <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-[#FBBF24]/25 border border-[#FBBF24] text-[11px] font-black text-[#FDE68A] backdrop-blur-sm">
-            <Dices className="w-3.5 h-3.5 animate-spin" />
-            <span>Melempar ke Board...</span>
-          </div>
-        ) : isBusy ? (
-          <div className="flex items-center gap-1.5 px-3.5 py-1 rounded-xl bg-[#16B981]/25 border border-[#20B982] text-[11px] font-black text-[#F8FAFC] backdrop-blur-sm animate-pulse">
-            <span>
-              {revealedDice
-                ? `🎯 ${revealedDice[0]} + ${revealedDice[1]} = ${revealedDice[0] + revealedDice[1]} • Berjalan...`
-                : '✨ Karakter Berjalan...'}
-            </span>
-          </div>
-        ) : (
-          <div className="px-3 py-1 rounded-full bg-[#17243D]/90 border border-[#385276] text-[10px] font-bold text-[#AFC0D8] backdrop-blur-sm">
-            {isMyTurn ? 'Selesaikan aksi di papan' : 'Menunggu giliran lawan...'}
-          </div>
-        )}
-
-        <div className="flex items-center justify-between w-full px-2 text-[10px] font-bold bg-[#17243D]/85 rounded-full py-0.5 border border-[#385276]">
-          <span className={isDouble ? 'text-[#FBBF24]' : 'text-[#AFC0D8]'}>
-            {dice && dice[0] > 0
-              ? `Dadu: ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}${dice[0] === dice[1] ? ' (KEMBAR!)' : ''}`
-              : 'Siap Lempar 2 Dadu'}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1 ${
-              turnTimeRemaining <= 10 ? 'text-[#FB7185] animate-pulse' : 'text-[#F8FAFC]'
-            }`}
-          >
-            <Clock className="w-3 h-3" /> {turnTimeRemaining}s
-          </span>
+      {/* Action CTA (only rendered when clickable or animating — avoids redundant idle status/dice strip) */}
+      {(isClickable || isRolling || isLanding || isBusy) && (
+        <div className="mt-1 sm:mt-2 w-full flex flex-col items-center gap-1">
+          {isClickable ? (
+            <motion.button
+              type="button"
+              onClick={handleRoll}
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.95, y: 2 }}
+              className="w-full group relative px-4 sm:px-5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#FDE68A] via-[#FBBF24] to-[#FB923C] border-t-2 border-[#FFFDF6] border-b-[4px] border-[#7C4D1B] shadow-[0_8px_22px_rgba(251,191,36,0.45)] active:border-b-[2px] transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Dices className="w-4 h-4 sm:w-5 sm:h-5 text-[#101A35] group-hover:rotate-45 transition-transform duration-300" />
+              <span className="text-[11px] sm:text-sm font-black text-[#101A35] uppercase tracking-wider font-mono">
+                {label || 'LEMPAR DADU!'}
+              </span>
+              <span className="hidden sm:inline text-[9px] font-black px-1.5 py-0.5 rounded bg-[#101A35]/15 text-[#101A35]">
+                SPACE
+              </span>
+            </motion.button>
+          ) : isRolling || isLanding ? (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FBBF24]/25 border border-[#FBBF24] text-[10px] sm:text-[11px] font-black text-[#FDE68A] backdrop-blur-sm">
+              <Dices className="w-3.5 h-3.5 animate-spin" />
+              <span>Melempar ke Board...</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#16B981]/25 border border-[#20B982] text-[10px] sm:text-[11px] font-black text-[#F8FAFC] backdrop-blur-sm animate-pulse">
+              <span>
+                {revealedDice
+                  ? `🎯 ${revealedDice[0]} + ${revealedDice[1]} = ${revealedDice[0] + revealedDice[1]} • Berjalan...`
+                  : '✨ Karakter Berjalan...'}
+              </span>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </div>
   );
 };

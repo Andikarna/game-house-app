@@ -437,6 +437,31 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
     const move = gameState.lastMove;
     if (move && move.seq > seenMoveSeqRef.current) {
       seenMoveSeqRef.current = move.seq;
+      const actorPlayer = gameState.players[move.playerId] || null;
+
+      // If this move is triggered by a Chance / Community card, show the Card Notification IMMEDIATELY
+      // BEFORE the pawn walks / flies to START, Penjara, etc. (no dice roll needed!)
+      if (move.cardDrawn) {
+        const card = move.cardDrawn;
+        pendingBatchRef.current.card = null;
+        pendingBatchRef.current.logs = pendingBatchRef.current.logs.filter(
+          (l) => l.type !== 'card' && !(move.sentToJail && l.type === 'jail')
+        );
+        soundManager.playCardDraw();
+        showPopupWithTimeout({
+          id: `pop-card-${Date.now()}`,
+          kind: 'card',
+          title: card.title,
+          subtitle: card.deck === 'chance' ? 'KARTU KESEMPATAN' : 'KARTU DANA UMUM',
+          description: card.description,
+          primaryPlayer: actorPlayer,
+          tileIndex: move.sentToJail ? 10 : card.targetTile ?? move.toTile,
+          card,
+          passedGoBonus: move.passedGo,
+          durationMs: 4200,
+        });
+      }
+
       awaitingMoveSeqRef.current = move.seq;
       sawBusyForMoveRef.current = isAnimatingBoard;
       pendingBatchRef.current.actorId = move.playerId;
@@ -501,8 +526,8 @@ export const MonopolyEventPopup: React.FC<MonopolyEventPopupProps> = ({
   const groupMeta = tile?.group ? MONOPOLY_GROUP_META[tile.group] : null;
 
   return (
-    /* Non-blocking Corner Toast Dock (top-right edge on desktop, slim bottom-right/edge pill — NEVER covers board tiles or center dice!) */
-    <div className="fixed bottom-3 right-2.5 sm:top-16 sm:bottom-auto sm:right-4 z-40 flex flex-col items-end pointer-events-none max-w-[275px] sm:max-w-[305px] w-[calc(100%-20px)]">
+    /* Non-blocking Corner Toast Dock (top-right edge on both mobile & desktop — NEVER covers board tiles, Total Aset, or Emote button!) */
+    <div className="fixed top-14 right-2 sm:top-16 sm:right-4 z-40 flex flex-col items-end pointer-events-none max-w-[245px] sm:max-w-[305px] w-[calc(100%-16px)]">
       <AnimatePresence mode="wait">
         {activePopup && (
           <motion.div

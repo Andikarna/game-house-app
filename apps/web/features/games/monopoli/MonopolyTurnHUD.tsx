@@ -217,7 +217,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
               : { scale: 1 }
           }
           transition={{ duration: 0.45 }}
-          className={`relative h-full rounded-2xl p-2.5 border transition-all flex flex-col justify-between gap-1.5 overflow-hidden backdrop-blur-md ${
+          className={`relative h-full rounded-xl sm:rounded-2xl p-1.5 sm:p-2.5 border transition-all flex flex-col justify-between gap-1 sm:gap-1.5 overflow-hidden backdrop-blur-md ${
             p.isBankrupt
               ? 'bg-[#17243D]/55 border-[#385276]/50 opacity-50 grayscale'
               : activeFloat
@@ -240,16 +240,21 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
           }}
         >
           <span
-            className="absolute left-0 top-0 bottom-0 w-1.5"
+            className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.5"
             style={{ backgroundColor: playerPalette.hex }}
           />
 
-          <div className="flex items-center gap-2 pl-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 pl-1">
             <div className="relative shrink-0">
-              <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={isFeaturedSelf ? 38 : 32} />
+              <div className="sm:hidden">
+                <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={isFeaturedSelf ? 30 : 24} />
+              </div>
+              <div className="hidden sm:block">
+                <ClimberAvatarIcon avatar={normalizeAvatarId(p.avatar)} size={isFeaturedSelf ? 38 : 32} />
+              </div>
               {isTurn && (
                 <span
-                  className="absolute -top-1 -right-1 w-3 h-3 rounded-full border-2 border-[#17243D] animate-ping"
+                  className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full border-2 border-[#17243D] animate-ping"
                   style={{ backgroundColor: playerPalette.hex }}
                 />
               )}
@@ -257,7 +262,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <span className="text-[11px] font-black text-[#F8FAFC] truncate">{p.nickname}</span>
+                <span className="text-[10px] sm:text-[11px] font-black text-[#F8FAFC] truncate">{p.nickname}</span>
                 {isMe && (
                   <span
                     className="text-[8px] font-black px-1 rounded border shrink-0"
@@ -273,7 +278,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
               </div>
 
               {p.isBankrupt ? (
-                <span className="text-[10px] font-black text-[#FB7185] block">💀 Bangkrut</span>
+                <span className="text-[9px] sm:text-[10px] font-black text-[#FB7185] block">💀 Bangkrut</span>
               ) : (
                 <div className="flex items-baseline justify-between gap-1">
                   <motion.span
@@ -281,13 +286,14 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                     initial={{ scale: 1.15 }}
                     animate={{ scale: 1 }}
                     transition={{ duration: 0.28 }}
-                    className="text-xs font-black text-[#16B981] truncate"
+                    className="text-[10px] sm:text-xs font-black text-[#16B981] truncate"
                     title={formatRupiah(visibleCash)}
                   >
-                    {formatRupiah(visibleCash)}
+                    <span className="sm:hidden">{isFeaturedSelf ? formatRupiah(visibleCash) : formatRupiah(visibleCash, true)}</span>
+                    <span className="hidden sm:inline">{formatRupiah(visibleCash)}</span>
                   </motion.span>
-                  <span className="text-[9px] text-[#AFC0D8] font-bold shrink-0">
-                    🏠 {ownedProps.length}
+                  <span className="text-[8px] sm:text-[9px] text-[#AFC0D8] font-bold shrink-0">
+                    🏠{ownedProps.length}
                   </span>
                 </div>
               )}
@@ -295,9 +301,9 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
           </div>
 
           {!p.isBankrupt && (
-            <div className="pl-1 flex flex-col gap-1 pt-1 border-t border-[#385276]/60">
+            <div className="pl-1 flex flex-col gap-0.5 sm:gap-1 pt-0.5 sm:pt-1 border-t border-[#385276]/60">
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[9px] text-[#AFC0D8] truncate">
+                <span className="text-[8.5px] sm:text-[9px] text-[#AFC0D8] truncate">
                   {p.inJail ? '🔒 Penjara' : `${tile?.cityBadge || '📍'} ${tile?.shortName || 'START'}`}
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
@@ -307,15 +313,16 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                         ? 'Sudah melewati START — boleh bangun di lahan sendiri saat menginjaknya'
                         : 'Putaran #1: belum melewati START — hanya boleh beli lahan'
                     }
-                    className={`text-[8px] font-black px-1.5 py-0.5 rounded-full border ${
+                    className={`text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-full border ${
                       p.hasPassedStart
                         ? 'bg-[#16B981]/20 text-[#6EE7B7] border-[#16B981]/45'
                         : 'bg-[#203250] text-[#AFC0D8] border-[#385276]'
                     }`}
                   >
-                    {p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}
+                    <span className="sm:hidden">{p.hasPassedStart ? '🏗️' : '🏁#1'}</span>
+                    <span className="hidden sm:inline">{p.hasPassedStart ? '🏗️ Bangun' : '🏁 Putaran #1'}</span>
                   </span>
-                  <div className="flex items-center gap-0.5">
+                  <div className="hidden sm:flex items-center gap-0.5">
                     {Object.entries(groupCounts).slice(0, 4).map(([g, cnt]) => {
                       const meta = MONOPOLY_GROUP_META[g as MonopolyColorGroup];
                       const isFull = cnt === meta.tileIndices.length;
@@ -335,7 +342,7 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
               {/* Held Card Status Pill */}
               <div className="flex items-center justify-between gap-1">
                 <span
-                  className={`text-[8px] font-black px-1.5 py-0.5 rounded-md border truncate ${
+                  className={`text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-md border truncate ${
                     p.heldCard === 'free_fine'
                       ? 'bg-[#5146C8]/30 text-[#DDD6FE] border-[#8065D8]/60'
                       : p.heldCard === 'free_jail' || p.jailFreeCards > 0
@@ -354,10 +361,10 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-stretch gap-2.5 mb-2 z-20">
+    <div className="w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-stretch gap-1.5 sm:gap-2.5 mb-1.5 sm:mb-2 z-20">
       {myPlayerObj && (
-        <div className="w-full lg:w-[270px] shrink-0 flex flex-col gap-1">
-          <div className="flex items-center justify-between px-1">
+        <div className="w-full lg:w-[270px] shrink-0 flex flex-col gap-0.5 sm:gap-1">
+          <div className="hidden sm:flex items-center justify-between px-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-[#6EE7B7]">
               👤 Kartu Saya (POV Anda)
             </span>
@@ -370,20 +377,22 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
         <div className="hidden lg:block w-px bg-[#385276]/75 my-1 shrink-0" />
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col gap-1">
+      <div className="flex-1 min-w-0 flex flex-col gap-0.5 sm:gap-1">
         <div className="flex items-center justify-between px-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#AFC0D8]">
+          <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[#AFC0D8]">
             ⚔️ Lawan ({opponentIds.length} Pemain)
           </span>
         </div>
         <div
-          className={`grid grid-cols-2 sm:grid-cols-3 ${
-            opponentIds.length >= 5
-              ? 'lg:grid-cols-5'
+          className={`grid ${
+            opponentIds.length === 3
+              ? 'grid-cols-3'
+              : opponentIds.length >= 5
+              ? 'grid-cols-3 lg:grid-cols-5'
               : opponentIds.length === 4
-              ? 'lg:grid-cols-4'
-              : 'lg:grid-cols-3'
-          } gap-2 flex-1`}
+              ? 'grid-cols-2 sm:grid-cols-4'
+              : 'grid-cols-2 sm:grid-cols-3'
+          } gap-1.5 sm:gap-2 flex-1`}
         >
           {opponentIds.map((pId) => renderPlayerCard(pId, false))}
         </div>

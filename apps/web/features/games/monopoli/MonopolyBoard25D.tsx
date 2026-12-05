@@ -83,6 +83,7 @@ interface ActivePawnAnim {
   stepDuration: number;
   lastHopIndex: number;
   goBannerShown: boolean;
+  isJailArc?: boolean;
 }
 
 interface MoneyThrowBill {
@@ -118,6 +119,7 @@ const TILE_W = SIDE_LEN / 9;
 const CACHE_SCALE = 2; // crisp 2000x2000 cached board blit
 const STEP_DURATION_MS = 230;
 const PAWN_START_DELAY_MS = 1800; // ~1100ms 2-dice upward throw & multi-bounce settle + read pause before zooming
+const CARD_MOVE_DELAY_MS = 1050; // Brief notification read pause before pawn moves from Chance/Community card (no dice roll!)
 
 export function getMonopolyTileRect(index: number): TileRect {
   const idx = ((index % 40) + 40) % 40;
@@ -275,9 +277,10 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     lastQueuedSeqRef.current = move.seq;
 
     const nowPerf = performance.now();
+    const delayMs = move.cardDrawn ? CARD_MOVE_DELAY_MS : PAWN_START_DELAY_MS;
     moveQueueRef.current.push({
       move,
-      readyAt: nowPerf + PAWN_START_DELAY_MS,
+      readyAt: nowPerf + delayMs,
     });
     if (!wasBusyRef.current) {
       wasBusyRef.current = true;
@@ -341,11 +344,23 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         canvas.height = targetSize;
       }
 
-      // Advance walking animation queue (starts smoothly right after 2-dice upward toss & bounce settle)
+      // Advance walking animation queue (starts smoothly right after dice settle or card notification beat)
       while (!activeAnimRef.current && moveQueueRef.current.length > 0 && nowMs >= moveQueueRef.current[0].readyAt) {
         const nextItem = moveQueueRef.current.shift()!;
         const nextMove = nextItem.move;
         if (nextMove.sentToJail) {
+          if (nextMove.fromTile !== 10) {
+            visualPositionsRef.current[nextMove.playerId] = nextMove.fromTile;
+            activeAnimRef.current = {
+              move: nextMove,
+              startTime: nowMs,
+              stepDuration: 560,
+              lastHopIndex: -1,
+              goBannerShown: false,
+              isJailArc: true,
+            };
+            continue;
+          }
           visualPositionsRef.current[nextMove.playerId] = 10;
           const jailPt = getMonopolyTileCenter(10);
           lastFocusPtRef.current = jailPt;
@@ -387,6 +402,38 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         const anim = activeAnimRef.current;
         const { move } = anim;
         const elapsed = nowMs - anim.startTime;
+
+        if (anim.isJailArc) {
+          const t = Math.min(1, elapsed / anim.stepDuration);
+          if (t < 1) {
+            const easeT = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const pA = getMonopolyTileCenter(move.fromTile);
+            const pB = getMonopolyTileCenter(10);
+            const px = pA.x + (pB.x - pA.x) * easeT;
+            const py = pA.y + (pB.y - pA.y) * easeT;
+            overridePawnPos[move.playerId] = {
+              x: px,
+              y: py,
+              z: Math.sin(t * Math.PI) * 34,
+              facing: pB.x >= pA.x ? 1 : -1,
+              walkCycle: elapsed * 0.015,
+              isWalking: true,
+              stepBadge: '🚓 Penjara',
+            };
+            activeZoomTarget = { x: px, y: py };
+            lastFocusPtRef.current = { x: px, y: py };
+            landZoomHoldUntilRef.current = nowMs + 500;
+          } else {
+            visualPositionsRef.current[move.playerId] = 10;
+            const jailPt = getMonopolyTileCenter(10);
+            lastFocusPtRef.current = jailPt;
+            landZoomHoldUntilRef.current = nowMs + 700;
+            soundManager.playJailAlarm();
+            spawnBurst(jailPt.x, jailPt.y, ['#fca5a5', '#ef4444', '#ffffff'], 14, 'star', 1.1);
+            spawnBanner(jailPt.x + 35, jailPt.y - 45, '🔒 MASUK PENJARA!', '#fef2f2', '#dc2626');
+            activeAnimRef.current = null;
+          }
+        } else {
         const totalWalkTime = move.walkPath.length * anim.stepDuration;
 
         if (elapsed < totalWalkTime) {
@@ -435,6 +482,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           landZoomHoldUntilRef.current = nowMs + 360;
           spawnBurst(landPt.x, landPt.y, ['#ffffff', '#fde68a'], 8, 'circle', 0.65);
           activeAnimRef.current = null;
+        }
         }
       }
 
@@ -955,8 +1003,8 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       MONOPOLY_BOARD_TILES[mySt.position]?.type === st.pendingCardDeck &&
       onClickDeck
     ) {
-      const deckPt = st.pendingCardDeck === 'chance' ? { x: 218, y: 214 } : { x: 782, y: 786 };
-      if (Math.hypot(boardX - deckPt.x, boardY - deckPt.y) <= 82) {
+      const deckPt = st.pendingCardDeck === 'chance' ? { x: 235, y: 225 } : { x: 765, y: 775 };
+      if (Math.hypot(boardX - deckPt.x, boardY - deckPt.y) <= 95) {
         onClickDeck(st.pendingCardDeck);
         return;
       }
@@ -995,7 +1043,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           {/* Center Board Felt Stage Overlay (Dice + Center Decision Prompts — fades out smoothly during zoom-in!) */}
           {centerOverlay && (
             <div
-              className={`absolute inset-[14.2%] flex flex-col items-center justify-center p-2 pointer-events-none transition-opacity duration-200 z-20 ${
+              className={`absolute inset-[14%] flex flex-col items-center justify-center p-0.5 sm:p-2 pointer-events-none transition-opacity duration-200 z-20 ${
                 isCameraZoomed ? 'opacity-0' : 'opacity-100'
               }`}
             >
@@ -1051,20 +1099,20 @@ function drawDynamicTileHighlights(
 
   if (isMyDrawDeck && state.pendingCardDeck) {
     const isChance = state.pendingCardDeck === 'chance';
-    const cx = isChance ? 218 : 782;
-    const cy = isChance ? 214 : 786;
+    const cx = isChance ? 235 : 765;
+    const cy = isChance ? 225 : 775;
     const bounce = Math.sin(timeSec * 6.5) * 6;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(-0.16);
+    ctx.rotate(-0.12);
     ctx.strokeStyle = isChance ? '#FB923C' : '#38BDF8';
-    ctx.lineWidth = 4 + 2 * pulse;
-    roundRect(ctx, -64, -42, 128, 84, 14);
+    ctx.lineWidth = 4.5 + 2.2 * pulse;
+    roundRect(ctx, -82, -56, 164, 112, 16);
     ctx.stroke();
 
     ctx.strokeStyle = '#FFFDF6';
-    ctx.lineWidth = 2;
-    roundRect(ctx, -60, -38, 120, 76, 12);
+    ctx.lineWidth = 2.2;
+    roundRect(ctx, -77, -51, 154, 102, 14);
     ctx.stroke();
     ctx.restore();
 
@@ -1072,15 +1120,15 @@ function drawDynamicTileHighlights(
     ctx.save();
     ctx.fillStyle = '#17243D';
     ctx.strokeStyle = '#FBBF24';
-    ctx.lineWidth = 2;
-    roundRect(ctx, cx - 56, cy + (isChance ? 46 : -78) + bounce, 112, 24, 12);
+    ctx.lineWidth = 2.2;
+    roundRect(ctx, cx - 60, cy + (isChance ? 58 : -88) + bounce, 120, 25, 12.5);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 11px system-ui, sans-serif';
+    ctx.font = '900 11.5px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('👇 KLIK KARTU!', cx, cy + (isChance ? 58 : -66) + bounce);
+    ctx.fillText('👇 KLIK KARTU!', cx, cy + (isChance ? 70.5 : -75.5) + bounce);
     ctx.restore();
   }
 }
@@ -1115,41 +1163,27 @@ function drawMonopolyBoardSurface2D(
   ctx.lineWidth = 3;
   ctx.strokeRect(CORNER_SIZE + 6, CORNER_SIZE + 6, SIDE_LEN - 12, SIDE_LEN - 12);
 
-  // Compact Corner Deck Boxes & Pot Indicators (leave middle 450x450 open for Dice & Cards!)
-  drawDeckBox(ctx, 218, 214, '❓', 'KESEMPATAN', '#FB923C', '#C2410C', -0.16);
-  drawDeckBox(ctx, 782, 786, '📦', 'DANA UMUM', '#38BDF8', '#183B72', -0.16);
+  // Larger, ornate 3D stacked Corner Deck Boxes (leave middle open for Dice & Cards!)
+  drawDeckBox(ctx, 235, 225, 'chance', 'KESEMPATAN', '#FB923C', '#C2410C', '#FDE68A', -0.12);
+  drawDeckBox(ctx, 765, 775, 'community', 'DANA UMUM', '#38BDF8', '#1E3A8A', '#BAE6FD', -0.12);
 
   if (state.gameMode === 'monopoli-cepat' || state.freeParkingPot > 0) {
     ctx.save();
     ctx.fillStyle = 'rgba(23, 36, 61, 0.92)';
     ctx.strokeStyle = '#FBBF24';
     ctx.lineWidth = 2.2;
-    roundRect(ctx, 566, 154, 280, 52, 12);
+    roundRect(ctx, 672, 154, 176, 48, 12);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
+    ctx.font = '900 9.5px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🅿️ JACKPOT PARKIR BEBAS', 706, 173);
+    ctx.fillText('🅿️ JACKPOT PARKIR', 760, 171);
     ctx.fillStyle = '#20B982';
-    ctx.font = '900 16.5px system-ui, -apple-system, sans-serif';
-    ctx.fillText(formatRupiah(state.freeParkingPot), 706, 195);
+    ctx.font = '900 15px system-ui, -apple-system, sans-serif';
+    ctx.fillText(formatRupiah(state.freeParkingPot), 760, 191);
     ctx.restore();
   }
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(23, 36, 61, 0.9)';
-  ctx.strokeStyle = 'rgba(56, 82, 118, 0.95)';
-  ctx.lineWidth = 1.6;
-  roundRect(ctx, 152, 796, 306, 40, 11);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '900 12.5px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`🏠 Bank: ${state.availableHouses} Rumah  •  🏨 ${state.availableHotels}`, 305, 816);
-  ctx.restore();
 
   // Subtle Monopoly Watermark Crest near top-center
   ctx.save();
@@ -1208,37 +1242,105 @@ function drawDeckBox(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  emoji: string,
+  kind: 'chance' | 'community',
   label: string,
   color: string,
   dark: string,
+  accent: string,
   angle: number
 ) {
+  const w = 148;
+  const h = 98;
+  const hw = w / 2;
+  const hh = h / 2;
+
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(angle);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
-  roundRect(ctx, -56 + 3, -34 + 4, 112, 68, 10);
+  // Soft deep shadow underneath entire card stack
+  ctx.fillStyle = 'rgba(6, 24, 18, 0.48)';
+  roundRect(ctx, -hw + 9, -hh + 11, w, h, 14);
   ctx.fill();
 
-  const g = ctx.createLinearGradient(-56, -34, 56, 34);
+  // 3 Stacked physical card layers underneath for rich 3D thickness
+  [3, 2, 1].forEach((layer) => {
+    const off = layer * 2.6;
+    ctx.fillStyle = layer % 2 === 0 ? '#FDE68A' : '#FFFDF6';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, -hw + off, -hh + off, w, h, 13);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Top Card Body Gradient
+  const g = ctx.createLinearGradient(-hw, -hh, hw, hh);
   g.addColorStop(0, color);
+  g.addColorStop(0.55, kind === 'chance' ? '#EA580C' : '#0284C7');
   g.addColorStop(1, dark);
   ctx.fillStyle = g;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.2;
-  roundRect(ctx, -56, -34, 112, 68, 10);
+  ctx.strokeStyle = '#FFFDF6';
+  ctx.lineWidth = 2.8;
+  roundRect(ctx, -hw, -hh, w, h, 13);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '20px system-ui, sans-serif';
+  // Glossy diagonal specular sheen on top-left
+  ctx.save();
+  roundRect(ctx, -hw + 2, -hh + 2, w - 4, h - 4, 11);
+  ctx.clip();
+  const sheen = ctx.createLinearGradient(-hw, -hh, 20, 20);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.34)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.moveTo(-hw, -hh);
+  ctx.lineTo(hw * 0.45, -hh);
+  ctx.lineTo(-hw * 0.25, hh);
+  ctx.lineTo(-hw, hh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Ornate Gold/Light Inner Card Frame
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6;
+  roundRect(ctx, -hw + 7, -hh + 7, w - 14, h - 14, 9);
+  ctx.stroke();
+
+  // Corner mini pips
+  ctx.fillStyle = accent;
+  ctx.font = '900 10px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(emoji, 0, -9);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 10.5px system-ui, -apple-system, sans-serif';
-  ctx.fillText(label, 0, 16);
+  const cornerMark = kind === 'chance' ? '?' : '★';
+  ctx.fillText(cornerMark, -hw + 16, -hh + 17);
+  ctx.fillText(cornerMark, hw - 16, hh - 17);
+
+  // Center Glowing Medallion Seal
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.34)';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -10, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.font = '25px system-ui, sans-serif';
+  ctx.fillText(kind === 'chance' ? '❓' : '🎁', 0, -9);
+
+  // Ribbon Label Strip at bottom of card
+  ctx.fillStyle = 'rgba(16, 26, 53, 0.72)';
+  roundRect(ctx, -56, 17, 112, 21, 7);
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFDF6';
+  ctx.font = '900 11.5px system-ui, -apple-system, sans-serif';
+  ctx.fillText(label, 0, 28);
   ctx.restore();
 }
 
