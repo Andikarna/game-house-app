@@ -481,16 +481,7 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
             shape: 'plus',
           });
         } else if (hasGrip && Math.random() < 0.35) {
-          skillParticles.current.push({
-            x: c.x + (Math.random() - 0.5) * 34,
-            y: c.y - 25 + (Math.random() - 0.5) * 30,
-            vx: (Math.random() - 0.5) * 1.5,
-            vy: (Math.random() - 0.5) * 1.5,
-            size: 3.5,
-            alpha: 0.9,
-            color: '#287BFA',
-            shape: 'circle',
-          });
+          // Shield dome asset is rendered directly on climber
         } else if (c.climber.isClimbing && Math.random() < 0.25) {
           // Cute movement effort puff!
           skillParticles.current.push({
@@ -1133,112 +1124,12 @@ function drawRealisticClimber(
     ctx.translate(0, bounceY);
   }
 
-  // Active Skill Auras (Dashboard Palette: Blue #287BFA, Orange #FF8A26, Mint #20B981, Purple #A855F7)
+  // Active Skill Flags (rendered purely using extracted PNG VFX assets!)
   const hasIronGrip = climber.activeEffects.some(e => e.type === 'iron_grip');
   const hasSuper = climber.activeEffects.some(e => e.type === 'super_climb');
   const hasRecovery = climber.activeEffects.some(e => e.type === 'recovery');
   const hasWindBoost = climber.activeEffects.some(e => e.type === 'wind_boost');
   const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
-
-  if (hasLegendary) {
-    // 3D Golden-Purple Raja 17-an Aura + Orbiting Stars + Floating Crown
-    ctx.save();
-    ctx.shadowColor = '#FF8A26';
-    ctx.shadowBlur = 24;
-    ctx.strokeStyle = '#FACC15';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 38 + Math.sin(time * 8) * 3, 54 + Math.cos(time * 8) * 3, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#A855F7';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 44, 60, time * 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    for (let s = 0; s < 5; s++) {
-      const a = time * 4.5 + (s * Math.PI * 2) / 5;
-      const sx = Math.cos(a) * 40;
-      const sy = -30 + Math.sin(a) * 46;
-      ctx.fillStyle = s % 2 === 0 ? '#FACC15' : '#FF6B9A';
-      ctx.beginPath();
-      ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.font = '22px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('👑', 0, -78 + Math.sin(time * 6) * 4);
-    ctx.restore();
-  } else if (hasIronGrip) {
-    // Lem Aibon: Crisp Royal Blue & Mint Suction Shield
-    ctx.save();
-    ctx.shadowColor = '#287BFA';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = 'rgba(40, 123, 250, 0.14)';
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 36, 52, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#287BFA';
-    ctx.lineWidth = 3.5;
-    ctx.setLineDash([8, 4]);
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 36, 52, time * 1.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-  } else if (hasSuper) {
-    // Gaspol Pedas: Playful Orange & Pink Rocket Flame Jet!
-    ctx.save();
-    ctx.strokeStyle = '#FF8A26';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const flameLen = 30 + Math.sin(time * 24) * 12;
-    const flameGrad = ctx.createLinearGradient(0, 12, 0, 12 + flameLen);
-    flameGrad.addColorStop(0, '#FEF08A');
-    flameGrad.addColorStop(0.45, '#FF8A26');
-    flameGrad.addColorStop(1, 'rgba(255, 107, 154, 0)');
-    ctx.fillStyle = flameGrad;
-    ctx.beginPath();
-    ctx.moveTo(-13, 14);
-    ctx.lineTo(13, 14);
-    ctx.lineTo(0, 14 + flameLen);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  } else if (hasWindBoost) {
-    // Petasan Roket: Crisp Sky-Blue Wind Tornado Rings
-    ctx.save();
-    ctx.strokeStyle = '#287BFA';
-    ctx.lineWidth = 2.8;
-    for (let r = 0; r < 3; r++) {
-      const ry = -5 + r * 14 + Math.sin(time * 12 + r) * 3;
-      ctx.beginPath();
-      ctx.ellipse(0, ry, 28 - r * 5, 7, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-  } else if (hasRecovery) {
-    // Kopi Tubruk: Mint Emerald Healing Aura & Floating Sparkles
-    ctx.save();
-    ctx.fillStyle = 'rgba(32, 185, 129, 0.14)';
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 33, 47, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#20B981';
-    ctx.lineWidth = 2.8;
-    ctx.stroke();
-    ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = '#0E8F63';
-    ctx.textAlign = 'center';
-    ctx.fillText('☕+', 24, -48 + Math.sin(time * 5) * 4);
-    ctx.restore();
-  }
 
   // Active Skill VFX Assets (from user-provided transparent VFX sheets)
   if (hasLegendary) {
@@ -1297,7 +1188,8 @@ function drawRealisticClimber(
     color: pawnColors[playerIndex % pawnColors.length],
     avatarId: normId,
     isMe,
-    isTurn: hasLegendary || hasSuper,
+    hidePedestal: true,
+    isTurn: false,
     isWalking: false,
     isClimbing: isClimbing || isSlipping,
     isCelebrating: isFinished,
