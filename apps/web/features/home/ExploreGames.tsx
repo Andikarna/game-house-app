@@ -80,11 +80,11 @@ const CATALOG: CatalogGame[] = [
     id: 'panjat-pinang',
     title: 'Panjat Pinang Battle',
     description:
-      'Lomba panjat tiang licin khas 17 Agustus. Sedang pemeliharaan fisika & balancing skill.',
+      'Lomba panjat tiang licin khas 17 Agustus dengan 6 skill kocak, efek pasif karakter & event heboh!',
     emoji: '🌴',
     players: '2-8',
     category: 'Competitive',
-    status: 'maintenance',
+    status: 'playable',
   },
   {
     id: 'impostor-desa',
