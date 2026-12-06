@@ -4,7 +4,13 @@ import { ZoomIn, ZoomOut, Maximize2, RotateCcw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGameStore } from '../../../stores/useGameStore';
 import { useEmoteStore } from '../../../stores/useEmoteStore';
-import { drawPawnChatBubble, drawPawnEmoteBubble } from '../shared/Character3DPawnRenderer';
+import {
+  draw3DCharacterPawn,
+  DrawnPawnData,
+  PawnColorKey,
+  drawPawnChatBubble,
+  drawPawnEmoteBubble,
+} from '../shared/Character3DPawnRenderer';
 
 interface CanvasProps {
   gameState: PanjatPinangGameState;
@@ -49,6 +55,36 @@ const SHORTS_STYLES = [
 
 // Character 64-Sprite System
 const SPRITE_CACHE: Record<string, HTMLImageElement> = {};
+const EFFECT_CACHE: Record<string, HTMLImageElement> = {};
+
+function getOrLoadEffectSprite(name: string): HTMLImageElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!EFFECT_CACHE[name]) {
+    const img = new Image();
+    img.src = `/assets/effects/${name}.png`;
+    EFFECT_CACHE[name] = img;
+  }
+  const cached = EFFECT_CACHE[name];
+  return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
+}
+
+function drawEffectAspect(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  cx: number,
+  cy: number,
+  maxW: number,
+  maxH: number
+) {
+  const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  let drawW = maxW;
+  let drawH = drawW / ratio;
+  if (drawH > maxH) {
+    drawH = maxH;
+    drawW = drawH * ratio;
+  }
+  ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+}
 
 function getOrLoadSprite(charId: string, pose: string): HTMLImageElement | null {
   const norm = normalizeAvatarId(charId);
@@ -84,6 +120,16 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
     fovZoom: 1.0,
   });
   const greaseParticles = useRef<{ x: number; y: number; vx: number; vy: number; size: number; alpha: number; z: number }[]>([]);
+  const skillParticles = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    size: number;
+    alpha: number;
+    color: string;
+    shape: 'circle' | 'star' | 'plus' | 'streak';
+  }[]>([]);
   const animationFrameId = useRef<number | null>(null);
 
   const { room } = useGameStore();
@@ -146,7 +192,7 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
     const trophyImg = new Image();
     trophyImg.src = '/assets/gameplay/victory_cup_badge.jpg';
 
-    // Preload Character 64-Sprite Poses for all primary characters
+    // Preload Character 64-Sprite Poses & Extracted VFX Sprites
     const PRIMARY_CHARS = ['budi', 'ujang', 'rara', 'koko', 'jaya', 'bayu', 'siti', 'jago'];
     const PRIMARY_POSES = ['climb', 'fall', 'victory', 'sad', 'idle'];
     PRIMARY_CHARS.forEach(char => {
@@ -154,6 +200,16 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
         getOrLoadSprite(char, pose);
       });
     });
+    [
+      'fx_shield_dome',
+      'fx_dash_streak',
+      'fx_heal_plus',
+      'fx_crown_wings',
+      'fx_dizzy_stars',
+      'skill_wind_boost',
+      'skill_banana_trap',
+      'fx_trophy',
+    ].forEach(getOrLoadEffectSprite);
 
     const render = () => {
       time += 0.035;
@@ -186,14 +242,15 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
           };
         } else {
           const current = interpolatedClimbers.current[pId];
-          current.height += (climber.height - current.height) * 0.22;
-          current.balance += (climber.balance - current.balance) * 0.22;
+          // Silky-smooth interpolation for climbs, drops, and Wind Boosts
+          current.height += (climber.height - current.height) * 0.14;
+          current.balance += (climber.balance - current.balance) * 0.16;
 
-          // Advance climbing limb stroke cycle when moving up
+          // Smooth climbing limb stroke cycle when moving up
           if (climber.isClimbing) {
-            current.climbCycle += 0.28;
+            current.climbCycle += 0.22;
           } else if (climber.isSlipping) {
-            current.climbCycle += 0.6;
+            current.climbCycle += 0.35;
             // Spawn grease/oil splatter particles
             if (Math.random() < 0.4) {
               greaseParticles.current.push({
@@ -218,14 +275,14 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
       const focusHeight = myInterp ? myInterp.height : 0;
       const focusBalance = myInterp ? myInterp.balance : 0;
 
-      // Pole dimensions in 3D canvas world
-      const poleTotalHeightPx = height * 2.8;
+      // Pole dimensions in 3D canvas world (3x epic marathon track!)
+      const poleTotalHeightPx = height * 8.4;
       const groundY = height - 90;
       const poleTopY = groundY - poleTotalHeightPx;
 
       // Vertical focus position follows the climber's altitude
       const verticalFocusPx = (focusHeight / 100) * (poleTotalHeightPx - 200);
-      camera.targetY = Math.max(0, Math.min(poleTotalHeightPx - height + 120, verticalFocusPx));
+      camera.targetY = Math.max(0, Math.min(poleTotalHeightPx - height + 160, verticalFocusPx));
       camera.y += (camera.targetY - camera.y) * 0.12;
 
       // 3D Player-Centric POV Orbit Angle:
@@ -284,7 +341,16 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
       ctx.imageSmoothingQuality = 'high';
 
       // Clear & Draw Multi-Layered 3D Background with Parallax
-      draw3DParallaxEnvironment(ctx, width, height, camera, altitudeRatio, time);
+      draw3DParallaxEnvironment(
+        ctx,
+        width,
+        height,
+        camera,
+        altitudeRatio,
+        time,
+        currentGameState.activeEvent?.type,
+        currentGameState.windDirection || 0
+      );
 
       // Begin 3D Camera Projection Transform
       ctx.save();
@@ -375,6 +441,130 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
       // D. Draw Climbers that are IN FRONT OF the 3D Pole
       frontClimbers.forEach(c => {
         drawRealisticClimber(ctx, c.x, c.y, c.climber, c.interp, c.scale, c.isMe, c.angle, time, c.idx, c.nickname, c.avatar);
+      });
+
+      // D2. Spawn & Render Dynamic Skill / Movement Particles (Dashboard Palette)
+      climber3DData.forEach(c => {
+        const active = c.climber.activeEffects || [];
+        const hasSuper = active.some(e => e.type === 'super_climb');
+        const hasLeg = active.some(e => e.type === 'legendary_climber');
+        const hasRec = active.some(e => e.type === 'recovery');
+        const hasWind = active.some(e => e.type === 'wind_boost');
+        const hasGrip = active.some(e => e.type === 'iron_grip');
+        const isDone = (c.climber.finishedAt && c.climber.finishedAt > 0) || c.climber.height >= 100;
+
+        if (hasLeg && Math.random() < 0.75) {
+          const cols = ['#FF8A26', '#FACC15', '#FF6B9A', '#287BFA', '#20B981'];
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 44,
+            y: c.y - 20 + (Math.random() - 0.5) * 40,
+            vx: (Math.random() - 0.5) * 3.5,
+            vy: Math.random() * 2.5 + 1.2,
+            size: Math.random() * 4 + 3,
+            alpha: 1,
+            color: cols[Math.floor(Math.random() * cols.length)],
+            shape: 'star',
+          });
+        } else if (hasSuper && Math.random() < 0.85) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 26,
+            y: c.y + 10,
+            vx: (Math.random() - 0.5) * 2,
+            vy: Math.random() * 4 + 3,
+            size: Math.random() * 5 + 3,
+            alpha: 1,
+            color: Math.random() < 0.5 ? '#FF8A26' : '#FACC15',
+            shape: 'streak',
+          });
+        } else if (hasWind && Math.random() < 0.85) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 36,
+            y: c.y + 8,
+            vx: (Math.random() - 0.5) * 3,
+            vy: Math.random() * 4.5 + 2.5,
+            size: Math.random() * 4 + 3,
+            alpha: 1,
+            color: Math.random() < 0.5 ? '#287BFA' : '#BAE2FF',
+            shape: 'streak',
+          });
+        } else if (hasRec && Math.random() < 0.45) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 36,
+            y: c.y - 10,
+            vx: (Math.random() - 0.5) * 1.2,
+            vy: -(Math.random() * 2 + 1),
+            size: 6,
+            alpha: 1,
+            color: '#20B981',
+            shape: 'plus',
+          });
+        } else if (hasGrip && Math.random() < 0.35) {
+          // Shield dome asset is rendered directly on climber
+        } else if (c.climber.isClimbing && Math.random() < 0.25) {
+          // Cute movement effort puff!
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 20,
+            y: c.y + 12,
+            vx: (Math.random() - 0.5) * 1.6,
+            vy: 1.5,
+            size: 3.5,
+            alpha: 0.7,
+            color: '#FFFFFF',
+            shape: 'circle',
+          });
+        }
+
+        if (isDone && Math.random() < 0.55) {
+          const cols = ['#FF8A26', '#287BFA', '#20B981', '#FF6B9A', '#A855F7'];
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 30,
+            y: c.y - 50,
+            vx: (Math.random() - 0.5) * 4,
+            vy: -(Math.random() * 3 + 1.5),
+            size: 4.5,
+            alpha: 1,
+            color: cols[Math.floor(Math.random() * cols.length)],
+            shape: 'star',
+          });
+        }
+      });
+
+      // Keep particle buffer bounded for 60fps performance
+      if (skillParticles.current.length > 140) {
+        skillParticles.current.splice(0, skillParticles.current.length - 140);
+      }
+
+      skillParticles.current = skillParticles.current.filter(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.032;
+        if (p.alpha <= 0) return false;
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+        if (p.shape === 'streak') {
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2, p.y - p.vy * 2.2);
+          ctx.stroke();
+        } else if (p.shape === 'plus') {
+          ctx.font = '900 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('+', p.x, p.y);
+        } else if (p.shape === 'star') {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return true;
       });
 
       // E. Draw 3D Flying Grease Splatters
@@ -573,59 +763,148 @@ function draw3DParallaxEnvironment(
   height: number,
   camera: Camera3D,
   altitudeRatio: number,
-  time: number
+  time: number,
+  activeEventType?: string,
+  windDirection: number = 0
 ) {
-  // Dynamic Sky Gradient that transitions from warm festive daylight to dramatic high-altitude atmosphere
+  // 1. Bright Airy Dashboard Sky -> Golden Sunset Party -> Celebration Starry Summit
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  if (altitudeRatio > 0.7) {
-    skyGrad.addColorStop(0, '#0F172A');
-    skyGrad.addColorStop(0.4, '#1E293B');
-    skyGrad.addColorStop(0.8, '#312E81');
-    skyGrad.addColorStop(1, '#1E1B4B');
+  if (altitudeRatio > 0.78) {
+    skyGrad.addColorStop(0, '#1D4ED8');
+    skyGrad.addColorStop(0.42, '#6D28D9');
+    skyGrad.addColorStop(0.78, '#A855F7');
+    skyGrad.addColorStop(1, '#FF8A26');
+  } else if (altitudeRatio > 0.42) {
+    skyGrad.addColorStop(0, '#287BFA');
+    skyGrad.addColorStop(0.4, '#60A5FA');
+    skyGrad.addColorStop(0.75, '#FDBA74');
+    skyGrad.addColorStop(1, '#FFF3E6');
   } else {
-    skyGrad.addColorStop(0, '#1E1B4B');
-    skyGrad.addColorStop(0.35, '#312E81');
-    skyGrad.addColorStop(0.7, '#4338CA');
-    skyGrad.addColorStop(1, '#0B0F19');
+    skyGrad.addColorStop(0, '#5BB5FF');
+    skyGrad.addColorStop(0.45, '#BAE2FF');
+    skyGrad.addColorStop(0.82, '#EAF3FF');
+    skyGrad.addColorStop(1, '#FFFFFF');
   }
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Sunlight flare at the top with 3D orbit parallax
-  const sunY = -camera.y * 0.1 + 80;
-  const sunX = width * 0.75 - Math.sin(camera.orbitAngle) * 70;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 260);
-  sunGlow.addColorStop(0, 'rgba(255, 237, 213, 0.45)');
-  sunGlow.addColorStop(0.3, 'rgba(251, 146, 60, 0.18)');
+  // Twinkling stars & festive fireworks when climbing high
+  if (altitudeRatio > 0.45) {
+    const starAlpha = Math.min(1, (altitudeRatio - 0.45) * 1.8);
+    ctx.save();
+    for (let s = 0; s < 26; s++) {
+      const sx = ((s * 173 + Math.sin(camera.orbitAngle) * -80) % width + width) % width;
+      const sy = (s * 89) % (height * 0.65);
+      const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(time * 2.5 + s));
+      ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (s % 3 === 0 ? 2 : 1.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Cheerful Tropical Sun with Rotating Rays
+  const sunY = -camera.y * 0.08 + 85;
+  const sunX = width * 0.78 - Math.sin(camera.orbitAngle) * 70;
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 240);
+  sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+  sunGlow.addColorStop(0.25, 'rgba(251, 146, 60, 0.4)');
   sunGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sunGlow;
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 260, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 240, 0, Math.PI * 2);
   ctx.fill();
 
-  // Layer 1: Distant Tropical Mountains (3D Depth z = 0.15) with horizontal orbit parallax
-  const mountainParallaxY = height * 0.55 + camera.y * 0.08;
-  const mountainParallaxX = -Math.sin(camera.orbitAngle) * 90;
-  ctx.fillStyle = '#1E1B4B88';
+  // Sun core
+  ctx.fillStyle = '#FEF08A';
   ctx.beginPath();
-  ctx.moveTo(-width, mountainParallaxY + 80);
+  ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fluffy Drifting Clouds (3D Parallax)
+  const cloudParallaxX = -Math.sin(camera.orbitAngle) * 110;
+  ctx.fillStyle = altitudeRatio > 0.6 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.72)';
+  for (let c = 0; c < 6; c++) {
+    const cx = ((c * 240 + time * (10 + c * 2) + cloudParallaxX) % (width + 240)) - 120;
+    const cy = 65 + (c % 3) * 58 + camera.y * 0.05;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.arc(cx + 20, cy - 8, 26, 0, Math.PI * 2);
+    ctx.arc(cx + 44, cy, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Festive Merah-Putih Hot Air Balloons & Layang-Layang (Kites) in the sky!
+  const balloonX = width * 0.22 - Math.sin(camera.orbitAngle) * 120 + Math.sin(time * 0.6) * 18;
+  const balloonY = 120 + camera.y * 0.09 + Math.cos(time * 0.8) * 10;
+  ctx.save();
+  ctx.translate(balloonX, balloonY);
+  ctx.fillStyle = '#EF4444';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-8, 15);
+  ctx.lineTo(-5, 25);
+  ctx.moveTo(8, 15);
+  ctx.lineTo(5, 25);
+  ctx.stroke();
+  ctx.fillStyle = '#78350F';
+  ctx.fillRect(-6, 25, 12, 8);
+  ctx.restore();
+
+  // Dancing Layang-Layang (Kite)
+  const kiteX = width * 0.65 - Math.sin(camera.orbitAngle) * 140 + Math.sin(time * 1.4) * 24;
+  const kiteY = 155 + camera.y * 0.11 + Math.sin(time * 2.1) * 10;
+  ctx.save();
+  ctx.translate(kiteX, kiteY);
+  ctx.rotate(Math.sin(time * 2) * 0.25);
+  ctx.fillStyle = '#F59E0B';
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(11, 0);
+  ctx.lineTo(0, 16);
+  ctx.lineTo(-11, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 16);
+  ctx.quadraticCurveTo(8, 28, -4, 38);
+  ctx.stroke();
+  ctx.restore();
+
+  // Layer 1: Soft Playful Mint-Blue Distant Hills (Dashboard Palette)
+  const mountainParallaxY = height * 0.60 + camera.y * 0.08;
+  const mountainParallaxX = -Math.sin(camera.orbitAngle) * 90;
+  ctx.fillStyle = altitudeRatio > 0.7 ? 'rgba(139, 92, 246, 0.38)' : '#A7EBCE';
+  ctx.beginPath();
+  ctx.moveTo(-width, mountainParallaxY + 120);
   ctx.lineTo(-width, mountainParallaxY);
-  ctx.quadraticCurveTo(width * 0.25 + mountainParallaxX, mountainParallaxY - 70, width * 0.45 + mountainParallaxX, mountainParallaxY + 20);
-  ctx.quadraticCurveTo(width * 0.7 + mountainParallaxX, mountainParallaxY - 90, width * 2, mountainParallaxY + 10);
+  ctx.quadraticCurveTo(width * 0.25 + mountainParallaxX, mountainParallaxY - 85, width * 0.48 + mountainParallaxX, mountainParallaxY + 15);
+  ctx.quadraticCurveTo(width * 0.72 + mountainParallaxX, mountainParallaxY - 95, width * 2, mountainParallaxY + 10);
   ctx.lineTo(width * 2, height);
   ctx.lineTo(-width, height);
   ctx.closePath();
   ctx.fill();
 
-  // Layer 2: Tropical Coconut Palms & Village Roofs (3D Depth z = 0.35)
-  const villageParallaxY = height * 0.65 + camera.y * 0.18;
+  // Layer 2: Lush Emerald Kampung 17-an Hills & Umbul-Umbul Banners
+  const villageParallaxY = height * 0.70 + camera.y * 0.18;
   const villageParallaxX = -Math.sin(camera.orbitAngle) * 160;
-  ctx.fillStyle = '#0F172A99';
+  ctx.fillStyle = altitudeRatio > 0.7 ? 'rgba(38, 50, 74, 0.7)' : '#20B981';
   ctx.beginPath();
-  ctx.moveTo(-width * 0.5, villageParallaxY + 100);
+  ctx.moveTo(-width * 0.5, villageParallaxY + 120);
   ctx.lineTo(-width * 0.5, villageParallaxY);
   for (let x = -width * 0.5; x < width * 1.5; x += 90) {
-    const palmH = 35 + Math.sin(x * 0.3) * 18;
+    const palmH = 34 + Math.sin(x * 0.3) * 16;
     ctx.quadraticCurveTo(x + 40 + villageParallaxX, villageParallaxY - palmH, x + 90 + villageParallaxX, villageParallaxY);
   }
   ctx.lineTo(width * 1.5, height);
@@ -633,15 +912,36 @@ function draw3DParallaxEnvironment(
   ctx.closePath();
   ctx.fill();
 
-  // Layer 3: 3D Waving Triangular Bunting Flags (Merah Putih Segitiga in 3D parallax)
-  const bannerY = 70 + camera.y * 0.25 + Math.sin(time) * 4;
+  // Colorful Umbul-Umbul Festival Flags in Dashboard Colors
+  const umbulColors = ['#FF8A26', '#287BFA', '#20B981', '#FF6B9A', '#A855F7'];
+  for (let u = -2; u < 12; u++) {
+    const ux = u * 130 + villageParallaxX;
+    const wave = Math.sin(time * 2.4 + u) * 7;
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ux, villageParallaxY + 10);
+    ctx.quadraticCurveTo(ux + wave * 0.5, villageParallaxY - 35, ux + wave, villageParallaxY - 72);
+    ctx.stroke();
+
+    ctx.fillStyle = umbulColors[Math.abs(u) % umbulColors.length];
+    ctx.beginPath();
+    ctx.moveTo(ux, villageParallaxY - 5);
+    ctx.quadraticCurveTo(ux + wave, villageParallaxY - 45, ux + wave, villageParallaxY - 72);
+    ctx.lineTo(ux + 12 + wave * 0.5, villageParallaxY - 38);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Layer 3: 3D Waving Triangular Bunting Flags (Merah Putih & Carnival in 3D parallax)
+  const bannerY = 68 + camera.y * 0.25 + Math.sin(time) * 4;
   const bannerParallaxX = -Math.sin(camera.orbitAngle) * 220;
   const flagSpacing = 28;
   const totalFlags = Math.ceil((width * 2) / flagSpacing);
 
   for (let i = 0; i < totalFlags; i++) {
     const fx = -width * 0.5 + i * flagSpacing + bannerParallaxX;
-    const sway = Math.sin(i * 0.4 + time * 1.5) * 5;
+    const sway = Math.sin(i * 0.4 + time * 1.8) * 5;
     const fy = bannerY + Math.sin(i * 0.25) * 14 + sway;
     const isRed = i % 2 === 0;
 
@@ -655,12 +955,30 @@ function draw3DParallaxEnvironment(
   }
 
   // Garland string
-  ctx.strokeStyle = '#94A3B8';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(-width * 0.5 + bannerParallaxX, bannerY);
   ctx.quadraticCurveTo(width / 2 + bannerParallaxX, bannerY + 28, width * 1.5 + bannerParallaxX, bannerY);
   ctx.stroke();
+
+  // Dynamic Wind Gust Streaks when ANGIN KENCANG event is active!
+  if (activeEventType === 'angin_kencang') {
+    const dir = windDirection >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+    ctx.lineWidth = 2;
+    for (let w = 0; w < 10; w++) {
+      const progress = ((time * 2.2 + w * 0.37) % 1);
+      const wx = dir > 0 ? progress * (width + 200) - 100 : width + 100 - progress * (width + 200);
+      const wy = ((w * 73) % height);
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + dir * 75, wy + Math.sin(time * 4 + w) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
 // =========================================================================
@@ -724,6 +1042,32 @@ function draw3DCylindricalPole(
       ctx.fill();
     }
   }
+
+  // Height Milestone Ribbons along the 3x Marathon Pole (25%, 50%, 75%, 90%)
+  const milestones = [
+    { pct: 0.25, label: '25%', color: '#287BFA' },
+    { pct: 0.5, label: '50% TENGAH!', color: '#20B981' },
+    { pct: 0.75, label: '75% DIKIT LAGI!', color: '#FF8A26' },
+    { pct: 0.9, label: '90% PUNCAK!', color: '#FF6B9A' },
+  ];
+  milestones.forEach(m => {
+    const my = groundY - poleHeight * m.pct;
+    ctx.save();
+    ctx.fillStyle = m.color;
+    ctx.fillRect(poleX - radius - 2, my - 4, radius * 2 + 4, 8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(poleX + radius + 8, my - 10, 82, 20, 10);
+    ctx.fill();
+    ctx.strokeStyle = m.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = '900 9px sans-serif';
+    ctx.fillStyle = '#26324A';
+    ctx.textAlign = 'center';
+    ctx.fillText(m.label, poleX + radius + 49, my + 3);
+    ctx.restore();
+  });
 }
 
 // =========================================================================
@@ -776,244 +1120,122 @@ function drawRealisticClimber(
   // Breathing / exhaustion panting motion when stunned
   const pantOffset = isStunned ? Math.sin(time * 8) * 3 : 0;
 
-  // Slipping jitter
-  const slipShakeX = isSlipping ? (Math.random() - 0.5) * 5 : 0;
-  const slipShakeY = isSlipping ? Math.random() * 8 : 0;
+  // Smooth sine-wave slipping wobble (no random frame jitter!)
+  const slipShakeX = isSlipping ? Math.sin(time * 24) * 3.5 : 0;
+  const slipShakeY = isSlipping ? Math.cos(time * 18) * 2.5 : 0;
   ctx.translate(slipShakeX, slipShakeY);
 
-  // Active Skill Auras (Iron Grip / Super Climb / Legendary)
+  // Smooth, fluid body tilt for balance, climbing rock, dizzy stun, and victory
+  const climbRock = isClimbing ? Math.sin(cycle) * 0.055 : 0;
+  const swayTilt = isStunned
+    ? Math.sin(time * 10) * 0.18
+    : isFinished
+    ? Math.sin(time * 7) * 0.08
+    : (interp.balance / 100) * 0.18 + climbRock;
+  ctx.rotate(swayTilt);
+
+  if (isClimbing) {
+    const stretch = 1 + Math.sin(cycle * 2) * 0.045;
+    ctx.scale(1 / stretch, stretch);
+  } else if (isFinished) {
+    const bounceY = -Math.abs(Math.sin(time * 6)) * 10;
+    ctx.translate(0, bounceY);
+  }
+
+  // Active Skill Flags (rendered purely using extracted PNG VFX assets!)
   const hasIronGrip = climber.activeEffects.some(e => e.type === 'iron_grip');
   const hasSuper = climber.activeEffects.some(e => e.type === 'super_climb');
+  const hasRecovery = climber.activeEffects.some(e => e.type === 'recovery');
+  const hasWindBoost = climber.activeEffects.some(e => e.type === 'wind_boost');
   const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
 
-  if (hasLegendary) {
-    // 3D Golden Dragon Aura
-    ctx.save();
-    ctx.shadowColor = '#F59E0B';
-    ctx.shadowBlur = 24;
-    ctx.strokeStyle = '#FDE68A';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 36, 52, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  } else if (hasIronGrip) {
-    // 3D Cyan Shield Sheen
-    ctx.strokeStyle = '#06B6D4';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (hasSuper) {
-    // 3D Blazing Speed Trail Sheen
-    ctx.strokeStyle = '#F97316';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Determine Character Sprite Pose
+  // Render Character using unified 3D Pawn Renderer (identical to Ular Tangga & Monopoli!)
+  // Supports ALL 12 room avatars: budi, ujang, rara, koko, jaya, bayu, siti, jago, luna, bima, nala, rama!
   const normId = normalizeAvatarId(avatar);
-  let pose = 'climb';
-  if (isFinished) {
-    pose = 'victory';
-  } else if (isSlipping) {
-    pose = 'fall';
-  } else if (isStunned) {
-    pose = 'sad';
-  } else if (climber.height < 1 && !isClimbing) {
-    pose = 'idle';
-  } else {
-    pose = 'climb';
+  const pawnColors: PawnColorKey[] = ['red', 'blue', 'green', 'orange', 'purple', 'yellow'];
+  const pawnData: DrawnPawnData = {
+    playerId: climber.playerId,
+    x: 0,
+    y: 4,
+    z: isFinished ? Math.abs(Math.sin(time * 6)) * 12 : 0,
+    scale: 1.42,
+    facing: angle3D < -0.05 ? -1 : 1,
+    color: pawnColors[playerIndex % pawnColors.length],
+    avatarId: normId,
+    isMe,
+    hidePedestal: true,
+    isTurn: false,
+    isWalking: false,
+    isClimbing: isClimbing || isSlipping,
+    isCelebrating: isFinished,
+    walkCycle: cycle,
+    spin: isStunned ? Math.sin(time * 12) * 0.22 : 0,
+    nickname: nickname || `Player ${playerIndex + 1}`,
+  };
+
+  ctx.save();
+  const climbBobY = isClimbing ? Math.sin(cycle) * 2.5 : 0;
+  const pantY = isStunned ? Math.sin(time * 8) * 2.5 : 0;
+  ctx.translate(0, climbBobY + pantY);
+  if (angle3D < -0.05) {
+    ctx.scale(-1, 1);
+  }
+  draw3DCharacterPawn(ctx, pawnData, time);
+  ctx.restore();
+
+  // Active Skill VFX Assets (drawn cleanly with preserved aspect ratio!)
+  if (hasLegendary) {
+    const crownFx = getOrLoadEffectSprite('fx_crown_wings');
+    if (crownFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.96;
+      drawEffectAspect(ctx, crownFx, 0, -82 + Math.sin(time * 5) * 3, 76, 56);
+      ctx.restore();
+    }
+  } else if (hasIronGrip) {
+    const domeFx = getOrLoadEffectSprite('fx_shield_dome');
+    if (domeFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.42 + Math.sin(time * 6) * 0.08;
+      drawEffectAspect(ctx, domeFx, 0, -24, 96, 86);
+      ctx.restore();
+    }
+  } else if (hasSuper) {
+    const dashFx = getOrLoadEffectSprite('fx_dash_streak');
+    if (dashFx) {
+      ctx.save();
+      ctx.translate(0, 16 + Math.sin(time * 16) * 3);
+      ctx.rotate(Math.PI / 2);
+      drawEffectAspect(ctx, dashFx, 0, 0, 56, 48);
+      ctx.restore();
+    }
+  } else if (hasWindBoost) {
+    const rocketFx = getOrLoadEffectSprite('skill_wind_boost');
+    if (rocketFx) {
+      ctx.save();
+      drawEffectAspect(ctx, rocketFx, 0, 22 + Math.sin(time * 18) * 3, 48, 48);
+      ctx.restore();
+    }
+  } else if (hasRecovery) {
+    const healFx = getOrLoadEffectSprite('fx_heal_plus');
+    if (healFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      drawEffectAspect(ctx, healFx, 0, -28 + Math.sin(time * 4) * 3, 74, 74);
+      ctx.restore();
+    }
   }
 
-  const sprite = getOrLoadSprite(normId, pose);
-  let headY = -62;
-
-  if (sprite) {
-    // -------------------------------------------------------------
-    // RENDER AUTHENTIC 64-SPRITE CHARACTER ASSET
-    // -------------------------------------------------------------
-    ctx.save();
-
-    // Subtle climb bobbing when moving up
-    const climbBobY = isClimbing ? Math.sin(cycle) * 3 : 0;
-    // Breathing panting motion when exhausted/stunned
-    const pantY = isStunned ? Math.sin(time * 8) * 3 : 0;
-    ctx.translate(0, climbBobY + pantY);
-
-    // If on left side of the pole, face towards pole (sprites in climb column face left)
-    const shouldFlip = angle3D < -0.05;
-    if (shouldFlip) {
-      ctx.scale(-1, 1);
+  if (isStunned) {
+    const dizzyFx = getOrLoadEffectSprite('fx_dizzy_stars');
+    if (dizzyFx) {
+      ctx.save();
+      drawEffectAspect(ctx, dizzyFx, 0, -82 + Math.sin(time * 6) * 2, 60, 34);
+      ctx.restore();
     }
-
-    const drawH = 88;
-    const drawW = Math.round((sprite.naturalWidth / Math.max(1, sprite.naturalHeight)) * drawH);
-    ctx.drawImage(sprite, -drawW / 2, -64, drawW, drawH);
-
-    // If stunned, draw spinning cartoon dizzy stars overhead
-    if (isStunned) {
-      const starRot = time * 5;
-      ctx.fillStyle = '#FDE047';
-      for (let s = 0; s < 3; s++) {
-        const starAngle = starRot + (s * Math.PI * 2) / 3;
-        const sx = Math.cos(starAngle) * 16;
-        const sy = -68 + Math.sin(starAngle) * 6;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    ctx.restore();
-    headY = -70;
-  } else {
-    // -------------------------------------------------------------
-    // PROCEDURAL FALLBACK (IF SPRITE ASSET IS STILL LOADING)
-    // -------------------------------------------------------------
-    // A. LEGS & CLAMPING FEET (MEMELUK BATANG PINANG DENGAN KAKI)
-    drawRealisticLeg(ctx, -12, -4, -22, 18 + legDriveL, -14, 30 + legDriveL, skin, shorts, true);
-    drawRealisticLeg(ctx, 12, -4, 22, 18 + legDriveR, 14, 30 + legDriveR, skin, shorts, false);
-
-    // B. FESTIVAL SHORTS (CELANA PENDEK BATIK / MERAH PUTIH)
-    ctx.fillStyle = shorts.primary;
-    ctx.beginPath();
-    ctx.moveTo(-16, -18);
-    ctx.lineTo(16, -18);
-    ctx.lineTo(18, 2);
-    ctx.lineTo(3, 4);
-    ctx.lineTo(0, -2);
-    ctx.lineTo(-3, 4);
-    ctx.lineTo(-18, 2);
-    ctx.closePath();
-    ctx.fill();
-
-    // Shorts Pattern Trim
-    ctx.fillStyle = shorts.secondary;
-    ctx.fillRect(-17, -2, 15, 3);
-    ctx.fillRect(2, -2, 15, 3);
-
-    // Grease smudges on shorts
-    ctx.fillStyle = '#0F172ACC';
-    ctx.beginPath();
-    ctx.ellipse(-5, -6, 6, 4, 0.3, 0, Math.PI * 2);
-    ctx.ellipse(8, -4, 5, 3, -0.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // C. REALISTIC ATHLETIC BACK & MUSCULAR TORSO (PUNGGUNG ATLETIS)
-    const backHeight = 36;
-    const torsoY = -48 + pantOffset;
-
-    // 3D Muscular Torso Base Gradient (Trapezius, Latissimus Dorsi & Spinal groove)
-    const backGrad = ctx.createLinearGradient(0, torsoY, 0, torsoY + backHeight);
-    backGrad.addColorStop(0.0, skin.highlight); // Upper shoulders catching light
-    backGrad.addColorStop(0.3, skin.base); // Mid back
-    backGrad.addColorStop(0.8, skin.shadow); // Lower waist
-    backGrad.addColorStop(1.0, skin.deepShadow);
-
-    ctx.fillStyle = backGrad;
-    ctx.beginPath();
-    // V-taper muscular back shape
-    ctx.moveTo(-18, torsoY + 4);
-    ctx.quadraticCurveTo(-19, torsoY + 16, -14, torsoY + backHeight);
-    ctx.lineTo(14, torsoY + backHeight);
-    ctx.quadraticCurveTo(19, torsoY + 16, 18, torsoY + 4);
-    ctx.quadraticCurveTo(0, torsoY - 2, -18, torsoY + 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Muscular Anatomy: Scapula / Shoulder Blades Shading
-    ctx.strokeStyle = skin.shadow;
-    ctx.lineWidth = 2.5;
-    // Left shoulder blade
-    ctx.beginPath();
-    ctx.moveTo(-12, torsoY + 8);
-    ctx.quadraticCurveTo(-8, torsoY + 16, -11, torsoY + 22);
-    ctx.stroke();
-    // Right shoulder blade
-    ctx.beginPath();
-    ctx.moveTo(12, torsoY + 8);
-    ctx.quadraticCurveTo(8, torsoY + 16, 11, torsoY + 22);
-    ctx.stroke();
-
-    // Central Spinal Furrow (Garis Tulang Belakang)
-    ctx.strokeStyle = skin.deepShadow + '99';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(0, torsoY + 6);
-    ctx.lineTo(0, torsoY + backHeight - 2);
-    ctx.stroke();
-
-    // Real Black Grease / Lumpur Smudges on skin
-    ctx.fillStyle = '#0A0E18DD';
-    ctx.beginPath();
-    ctx.ellipse(-7, torsoY + 14, 5, 8, 0.4, 0, Math.PI * 2);
-    ctx.ellipse(9, torsoY + 18, 6, 7, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(-2, torsoY + 28, 4, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wet Specular Shine on greased muscular back
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(-6, torsoY + 12, 2, 4, 0.4, 0, Math.PI * 2);
-    ctx.ellipse(8, torsoY + 16, 2, 4, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // D. ARMS & REALISTIC HANDS (MEMELUK BATANG PINANG)
-    // Left Arm (Shoulder -> Elbow -> Forearm -> Clasping Hand)
-    drawRealisticArm(ctx, -16, torsoY + 6, -26, torsoY - 6 + reachL, -14, torsoY - 14 + reachL, skin, true);
-    // Right Arm
-    drawRealisticArm(ctx, 16, torsoY + 6, 26, torsoY - 6 + reachR, 14, torsoY - 14 + reachR, skin, false);
-
-    // E. HEAD, HAIR & FLAPPING IKAT KEPALA MERAH-PUTIH
-    headY = torsoY - 14;
-
-    // Neck
-    ctx.fillStyle = skin.shadow;
-    ctx.fillRect(-6, headY + 8, 12, 8);
-
-    // Head Silhouette
-    ctx.fillStyle = skin.base;
-    ctx.beginPath();
-    ctx.ellipse(0, headY, 12, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Short cropped athletic Indonesian hair
-    ctx.fillStyle = '#1A1D20';
-    ctx.beginPath();
-    ctx.arc(0, headY - 4, 12, Math.PI, Math.PI * 2);
-    ctx.quadraticCurveTo(12, headY - 2, 8, headY + 4);
-    ctx.quadraticCurveTo(0, headY + 2, -8, headY + 4);
-    ctx.quadraticCurveTo(-12, headY - 2, -12, headY - 4);
-    ctx.closePath();
-    ctx.fill();
-
-    // Authentic Indonesian Headband (Ikat Kepala Merah Putih)
-    ctx.fillStyle = '#DC2626'; // Red stripe
-    ctx.fillRect(-12, headY - 5, 24, 4);
-    ctx.fillStyle = '#FFFFFF'; // White stripe
-    ctx.fillRect(-12, headY - 1, 24, 3.5);
-
-    // Two Flapping Ribbon Tails of Headband in the Wind
-    const wave1 = Math.sin(time * 4) * 6;
-    const wave2 = Math.cos(time * 4) * 6;
-    // Red ribbon
-    ctx.strokeStyle = '#DC2626';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(11, headY - 2);
-    ctx.quadraticCurveTo(20, headY - 8 + wave1, 30, headY - 4 + wave2);
-    ctx.stroke();
-    // White ribbon
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(11, headY + 1);
-    ctx.quadraticCurveTo(22, headY - 3 + wave2, 32, headY + 2 + wave1);
-    ctx.stroke();
   }
+
+  let headY = -74;
 
   // Sweat Drops flying during struggle
   if (isClimbing || isSlipping) {
@@ -1115,6 +1337,29 @@ function drawRealisticClimber(
   ctx.textAlign = 'center';
   ctx.fillText(`${Math.round(interp.height)}%`, 0, 39);
 
+  // Funny Comic Action Popup Badge (e.g., GASPOL! 🔥, KEPELESET! 🍌, ANTI-LICIN! 🛡️)
+  if (climber.lastActionBadge && Date.now() - climber.lastActionBadge.at < 2200) {
+    const age = (Date.now() - climber.lastActionBadge.at) / 2200;
+    const floatY = headY - 48 - age * 18;
+    const alpha = Math.max(0, 1 - age * 0.7);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const txt = climber.lastActionBadge.text;
+    ctx.font = '900 11px sans-serif';
+    const tw = ctx.measureText(txt).width + 14;
+    ctx.fillStyle = '#0F172AE6';
+    ctx.beginPath();
+    ctx.roundRect(-tw / 2, floatY - 12, tw, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = climber.lastActionBadge.color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = climber.lastActionBadge.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(txt, 0, floatY + 1);
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -1207,16 +1452,28 @@ function drawRealisticLeg(
 function draw3DBananaTrap(ctx: CanvasRenderingContext2D, poleX: number, trapY: number, time: number) {
   ctx.save();
   ctx.translate(poleX, trapY);
-  // Slippery oil pool circling the round pole
-  ctx.fillStyle = '#F59E0B66';
+
+  // Pulsing hazard ring + slippery oil puddle circling the round pole
+  const pulse = 1 + Math.sin(time * 6) * 0.1;
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.32)';
   ctx.beginPath();
-  ctx.ellipse(0, 8, 30, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 8, 32 * pulse, 9 * pulse, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Realistic banana peel with 3 open peels
-  ctx.font = '22px sans-serif';
+  const trapFx = getOrLoadEffectSprite('skill_banana_trap');
+  if (trapFx) {
+    drawEffectAspect(ctx, trapFx, 0, 2 + Math.sin(time * 4) * 2.5, 52, 42);
+  } else {
+    ctx.font = '24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🍌', 0, 6 + Math.sin(time * 4) * 3);
+  }
+
+  // Mini funny warning tag
+  ctx.font = '900 8px sans-serif';
+  ctx.fillStyle = '#FEF08A';
   ctx.textAlign = 'center';
-  ctx.fillText('🍌', 0, 6 + Math.sin(time * 3) * 2);
+  ctx.fillText('LICIN!', 0, -16 + Math.sin(time * 4) * 2);
   ctx.restore();
 }
 
@@ -1413,11 +1670,11 @@ function draw3DFestivalGroundAndCrowd(
   camera: Camera3D,
   time: number
 ) {
-  // Ground Grass with 3D Depth Perspective - expansive horizon so zoom-out never clips!
+  // Ground Grass with Bright Dashboard Emerald Depth Perspective
   const grassGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 300);
-  grassGrad.addColorStop(0, '#15803D');
-  grassGrad.addColorStop(0.3, '#166534');
-  grassGrad.addColorStop(1, '#052E16');
+  grassGrad.addColorStop(0, '#20B981');
+  grassGrad.addColorStop(0.3, '#10B981');
+  grassGrad.addColorStop(1, '#0E8F63');
   ctx.fillStyle = grassGrad;
   ctx.fillRect(-width * 4, groundY, width * 9, 3500);
 
@@ -1427,22 +1684,24 @@ function draw3DFestivalGroundAndCrowd(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(poleX - 44, groundY - 7, 88, 7);
 
-  // 17 Agustus Festival Sound System Towers on left and right with 3D orbit shift
+  // 17 Agustus Festival Sound System Horeg Towers on left and right with 3D orbit shift & bass bounce!
   const crowdOrbitShift = -Math.sin(camera.orbitAngle) * 55;
-  drawSoundSystemSpeaker(ctx, poleX - 160 + crowdOrbitShift * 0.7, groundY - 60);
-  drawSoundSystemSpeaker(ctx, poleX + 130 + crowdOrbitShift * 0.7, groundY - 60);
+  const bassPulse = Math.abs(Math.sin(time * 8)) * 3;
+  drawSoundSystemSpeaker(ctx, poleX - 165 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
+  drawSoundSystemSpeaker(ctx, poleX + 135 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
 
-  // Cheering Spectator Crowd in 3D Perspective
+  // Cheering Spectator Crowd in 3D Perspective (Dashboard Shirt Colors)
+  const crowdCheers = ['AYO!', 'GASPOL!', 'LICIN!', 'TARIK!', 'SEMANGAT!'];
   const crowdCount = Math.floor((width * 2.2) / 32);
   const startX = -width * 0.6 + crowdOrbitShift;
   for (let i = 0; i <= crowdCount; i++) {
     const cx = startX + i * 32 + 10;
     // Energetic jumping animation
-    const jump = Math.abs(Math.sin(time * 3.2 + i * 0.9)) * 16;
+    const jump = Math.abs(Math.sin(time * 3.8 + i * 0.9)) * 18;
     const cy = groundY + 24 - jump;
 
-    // Indonesian spectator clothes (Red/White/Batik shirts)
-    const shirtColors = ['#DC2626', '#FFFFFF', '#F59E0B', '#1E3A8A', '#059669'];
+    // Dashboard colorful clothes
+    const shirtColors = ['#287BFA', '#FF8A26', '#FFFFFF', '#FF6B9A', '#A855F7'];
     ctx.fillStyle = shirtColors[i % shirtColors.length];
     ctx.beginPath();
     ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
@@ -1470,11 +1729,24 @@ function draw3DFestivalGroundAndCrowd(
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(cx + 14 + armWave, cy - 21.5, 11, 4.5);
     }
+
+    // Periodic funny crowd speech bubbles!
+    if (i % 7 === 2 && Math.sin(time * 1.4 + i) > 0.35) {
+      const cheer = crowdCheers[i % crowdCheers.length];
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 20, cy - 36, 40, 13, 6);
+      ctx.fill();
+      ctx.font = '900 8px sans-serif';
+      ctx.fillStyle = '#0F172A';
+      ctx.textAlign = 'center';
+      ctx.fillText(cheer, cx, cy - 27);
+    }
   }
 }
 
-// Helper: Indonesian Village 17-an Festival Sound System Speaker Box
-function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: number) {
+// Helper: Indonesian Village 17-an Festival Sound System Horeg Speaker Box
+function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: number, time: number = 0) {
   // Black wooden audio cabinet
   ctx.fillStyle = '#1E293B';
   ctx.fillRect(x, y, 32, 60);
@@ -1482,16 +1754,22 @@ function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: num
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x, y, 32, 60);
 
-  // Dual Subwoofer cones
+  // Dual Subwoofer cones with bass thump
+  const thump = Math.abs(Math.sin(time * 8)) * 2.2;
   ctx.fillStyle = '#0F172A';
   ctx.beginPath();
-  ctx.arc(x + 16, y + 18, 11, 0, Math.PI * 2);
-  ctx.arc(x + 16, y + 42, 11, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 18, 11 + thump * 0.4, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 42, 11 + thump * 0.4, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#94A3B8';
   ctx.beginPath();
-  ctx.arc(x + 16, y + 18, 3.5, 0, Math.PI * 2);
-  ctx.arc(x + 16, y + 42, 3.5, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 18, 3.5 + thump * 0.3, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 42, 3.5 + thump * 0.3, 0, Math.PI * 2);
   ctx.fill();
+
+  // Floating musical notes from the Sound Horeg!
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#FDE047';
+  ctx.fillText('🎵', x + 10 + Math.sin(time * 4) * 5, y - 8 - (time * 12) % 16);
 }

@@ -73,9 +73,9 @@ export const PanjatPinangView: React.FC = () => {
 
   if (!gameState || gameState.gameId !== 'panjat-pinang' || !gameState.climbers) {
     return (
-      <div className="relative w-full h-screen overflow-hidden bg-slate-950 flex flex-col items-center justify-center text-slate-400 gap-3 select-none">
-        <div className="w-10 h-10 border-4 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
-        <span className="font-bold text-sm">Menyiapkan Arena Panjat Pinang...</span>
+      <div className="relative w-full h-screen overflow-hidden bg-[#EAF3FF] flex flex-col items-center justify-center text-[#26324A] gap-3 select-none">
+        <div className="w-12 h-12 border-4 border-[#FFD3AC] border-t-[#FF8A26] rounded-full animate-spin" />
+        <span className="font-black text-sm text-[#26324A]">Menyiapkan Arena Panjat Pinang...</span>
 
         {/* Modern High-Resolution Game Start / Countdown Intro */}
         <GameStartIntroOverlay
@@ -92,12 +92,35 @@ export const PanjatPinangView: React.FC = () => {
   const myClimber = gameState.climbers?.[playerId];
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-slate-950 touch-control">
+    <div className="relative w-full h-screen overflow-hidden bg-[#EAF3FF] touch-control">
       {/* 2D Canvas Scene */}
       <PanjatPinangCanvas gameState={gameState} myPlayerId={playerId} />
 
       {/* Top Spectator HUD: Timer, Mode, Live Rankings & Minimap */}
       <GameSpectatorHUD gameState={gameState} />
+
+      {/* Dynamic Arena Event Banner (Event Heboh 17-an) */}
+      {gameState.activeEvent && gameState.activeEvent.type !== 'none' && (
+        <div className="absolute top-14 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none animate-bounce">
+          <div
+            className={`px-3.5 sm:px-5 py-1.5 rounded-full border-2 shadow-[0_4px_0_0_rgba(38,50,74,0.12)] flex items-center gap-2 text-[11px] sm:text-xs font-black tracking-wide ${
+              gameState.activeEvent.type === 'angin_kencang'
+                ? 'bg-[#EAF3FF]/95 border-[#287BFA] text-[#1D64D8]'
+                : gameState.activeEvent.type === 'oli_tumpah'
+                ? 'bg-[#FFF3E6]/95 border-[#FF8A26] text-[#D46000]'
+                : 'bg-[#FFEAF1]/95 border-[#FF6B9A] text-[#D63B6F]'
+            }`}
+          >
+            <span>{gameState.activeEvent.label}</span>
+            <span className="hidden sm:inline text-[#26324A]/80 font-bold">
+              {gameState.activeEvent.description}
+            </span>
+            <span className="px-1.5 py-0.5 rounded-full bg-white/90 text-[#26324A] border border-current/20 text-[10px] font-mono font-black">
+              {Math.ceil(gameState.activeEvent.remainingSeconds)}s
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Top Status Card (Ultra-compact 30px HUD strip on mobile, leaving minimap open at right) */}
       {myClimber && (

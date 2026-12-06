@@ -1,14 +1,24 @@
 import React from 'react';
 import { ClimberPlayerState, SkillType, SKILL_DEFINITIONS } from '@gamehouse/shared';
-import { Shield, Zap, RefreshCw, AlertTriangle, Wind, Crown } from 'lucide-react';
 
 interface SkillBarProps {
   climber?: ClimberPlayerState;
   onActivateSkill: (skill: SkillType) => void;
 }
 
+const SKILL_ICON_ASSETS: Record<SkillType, string> = {
+  iron_grip: '/assets/effects/skill_iron_grip.png',
+  super_climb: '/assets/effects/skill_super_climb.png',
+  recovery: '/assets/effects/skill_recovery.png',
+  banana_trap: '/assets/effects/skill_banana_trap.png',
+  wind_boost: '/assets/effects/skill_wind_boost.png',
+  legendary_climber: '/assets/effects/skill_legendary.png',
+};
+
 export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSkill }) => {
   if (!climber) return null;
+
+  const isLemActive = climber.activeEffects.some(e => e.type === 'iron_grip');
 
   const skillsOrder: { type: SkillType; hotkey: string }[] = [
     { type: 'iron_grip', hotkey: 'Q' },
@@ -19,17 +29,8 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
     { type: 'legendary_climber', hotkey: 'R' },
   ];
 
-  const iconMap: Record<SkillType, React.ReactNode> = {
-    iron_grip: <Shield className="w-5 h-5 text-cyan-400" />,
-    super_climb: <Zap className="w-5 h-5 text-amber-400" />,
-    recovery: <RefreshCw className="w-5 h-5 text-emerald-400" />,
-    banana_trap: <AlertTriangle className="w-5 h-5 text-yellow-400" />,
-    wind_boost: <Wind className="w-5 h-5 text-sky-400" />,
-    legendary_climber: <Crown className="w-5 h-5 text-pink-400" />,
-  };
-
   return (
-    <div className="flex items-center gap-2 sm:gap-3 bg-surface/90 backdrop-blur-md px-3 sm:px-5 py-2.5 rounded-2xl border border-slate-700/60 shadow-2xl select-none max-w-full overflow-x-auto">
+    <div className="flex items-center gap-2 sm:gap-2.5 bg-white/95 backdrop-blur-md px-3 sm:px-4 py-2.5 rounded-3xl border-2 border-[#D5E3FA] shadow-[0_6px_0_0_#C7D8F4] select-none max-w-full overflow-x-auto">
       {skillsOrder.map(({ type, hotkey }) => {
         const def = SKILL_DEFINITIONS[type];
         const cdRemaining = climber.skillCooldowns[type] || 0;
@@ -38,6 +39,7 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
         const isUltimate = def.isUltimate;
         const canUseUltimate = isUltimate ? climber.energy >= 100 : true;
         const isDisabled = isOnCd || !canUseUltimate || (climber.isStunned && type !== 'recovery');
+        const isRechargingByLem = isOnCd && (type === 'iron_grip' || isLemActive);
 
         return (
           <button
@@ -45,31 +47,51 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
             type="button"
             disabled={isDisabled}
             onClick={() => onActivateSkill(type)}
-            title={`${def.name}: ${def.description}`}
-            className={`relative flex flex-col items-center justify-center w-12 h-14 sm:w-14 sm:h-16 rounded-xl border transition-all duration-150 active:scale-90 cursor-pointer ${
+            title={`${def.name}: ${def.description}${
+              isOnCd && type !== 'iron_grip' && !isLemActive ? ' (Gunakan Lem Aibon untuk recharge!)' : ''
+            }`}
+            className={`relative flex flex-col items-center justify-center w-14 h-16 sm:w-16 sm:h-[68px] px-1 py-1 rounded-2xl border-2 transition-all duration-150 active:translate-y-0.5 cursor-pointer ${
               isActive
-                ? 'bg-indigo-600/30 border-cyan-400 shadow-glow-cyan animate-pulse'
+                ? 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA] animate-pulse'
                 : isUltimate && canUseUltimate
-                ? 'bg-gradient-to-b from-purple-600/30 to-pink-600/30 border-pink-500 shadow-glow-accent'
+                ? 'bg-[#F5EDFF] border-[#A855F7] shadow-[0_3px_0_0_#A855F7]'
                 : isDisabled
-                ? 'bg-slate-900/60 border-slate-800 opacity-50 cursor-not-allowed'
-                : 'bg-surface-elevated hover:bg-surface-card border-slate-700/80 hover:border-slate-500'
+                ? 'bg-[#F3F7FE] border-[#E1ECFC] opacity-65 cursor-not-allowed'
+                : 'bg-white hover:bg-[#EAF3FF] border-[#D5E3FA] hover:border-[#287BFA] shadow-[0_3px_0_0_#D5E3FA]'
             }`}
           >
-            {/* Skill Icon */}
-            <div className="mb-1">{iconMap[type]}</div>
+            {/* Extracted VFX Sprite Icon */}
+            <img
+              src={SKILL_ICON_ASSETS[type]}
+              alt={def.name}
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-sm mb-0.5 pointer-events-none"
+            />
+
+            {/* Short Skill Name */}
+            <span className="text-[8px] sm:text-[9px] font-black text-[#26324A] leading-none truncate max-w-[54px] mb-0.5">
+              {def.name.split(' ')[0]}
+            </span>
 
             {/* Hotkey Tag */}
-            <span className="text-[10px] font-black text-slate-300 bg-slate-900/80 px-1 rounded border border-slate-800">
+            <span className="text-[8px] font-black text-[#1D64D8] bg-[#EAF3FF] px-1.5 rounded-full border border-[#B6CEF5] leading-tight">
               {hotkey}
             </span>
 
-            {/* Cooldown Overlay */}
+            {/* Cooldown Overlay: Recharging vs Paused (Needs Lem) */}
             {isOnCd && (
-              <div className="absolute inset-0 bg-black/80 rounded-xl flex items-center justify-center backdrop-blur-[1px]">
-                <span className="text-xs font-black text-amber-400">
-                  {Math.ceil(cdRemaining)}s
+              <div
+                className={`absolute inset-0 rounded-2xl flex flex-col items-center justify-center backdrop-blur-[1px] ${
+                  isRechargingByLem ? 'bg-[#1D64D8]/80' : 'bg-[#26324A]/80'
+                }`}
+              >
+                <span className="text-[11px] font-black text-[#FEF08A] leading-none">
+                  {isRechargingByLem ? `⚡${Math.ceil(cdRemaining)}s` : `🔒${Math.ceil(cdRemaining)}s`}
                 </span>
+                {!isRechargingByLem && (
+                  <span className="text-[7px] font-extrabold text-white/90 mt-0.5">
+                    Pakai Lem
+                  </span>
+                )}
               </div>
             )}
           </button>

@@ -197,7 +197,8 @@ describe('GameHouse Server Tests', () => {
       game.handleSkill('p1', 'recovery');
 
       assert.strictEqual(c1.isStunned, false);
-      assert.strictEqual(c1.stamina, 70); // 40 + 30
+      assert.strictEqual(c1.stamina, 95); // 40 + 55 (Budi Semangat Merah Putih bonus)
+      assert.ok(c1.activeEffects.some(e => e.type === 'recovery'));
       assert.ok(c1.skillCooldowns.recovery > 0, 'Recovery skill should be on cooldown');
     });
 

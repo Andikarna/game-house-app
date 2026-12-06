@@ -240,6 +240,7 @@ export interface DrawnPawnData {
   stepBadge?: string;
   isTurn: boolean;
   isMe: boolean;
+  hidePedestal?: boolean;
   color: PawnColorKey;
   avatarId: string;
   nickname: string;
@@ -255,43 +256,45 @@ export function draw3DCharacterPawn(
   const px = pawn.x;
   const py = pawn.y - pawn.z;
 
-  // 1. Cast ground shadow & 3D Base Pedestal
-  const shadowScale = Math.max(0.45, 1 - pawn.z / 75);
-  ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
-  ctx.beginPath();
-  ctx.ellipse(
-    px + 5 + pawn.z * 0.25,
-    pawn.y + 11 + pawn.z * 0.2,
-    21 * shadowScale * pawn.scale,
-    11 * shadowScale * pawn.scale,
-    0,
-    0,
-    Math.PI * 2
-  );
-  ctx.fill();
-  ctx.restore();
+  // 1. Cast ground shadow & 3D Base Pedestal (hidden in Panjat Pinang pole climbing)
+  if (!pawn.hidePedestal) {
+    const shadowScale = Math.max(0.45, 1 - pawn.z / 75);
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(
+      px + 5 + pawn.z * 0.25,
+      pawn.y + 11 + pawn.z * 0.2,
+      21 * shadowScale * pawn.scale,
+      11 * shadowScale * pawn.scale,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
 
-  // "YOU" floor aura or active turn pulsing ring
-  if (pawn.isMe) {
-    const pulse = 0.65 + 0.35 * Math.sin(timeSec * 4.5);
-    ctx.save();
-    ctx.strokeStyle = `rgba(52, 211, 153, ${0.85 * pulse})`;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.ellipse(px, pawn.y + 7, 25 + pulse * 3, 14 + pulse * 2, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-  if (pawn.isTurn) {
-    const pulse = 0.6 + 0.4 * Math.sin(timeSec * 5.5);
-    ctx.save();
-    ctx.strokeStyle = `rgba(250, 204, 21, ${0.9 * pulse})`;
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.ellipse(px, pawn.y + 7, 28 + pulse * 5, 16 + pulse * 3, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    // "YOU" floor aura or active turn pulsing ring
+    if (pawn.isMe) {
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 4.5);
+      ctx.save();
+      ctx.strokeStyle = `rgba(52, 211, 153, ${0.85 * pulse})`;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.ellipse(px, pawn.y + 7, 25 + pulse * 3, 14 + pulse * 2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pawn.isTurn) {
+      const pulse = 0.6 + 0.4 * Math.sin(timeSec * 5.5);
+      ctx.save();
+      ctx.strokeStyle = `rgba(250, 204, 21, ${0.9 * pulse})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(px, pawn.y + 7, 28 + pulse * 5, 16 + pulse * 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // 2. Transform into Pawn Figurine Space
@@ -303,25 +306,27 @@ export function draw3DCharacterPawn(
   }
 
   // 3D Metallic/Glossy Pedestal Disc under the character's feet
-  ctx.fillStyle = palette.dark;
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.ellipse(0, 7, 19, 10.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  if (!pawn.hidePedestal) {
+    ctx.fillStyle = palette.dark;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 7, 19, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
-  const plinthGrad = ctx.createLinearGradient(-18, -2, 18, 9);
-  plinthGrad.addColorStop(0, palette.light);
-  plinthGrad.addColorStop(0.5, palette.main);
-  plinthGrad.addColorStop(1, palette.dark);
-  ctx.fillStyle = plinthGrad;
-  ctx.beginPath();
-  ctx.ellipse(0, 3.5, 19, 9.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = pawn.isMe ? '#6ee7b7' : '#ffffff';
-  ctx.lineWidth = pawn.isMe ? 2.6 : 1.8;
-  ctx.stroke();
+    const plinthGrad = ctx.createLinearGradient(-18, -2, 18, 9);
+    plinthGrad.addColorStop(0, palette.light);
+    plinthGrad.addColorStop(0.5, palette.main);
+    plinthGrad.addColorStop(1, palette.dark);
+    ctx.fillStyle = plinthGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 3.5, 19, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = pawn.isMe ? '#6ee7b7' : '#ffffff';
+    ctx.lineWidth = pawn.isMe ? 2.6 : 1.8;
+    ctx.stroke();
+  }
 
   // Compute natural human walking / climbing / celebration limb kinematics
   const phase = pawn.isWalking

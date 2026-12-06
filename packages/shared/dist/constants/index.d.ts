@@ -1,4 +1,4 @@
-import { SkillDefinition, SkillType, AvatarId, GameId, SnakeLink, LadderLink, MonopolyTileDef, MonopolyCardDef, MonopolyColorGroup, MonopolyColor, EmoteDefinition, EmoteCategory, ImpostorCategory, HiddenTeamRole, MainCard } from '../types';
+import { SkillDefinition, SkillType, AvatarId, CharacterTraitDefinition, GameId, SnakeLink, LadderLink, MonopolyTileDef, MonopolyCardDef, MonopolyColorGroup, MonopolyColor, EmoteDefinition, EmoteCategory, ImpostorCategory, HiddenTeamRole, MainCard } from '../types';
 export type GameAvailabilityStatus = 'playable' | 'maintenance' | 'coming-soon';
 export declare const GAME_AVAILABILITY: Record<GameId, {
     status: GameAvailabilityStatus;
@@ -40,6 +40,8 @@ export declare function assignUniqueAvatarInRoom<T extends {
     }>;
 };
 export declare const AVATAR_OPTIONS: AvatarOption[];
+export declare const CHARACTER_TRAITS: Record<string, CharacterTraitDefinition>;
+export declare function getCharacterTrait(avatarId?: string): CharacterTraitDefinition;
 export declare const SKILL_DEFINITIONS: Record<SkillType, SkillDefinition>;
 export declare const PHYSICS_CONFIG: {
     baseClimbSpeed: number;

@@ -82,14 +82,14 @@ export const LobbyView: React.FC = () => {
   if (isImpostorDesa) {
     return <ImpostorLobbyScreen />;
   }
-  const isGameDisabled = isPanjatPinang || isImpostorDesa || isHiddenTeam;
+  const isGameDisabled = isImpostorDesa || isHiddenTeam;
   const isSixPlayerBoard =
     room.settings.gameId === 'ludo' || room.settings.gameId === 'snake-ladder';
   const minPlayersRequired = isHiddenTeam
     ? 6
     : isImpostorDesa || isUno || isMonopoly
     ? 4
-    : isSixPlayerBoard
+    : isSixPlayerBoard || isPanjatPinang
     ? 2
     : 1;
   const maxPlayersAllowed = isUno
@@ -232,10 +232,6 @@ export const LobbyView: React.FC = () => {
       | 'impostor-desa'
       | 'hidden-team'
   ) => {
-    if (gameId === 'panjat-pinang') {
-      addToast('Game Panjat Pinang sedang dalam pemeliharaan (maintenance).', 'error');
-      return;
-    }
     if (gameId === 'impostor-desa' || gameId === 'hidden-team') {
       addToast('Game ini masih berstatus Coming Soon dan belum dapat dimainkan.', 'info');
       return;
@@ -244,7 +240,9 @@ export const LobbyView: React.FC = () => {
       activeSocket.emit('room:update-settings', {
         gameId,
         gameMode:
-          gameId === 'uno'
+          gameId === 'panjat-pinang'
+            ? 'classic-race'
+            : gameId === 'uno'
             ? 'uno-classic'
             : gameId === 'monopoli'
             ? 'monopoli-klasik'
@@ -252,7 +250,9 @@ export const LobbyView: React.FC = () => {
             ? 'snake-classic'
             : 'classic',
         maxPlayers:
-          gameId === 'uno'
+          gameId === 'panjat-pinang'
+            ? Math.min(8, Math.max(2, room.players.length, 4))
+            : gameId === 'uno'
             ? Math.min(10, Math.max(4, room.settings.maxPlayers || 6))
             : gameId === 'monopoli'
             ? Math.min(6, Math.max(4, room.settings.maxPlayers || 4))
@@ -484,16 +484,16 @@ export const LobbyView: React.FC = () => {
     },
     'panjat-pinang': {
       title: 'Panjat Pinang Battle',
-      subtitle: 'Arena Lomba 17-an (Sedang Maintenance)',
+      subtitle: 'Arena Lomba 17-an',
       icon: '🌴',
       banner: '/assets/gameplay/panjat_pinang_battle_banner.jpg',
       unitLabel: 'Climbers',
       badgeTone: 'orange',
       objectProp: 'crown',
       accentHex: '#FF8A26',
-      selectedModeClass: 'bg-[#FFF3E6] border-[#FF8A26]',
+      selectedModeClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26]',
       checkColor: 'text-[#FF8A26]',
-      selfCardClass: 'bg-[#FFF3E6] border-[#FF8A26]',
+      selfCardClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_4px_0_0_#FF8A26]',
       selfBadgeClass: 'bg-[#FF8A26] text-white',
     },
     'hidden-team': {
@@ -556,10 +556,8 @@ export const LobbyView: React.FC = () => {
     {
       id: 'panjat-pinang',
       icon: '🌴',
-      name: 'Panjat Pinang (Maintenance)',
-      disabled: true,
-      statusHint: '🔧',
-      activeClass: '',
+      name: 'Panjat Pinang Battle (2–8 Pemain)',
+      activeClass: 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26]',
     },
     {
       id: 'impostor-desa',
@@ -879,7 +877,7 @@ export const LobbyView: React.FC = () => {
             )}
 
             {/* Duration Selector */}
-            {isHost && (
+            {isHost && !isPanjatPinang && (
               <div>
                 <label className="text-xs font-extrabold uppercase text-[#566582] mb-2 block">
                   Batas Waktu
@@ -1103,14 +1101,28 @@ export const LobbyView: React.FC = () => {
             {/* Desktop Bottom Actions */}
             <div className="hidden sm:flex pt-5 mt-5 border-t-2 border-[#EAF3FF] items-center justify-between gap-4">
               <div className="text-xs font-bold text-[#566582]">
-                {isPanjatPinang ? (
-                  <span className="text-[#D46000] font-extrabold flex items-center gap-1.5">
-                    🛠️ Game Panjat Pinang sedang dalam pemeliharaan. Silakan pilih game lain.
-                  </span>
-                ) : isHiddenTeam ? (
+                {isHiddenTeam ? (
                   <span className="text-[#8B35E0] font-extrabold flex items-center gap-1.5">
                     🕒 Game ini berstatus Coming Soon. Silakan pilih game lain yang tersedia.
                   </span>
+                ) : isPanjatPinang && room.players.length < 2 ? (
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-[#D46000] font-extrabold">
+                      Panjat Pinang butuh minimal 2 pemain ({room.players.length}/
+                      {room.settings.maxPlayers}).
+                    </span>
+                    {isHost && (
+                      <Button
+                        tone="playful"
+                        variant="orange"
+                        size="sm"
+                        onClick={handleFillBots}
+                        icon={<Sparkles className="w-3.5 h-3.5" />}
+                      >
+                        Isi Bot AI Sekarang
+                      </Button>
+                    )}
+                  </div>
                 ) : isMonopoly && room.players.length < 4 ? (
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="text-[#D46000] font-extrabold">

@@ -7,11 +7,13 @@ import {
   ClimberPlayerState, 
   TrapObject, 
   SkillType, 
+  ArenaEventType,
   GameResultData, 
   PlayerGameResult,
   ClimberInput,
   PHYSICS_CONFIG,
-  SKILL_DEFINITIONS
+  SKILL_DEFINITIONS,
+  getCharacterTrait
 } from '@gamehouse/shared';
 import { GameModule } from '../../core/GameModule';
 import { Server as SocketIOServer } from 'socket.io';
@@ -34,6 +36,12 @@ export class PanjatPinangGame implements GameModule {
   private gameEndedAt: number = 0;
   private windDirectionTimer: number = 0;
   private currentWindDrift: number = 0;
+  private arenaEventCooldown: number = 12;
+
+  private getPlayerTrait(playerId: string) {
+    const player = this.players.find(p => p.id === playerId);
+    return getCharacterTrait(player?.avatar);
+  }
 
   public initialize(
     roomId: string, 
@@ -54,6 +62,8 @@ export class PanjatPinangGame implements GameModule {
     players.forEach((player, idx) => {
       // Distribute players around the pole (lanes 0 to 7)
       const lane = idx % 8;
+      const trait = getCharacterTrait(player.avatar);
+      const baseEnergy = this.settings.gameMode === 'skill-battle' ? 50 : 20;
       climbers[player.id] = {
         playerId: player.id,
         lane,
@@ -63,7 +73,7 @@ export class PanjatPinangGame implements GameModule {
         balance: 0,
         grip: 100,
         climbingSpeed: PHYSICS_CONFIG.baseClimbSpeed,
-        energy: this.settings.gameMode === 'skill-battle' ? 50 : 20, // Starting energy
+        energy: Math.min(100, baseEnergy + (trait.startingEnergy || 0)),
         isClimbing: false,
         isSlipping: false,
         isStunned: false,
@@ -79,10 +89,13 @@ export class PanjatPinangGame implements GameModule {
         },
         fallCount: 0,
         skillsUsedCount: 0,
+        trapShieldCount: 0,
+        traitId: trait.id,
       };
     });
 
     const duration = settings.durationSeconds > 0 ? settings.durationSeconds : 180;
+    this.arenaEventCooldown = 12;
 
     this.state = {
       gameId: 'panjat-pinang',
@@ -96,6 +109,13 @@ export class PanjatPinangGame implements GameModule {
       winnerId: null,
       rankings: [],
       environmentSlipperiness: 1.0,
+      activeEvent: {
+        type: 'none',
+        label: '',
+        description: '',
+        remainingSeconds: 0,
+      },
+      windDirection: 0,
     };
   }
 
@@ -128,54 +148,95 @@ export class PanjatPinangGame implements GameModule {
 
     const player = this.players.find(p => p.id === playerId);
     const nickname = player ? player.nickname : 'Player';
+    const trait = this.getPlayerTrait(playerId);
+    const now = Date.now();
+
+    // Helper to nudge nearby rivals' balance
+    const nudgeNearbyRivals = (heightRange: number, wobbleAmount: number) => {
+      Object.values(this.state.climbers).forEach(other => {
+        if (other.playerId === playerId || other.isStunned) return;
+        const otherHasShield = other.activeEffects.some(
+          e => e.type === 'iron_grip' || e.type === 'legendary_climber'
+        );
+        if (otherHasShield) return;
+        if (Math.abs(other.height - climber.height) <= heightRange) {
+          const dir = other.lane % 2 === 0 ? 1 : -1;
+          other.balance = Math.max(-100, Math.min(100, other.balance + dir * wobbleAmount));
+          other.lastActionBadge = { text: 'GOYANG! 😵', color: '#FBBF24', at: now };
+        }
+      });
+    };
 
     // Apply skill effects
     switch (skill) {
-      case 'iron_grip':
-        climber.activeEffects.push({ type: 'iron_grip', durationRemaining: skillDef.durationSeconds });
-        climber.grip = 150;
+      case 'iron_grip': {
+        const dur = skillDef.durationSeconds + (trait.id === 'ujang' ? 1.5 : 0);
+        climber.activeEffects.push({ type: 'iron_grip', durationRemaining: dur });
+        climber.grip = 160;
         climber.balance = 0;
+        climber.trapShieldCount = 1;
+        climber.lastActionBadge = { text: 'ANTI-LICIN! 🛡️', color: '#06B6D4', at: now };
         break;
+      }
 
       case 'super_climb':
         climber.activeEffects.push({ type: 'super_climb', durationRemaining: skillDef.durationSeconds });
+        nudgeNearbyRivals(5.0, 22);
+        climber.lastActionBadge = { text: 'GASPOL! 🔥', color: '#F97316', at: now };
         break;
 
-      case 'recovery':
-        climber.stamina = Math.min(100, climber.stamina + 30);
+      case 'recovery': {
+        const bonusStamina = trait.id === 'budi' ? 55 : 40;
+        climber.stamina = Math.min(100, climber.stamina + bonusStamina);
         climber.isStunned = false;
         climber.isSlipping = false;
         climber.stunTimer = 0;
+        climber.balance *= 0.35;
+        climber.activeEffects.push({ type: 'recovery', durationRemaining: skillDef.durationSeconds });
+        climber.lastActionBadge = { text: 'SEGER! ☕', color: '#10B981', at: now };
         this.io.to(this.roomId).emit('player:recovered', { playerId, nickname });
         break;
+      }
 
-      case 'banana_trap':
+      case 'banana_trap': {
+        const trapDur = skillDef.durationSeconds * (trait.id === 'jaya' ? 1.5 : 1.0);
         this.state.traps.push({
-          id: `trap_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          id: `trap_${now}_${Math.random().toString(36).substring(2, 6)}`,
           placedByPlayerId: playerId,
           heightPercentage: climber.height,
           lane: climber.lane,
-          createdAt: Date.now(),
-          durationSeconds: skillDef.durationSeconds,
+          createdAt: now,
+          durationSeconds: trapDur,
         });
+        climber.lastActionBadge = { text: 'JEBAKAN! 🍌', color: '#FACC15', at: now };
         break;
+      }
 
-      case 'wind_boost':
-        climber.height = Math.min(100, climber.height + 12);
+      case 'wind_boost': {
+        const jumpHeight = trait.id === 'bayu' ? 17 : 14;
+        climber.height = Math.min(100, climber.height + jumpHeight);
         climber.targetHeight = climber.height;
+        climber.activeEffects.push({ type: 'wind_boost', durationRemaining: skillDef.durationSeconds });
+        nudgeNearbyRivals(7.0, 28);
+        climber.lastActionBadge = { text: 'WUSH!! 🌪️', color: '#38BDF8', at: now };
         break;
+      }
 
-      case 'legendary_climber':
-        climber.activeEffects.push({ type: 'legendary_climber', durationRemaining: skillDef.durationSeconds });
+      case 'legendary_climber': {
+        const ultDur = skillDef.durationSeconds + (trait.id === 'jago' ? 1.5 : 0);
+        climber.activeEffects.push({ type: 'legendary_climber', durationRemaining: ultDur });
         climber.stamina = 100;
         climber.balance = 0;
         climber.isStunned = false;
         climber.isSlipping = false;
+        nudgeNearbyRivals(8.0, trait.id === 'jago' ? 38 : 26);
+        climber.lastActionBadge = { text: 'RAJA 17-AN! 👑', color: '#F59E0B', at: now };
         break;
+      }
     }
 
-    // Set cooldown (skill battle mode has 30% cooldown reduction)
-    const cdModifier = this.state.gameMode === 'skill-battle' ? 0.7 : 1.0;
+    // Set cooldown (skill battle mode has 30% cooldown reduction, Bayu trait has 15% cooldown reduction)
+    const cdModifier = (this.state.gameMode === 'skill-battle' ? 0.7 : 1.0) * (trait.cooldownMult || 1.0);
     climber.skillCooldowns[skill] = skillDef.cooldownSeconds * cdModifier;
     climber.skillsUsedCount += 1;
 
@@ -186,20 +247,47 @@ export class PanjatPinangGame implements GameModule {
   public update(deltaTime: number): void {
     if (this.finished) return;
 
-    // 1. Update Game Timer
-    this.state.timerSecondsRemaining = Math.max(0, this.state.timerSecondsRemaining - deltaTime);
+    // 1. Track elapsed time internally without time-out pressure (No Time Limit!)
+    const maxHeight = Math.max(0, ...Object.values(this.state.climbers).map(c => c.height));
+    const baseSlip = this.state.gameMode === 'survival-climb'
+      ? 1.0 + (maxHeight / 100) * 1.3
+      : 1.0;
 
-    // In Survival Climb mode, increase slipperiness over time
-    if (this.state.gameMode === 'survival-climb') {
-      const elapsed = this.state.totalDurationSeconds - this.state.timerSecondsRemaining;
-      this.state.environmentSlipperiness = 1.0 + (elapsed / this.state.totalDurationSeconds) * 1.5;
+    // Dynamic Arena Events ("Event Heboh 17-an")
+    if (this.state.activeEvent && this.state.activeEvent.type !== 'none') {
+      this.state.activeEvent.remainingSeconds -= deltaTime;
+      if (this.state.activeEvent.remainingSeconds <= 0) {
+        this.state.activeEvent = { type: 'none', label: '', description: '', remainingSeconds: 0 };
+        this.arenaEventCooldown = 14 + Math.random() * 6;
+      }
+    } else {
+      this.arenaEventCooldown -= deltaTime;
+      if (this.arenaEventCooldown <= 0) {
+        const events: { type: ArenaEventType; label: string; description: string; dur: number }[] = [
+          { type: 'angin_kencang', label: '💨 ANGIN KENCANG!', description: 'Pegang erat tiang, angin bertiup kencang!', dur: 7 },
+          { type: 'oli_tumpah', label: '🛢️ OLI TUMPAH!', description: 'Batang makin licin, hati-hati kepeleset!', dur: 6 },
+          { type: 'sorak_warga', label: '📣 SORAK WARGA!', description: 'Warga bersorak! Regen Stamina & Energy +50%!', dur: 7 },
+        ];
+        const chosen = events[Math.floor(Math.random() * events.length)];
+        this.state.activeEvent = {
+          type: chosen.type,
+          label: chosen.label,
+          description: chosen.description,
+          remainingSeconds: chosen.dur,
+        };
+      }
     }
+
+    const eventSlipBonus = this.state.activeEvent?.type === 'oli_tumpah' ? 1.4 : 1.0;
+    this.state.environmentSlipperiness = baseSlip * eventSlipBonus;
 
     // Update global wind drift fluctuation
     this.windDirectionTimer += deltaTime;
-    if (this.windDirectionTimer > 3.0) {
+    if (this.windDirectionTimer > 2.8) {
       this.windDirectionTimer = 0;
-      this.currentWindDrift = (Math.random() - 0.5) * 35; // random gust between -17.5 and +17.5
+      const windStrength = this.state.activeEvent?.type === 'angin_kencang' ? 52 : 35;
+      this.currentWindDrift = (Math.random() - 0.5) * windStrength;
+      this.state.windDirection = Math.max(-1, Math.min(1, this.currentWindDrift / 26));
     }
 
     // 2. Update Traps
@@ -211,13 +299,46 @@ export class PanjatPinangGame implements GameModule {
     // 3. Update Each Climber
     let firstWinnerId: string | null = null;
 
+    const isCrowdCheer = this.state.activeEvent?.type === 'sorak_warga';
+
     Object.values(this.state.climbers).forEach(climber => {
+      const trait = this.getPlayerTrait(climber.playerId);
+      const input = this.playerInputs.get(climber.playerId) || {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        recovery: false,
+        timestamp: Date.now(),
+      };
+
+      // Skill Recharge Rule:
+      // - ONLY 'iron_grip' (Skill Lem) recharges on its own (3.5x at base, 2.0x in mode keep, 1.0x climbing).
+      // - All other skills are 1x use and their cooldowns are PAUSED unless 'iron_grip' is currently active!
+      const hasIronGripEarly = climber.activeEffects.some(e => e.type === 'iron_grip');
+      const isAtBaseResting = climber.height <= 2 && !input.up && !climber.isStunned;
+      const isModeKeep = climber.height > 2 && !input.up && !input.down && !climber.isStunned;
+      const lemRate = isAtBaseResting ? 3.5 : isModeKeep ? 2.0 : 1.0;
+
       // Cooldown decrement
       (Object.keys(climber.skillCooldowns) as SkillType[]).forEach(sk => {
         if (climber.skillCooldowns[sk] > 0) {
-          climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime);
+          if (sk === 'iron_grip') {
+            climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * lemRate);
+          } else if (hasIronGripEarly) {
+            // When Skill Lem is active, all other skills recharge along with it!
+            climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * 3.5);
+          }
         }
       });
+
+      // Recharge Ultimate energy when resting at base or in Mode Keep
+      const energyMultEarly = (trait.energyGainMult || 1.0) * (isCrowdCheer ? 1.5 : 1.0);
+      if (isAtBaseResting) {
+        climber.energy = Math.min(100, climber.energy + 4.5 * energyMultEarly * deltaTime);
+      } else if (isModeKeep) {
+        climber.energy = Math.min(100, climber.energy + 2.2 * energyMultEarly * deltaTime);
+      }
 
       // Active effects duration decrement
       climber.activeEffects = climber.activeEffects.filter(effect => {
@@ -227,13 +348,18 @@ export class PanjatPinangGame implements GameModule {
 
       const hasIronGrip = climber.activeEffects.some(e => e.type === 'iron_grip');
       const hasSuperClimb = climber.activeEffects.some(e => e.type === 'super_climb');
+      const hasRecovery = climber.activeEffects.some(e => e.type === 'recovery');
+      const hasWindBoost = climber.activeEffects.some(e => e.type === 'wind_boost');
       const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
+
+      if (!hasIronGrip) {
+        climber.trapShieldCount = 0;
+      }
 
       // Check Stun state
       if (climber.isStunned) {
-        const input = this.playerInputs.get(climber.playerId);
         // Space mashing accelerates recovery
-        const recoveryMashing = input && input.recovery ? 2.5 : 1.0;
+        const recoveryMashing = input.recovery ? 2.5 : 1.0;
         climber.stunTimer -= deltaTime * recoveryMashing;
 
         if (climber.stunTimer <= 0) {
@@ -250,23 +376,15 @@ export class PanjatPinangGame implements GameModule {
         return; // Stunned climbers cannot climb or balance
       }
 
-      const input = this.playerInputs.get(climber.playerId) || {
-        up: false,
-        down: false,
-        left: false,
-        right: false,
-        recovery: false,
-        timestamp: Date.now(),
-      };
-
       // Balance Mechanics
       if (hasIronGrip || hasLegendary) {
         climber.balance = 0;
       } else {
-        // Natural grease drift influenced by wind + height + survival mode
+        // Natural grease drift influenced by wind + height + survival mode + character wind resistance
         const heightMultiplier = 1.0 + (climber.height / 100) * 0.8;
+        const windResist = (trait.windResistMult || 1.0) * (hasRecovery ? 0.5 : 1.0);
         const drift = (this.currentWindDrift + (Math.sin(Date.now() / 600 + climber.lane) * 15)) 
-          * this.state.environmentSlipperiness * heightMultiplier * deltaTime;
+          * this.state.environmentSlipperiness * heightMultiplier * windResist * deltaTime;
         climber.balance += drift;
 
         // Player input adjustment
@@ -286,30 +404,56 @@ export class PanjatPinangGame implements GameModule {
       const isStaminaExhausted = climber.stamina <= 0 && input.up;
 
       if ((isBalanceTooFar || isStaminaExhausted) && !hasIronGrip && !hasLegendary) {
-        this.triggerFall(climber, PHYSICS_CONFIG.slipDropDistance);
+        this.triggerFall(
+          climber,
+          PHYSICS_CONFIG.slipDropDistance,
+          isStaminaExhausted ? 'NGOS-NGOSAN! 💦' : 'OLENG! 😵'
+        );
         return;
       }
 
-      // Trap collision check
-      this.state.traps = this.state.traps.filter(trap => {
-        if (trap.placedByPlayerId !== climber.playerId) {
-          const heightDiff = Math.abs(climber.height - trap.heightPercentage);
-          if (heightDiff < 2.5) {
-            // Triggered trap!
-            this.triggerFall(climber, 10.0);
-            return false; // Consume trap
+      // Trap collision check (immune during Legendary Climber or Wind Boost rocket)
+      if (!hasLegendary && !hasWindBoost) {
+        this.state.traps = this.state.traps.filter(trap => {
+          if (trap.placedByPlayerId !== climber.playerId) {
+            const heightDiff = Math.abs(climber.height - trap.heightPercentage);
+            if (heightDiff < 3.0) {
+              if ((climber.trapShieldCount || 0) > 0) {
+                climber.trapShieldCount = 0;
+                climber.energy = Math.min(100, climber.energy + 15);
+                climber.stamina = Math.min(100, climber.stamina + 10);
+                climber.lastActionBadge = { text: 'SERAP PISANG! 🛡️', color: '#22D3EE', at: Date.now() };
+                return false; // Consume trap safely
+              }
+
+              // Reward trapper with energy!
+              const trapper = this.state.climbers[trap.placedByPlayerId];
+              if (trapper) {
+                const trapperTrait = this.getPlayerTrait(trap.placedByPlayerId);
+                const bonusE = trapperTrait.id === 'jaya' ? 18 : 12;
+                trapper.energy = Math.min(100, trapper.energy + bonusE);
+                trapper.lastActionBadge = { text: 'KENA DEH! 😈', color: '#FACC15', at: Date.now() };
+              }
+
+              // Triggered trap!
+              this.triggerFall(climber, 12.0, 'KEPELESET! 🍌');
+              return false; // Consume trap
+            }
           }
-        }
-        return true;
-      });
+          return true;
+        });
+      }
 
       // Climbing Movement & Stamina
+      const regenMult = (trait.staminaRegenMult || 1.0) * (hasRecovery ? 2.0 : 1.0) * (isCrowdCheer ? 1.5 : 1.0);
+      const energyMult = (trait.energyGainMult || 1.0) * (isCrowdCheer ? 1.5 : 1.0);
+
       if (input.up && climber.height < 100) {
         climber.isClimbing = true;
         
-        let speedMultiplier = 1.0;
-        if (hasSuperClimb) speedMultiplier *= 2.0;
-        if (hasLegendary) speedMultiplier *= 1.8;
+        let speedMultiplier = trait.climbSpeedMult || 1.0;
+        if (hasSuperClimb) speedMultiplier *= 2.2;
+        if (hasLegendary) speedMultiplier *= 1.9;
 
         // Low stamina reduces speed
         const staminaFactor = Math.max(0.3, climber.stamina / 100);
@@ -317,16 +461,18 @@ export class PanjatPinangGame implements GameModule {
 
         climber.height = Math.min(100, climber.height + actualSpeed * deltaTime);
 
-        // Stamina consumption
-        const staminaCost = PHYSICS_CONFIG.staminaDepletionClimb * (hasSuperClimb ? 1.5 : 1.0) * deltaTime;
+        // Stamina consumption (Rara saves 20% stamina on Super Climb)
+        const superCost = hasSuperClimb ? (trait.id === 'rara' ? 1.15 : 1.4) : 1.0;
+        const staminaCost = PHYSICS_CONFIG.staminaDepletionClimb * superCost * deltaTime;
         climber.stamina = Math.max(0, climber.stamina - staminaCost);
 
         // Ultimate energy charging
-        climber.energy = Math.min(100, climber.energy + PHYSICS_CONFIG.energyGainRate * deltaTime);
+        climber.energy = Math.min(100, climber.energy + PHYSICS_CONFIG.energyGainRate * energyMult * deltaTime);
 
         // Win check (reaching 100%)
         if (climber.height >= 100 && !climber.finishedAt) {
           climber.finishedAt = Date.now();
+          climber.lastActionBadge = { text: 'JUARA!! 🏆', color: '#FDE047', at: Date.now() };
           if (!firstWinnerId) {
             firstWinnerId = climber.playerId;
           }
@@ -334,33 +480,36 @@ export class PanjatPinangGame implements GameModule {
       } else if (input.down && climber.height > 0) {
         climber.isClimbing = false;
         climber.height = Math.max(0, climber.height - PHYSICS_CONFIG.baseDescendSpeed * deltaTime);
-        climber.stamina = Math.min(100, climber.stamina + PHYSICS_CONFIG.staminaRegenIdle * 0.5 * deltaTime);
+        climber.stamina = Math.min(100, climber.stamina + PHYSICS_CONFIG.staminaRegenIdle * 0.5 * regenMult * deltaTime);
       } else {
         climber.isClimbing = false;
         // Idle stamina regen
-        climber.stamina = Math.min(100, climber.stamina + PHYSICS_CONFIG.staminaRegenIdle * deltaTime);
+        climber.stamina = Math.min(100, climber.stamina + PHYSICS_CONFIG.staminaRegenIdle * regenMult * deltaTime);
+      }
+
+      // Passive stamina regen bonus during Kopi Tubruk recovery
+      if (hasRecovery && input.up) {
+        climber.stamina = Math.min(100, climber.stamina + 4.5 * deltaTime);
       }
     });
 
-    // Check Win / Finish conditions
-    if (this.state.gameMode === 'classic-race' && firstWinnerId) {
+    // Check Win / Finish conditions (Pure Race to 100%, no time limit!)
+    if (firstWinnerId) {
       this.finish(firstWinnerId);
-    } else if (this.state.timerSecondsRemaining <= 0) {
-      // Time is up! Winner is highest climber
-      const highestClimber = Object.values(this.state.climbers).sort((a, b) => b.height - a.height)[0];
-      this.finish(highestClimber ? highestClimber.playerId : null);
     }
   }
 
-  private triggerFall(climber: ClimberPlayerState, dropDistance: number): void {
+  private triggerFall(climber: ClimberPlayerState, dropDistance: number, badgeText: string = 'ADUH! 💥'): void {
     const previousHeight = climber.height;
+    const trait = this.getPlayerTrait(climber.playerId);
     climber.height = Math.max(0, climber.height - dropDistance);
     climber.isSlipping = true;
     climber.isStunned = true;
-    climber.stunTimer = PHYSICS_CONFIG.stunDuration;
+    climber.stunTimer = PHYSICS_CONFIG.stunDuration * (trait.stunDurationMult || 1.0);
     climber.fallCount += 1;
     climber.balance = 0; // reset balance after falling
-    climber.stamina = Math.max(20, climber.stamina); // Give minimal stamina back
+    climber.stamina = Math.max(25, climber.stamina); // Give minimal stamina back
+    climber.lastActionBadge = { text: badgeText, color: '#FB7185', at: Date.now() };
 
     const player = this.players.find(p => p.id === climber.playerId);
     const nickname = player ? player.nickname : 'Player';
