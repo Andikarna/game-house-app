@@ -144,4 +144,70 @@ describe('Room Lifecycle & Joining Verification', () => {
     const avatarsAfterSwitch = Array.from(room.players.values()).map((p) => p.avatar);
     assert.strictEqual(new Set(avatarsAfterSwitch).size, 6);
   });
+
+  it('clears remaining bots and hides room from listPublicRooms when last human leaves', () => {
+    const room = roomManager.createRoom(
+      'socket_bot_leave_host',
+      { nickname: 'HumanHost', avatar: 'budi' },
+      {
+        name: 'Bot Cleanup Room',
+        gameId: 'uno',
+        gameMode: 'uno-classic',
+        maxPlayers: 4,
+        durationSeconds: 480,
+        isPrivate: false,
+      }
+    );
+
+    room.fillBots(4);
+    assert.strictEqual(room.players.size, 4);
+    assert.ok(roomManager.listPublicRooms().some((r) => r.code === room.code));
+
+    const hostId = room.hostId;
+    const removal = room.removePlayer(hostId);
+    assert.strictEqual(removal.roomEmpty, true, 'Room must become empty when last human leaves');
+    assert.strictEqual(removal.newHostId, undefined, 'A bot must never be promoted to host');
+    assert.strictEqual(room.players.size, 0, 'Remaining bots must be cleared when last human leaves');
+    assert.strictEqual(
+      roomManager.listPublicRooms().some((r) => r.code === room.code),
+      false,
+      'Bot-only / empty room must never appear in listPublicRooms'
+    );
+    roomManager.deleteRoom(room.id);
+  });
+
+  it('migrates host only to another human player when host leaves a room with bots', () => {
+    const room = roomManager.createRoom(
+      'socket_human_host_1',
+      { nickname: 'HostOne', avatar: 'budi', playerId: 'p_host_1' },
+      {
+        name: 'Host Migration Room',
+        gameId: 'uno',
+        gameMode: 'uno-classic',
+        maxPlayers: 4,
+        durationSeconds: 480,
+        isPrivate: false,
+      }
+    );
+
+    // Add 2 bots BEFORE the 2nd human joins so bots sit earlier in the players map
+    room.addBot();
+    room.addBot();
+    const joinHuman2 = roomManager.joinRoom('socket_human_2', room.code, {
+      nickname: 'HumanTwo',
+      avatar: 'luna',
+      playerId: 'p_human_2',
+    });
+    assert.strictEqual(joinHuman2.success, true);
+
+    const removal = room.removePlayer('p_host_1');
+    assert.strictEqual(removal.roomEmpty, false);
+    assert.strictEqual(removal.newHostId, 'p_human_2', 'Host must migrate to HumanTwo, not a bot');
+    assert.strictEqual(room.hostId, 'p_human_2');
+
+    const listed = roomManager.listPublicRooms().find((r) => r.code === room.code);
+    assert.ok(listed, 'Room with remaining human should still appear in public list');
+    assert.strictEqual(listed!.hostNickname, 'HumanTwo');
+    roomManager.deleteRoom(room.id);
+  });
 });

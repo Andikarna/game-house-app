@@ -65,6 +65,16 @@ export function saveMemoryRoom(
   }
 }
 
+export function deleteMemoryRoom(codeOrId: string, roomId?: string): void {
+  const raw = (codeOrId || '').trim().toUpperCase();
+  const cleanCode = raw.replace(/[^A-Za-z0-9]/g, '');
+  const withoutPrefix = cleanCode.replace(/^GH/, '');
+  if (raw) memoryRooms.delete(raw);
+  if (cleanCode) memoryRooms.delete(cleanCode);
+  if (withoutPrefix) memoryRooms.delete(withoutPrefix);
+  if (roomId) memoryRooms.delete(roomId);
+}
+
 export function getMemoryRoom(codeOrId: string): RoomEntry | null {
   const raw = (codeOrId || '').trim().toUpperCase();
   const cleanNumeric = raw.replace(/[^A-Za-z0-9]/g, '');
