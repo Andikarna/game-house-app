@@ -51,7 +51,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         setAutoFillBots(true);
       }
       const nextGame: GameId =
-        initialGameId === 'uno'
+        initialGameId === 'panjat-pinang'
+          ? 'panjat-pinang'
+          : initialGameId === 'uno'
           ? 'uno'
           : initialGameId === 'monopoli'
           ? 'monopoli'
@@ -61,7 +63,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       setSelectedGame(nextGame);
       setMaxPlayers(nextGame === 'uno' ? 6 : 4);
       setGameMode(
-        nextGame === 'uno'
+        nextGame === 'panjat-pinang'
+          ? 'classic-race'
+          : nextGame === 'uno'
           ? 'uno-classic'
           : nextGame === 'monopoli'
           ? 'monopoli-klasik'
@@ -70,7 +74,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           : 'classic'
       );
       setRoomName(
-        nextGame === 'uno'
+        nextGame === 'panjat-pinang'
+          ? `${nickname || 'Player'}'s Panjat Pinang`
+          : nextGame === 'uno'
           ? `${nickname || 'Player'}'s UNO Party`
           : nextGame === 'monopoli'
           ? `${nickname || 'Player'}'s Monopoli`
@@ -82,10 +88,6 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   }, [isOpen, initialGameId, nickname]);
 
   const handleSelectGame = (gameId: GameId) => {
-    if (gameId === 'panjat-pinang') {
-      addToast('Game Panjat Pinang sedang dalam pemeliharaan (maintenance).', 'info');
-      return;
-    }
     if (gameId === 'impostor-desa' || gameId === 'hidden-team') {
       addToast('Game ini masih berstatus Coming Soon dan belum dapat dimainkan.', 'info');
       return;
@@ -93,7 +95,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     setSelectedGame(gameId);
     setMaxPlayers(gameId === 'uno' ? 6 : 4);
     setGameMode(
-      gameId === 'uno'
+      gameId === 'panjat-pinang'
+        ? 'classic-race'
+        : gameId === 'uno'
         ? 'uno-classic'
         : gameId === 'monopoli'
         ? 'monopoli-klasik'
@@ -102,7 +106,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         : 'classic'
     );
     setRoomName(
-      gameId === 'uno'
+      gameId === 'panjat-pinang'
+        ? `${nickname || 'Player'}'s Panjat Pinang`
+        : gameId === 'uno'
         ? `${nickname || 'Player'}'s UNO Party`
         : gameId === 'monopoli'
         ? `${nickname || 'Player'}'s Monopoli`
@@ -115,8 +121,14 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (selectedGame !== 'ludo' && selectedGame !== 'snake-ladder' && selectedGame !== 'uno' && selectedGame !== 'monopoli') {
-      addToast('Saat ini hanya Monopoli, UNO Party, Ludo Party & Ular Tangga yang dapat dimainkan. Game lain berstatus Maintenance / Coming Soon.', 'error');
+    if (
+      selectedGame !== 'ludo' &&
+      selectedGame !== 'snake-ladder' &&
+      selectedGame !== 'uno' &&
+      selectedGame !== 'monopoli' &&
+      selectedGame !== 'panjat-pinang'
+    ) {
+      addToast('Game yang dipilih masih berstatus Coming Soon.', 'error');
       return;
     }
 
@@ -293,19 +305,33 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4–6 Pemain</p>
               </div>
             </button>
+            <button
+              type="button"
+              onClick={() => handleSelectGame('panjat-pinang')}
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${
+                selectedGame === 'panjat-pinang'
+                  ? 'bg-[#FFF3E6] border-[#FF8A26] shadow-[0_3px_0_0_#FF8A26] text-[#26324A]'
+                  : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#287BFA] hover:bg-white'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#FFD3AC] flex items-center justify-center text-xl shrink-0">
+                🌴
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">Panjat Pinang</h4>
+                  <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#E7F9F2] text-[#0E8F63] border border-[#A7EBCE] uppercase shrink-0">
+                    Siap
+                  </span>
+                </div>
+                <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">2–8 Pemain</p>
+              </div>
+            </button>
           </div>
 
-          {/* Row 2: Maintenance & Coming Soon (3 balanced columns) */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* Row 2: Coming Soon (2 balanced columns) */}
+          <div className="grid grid-cols-2 gap-2">
             {[
-              {
-                id: 'panjat-pinang' as GameId,
-                emoji: '🌴',
-                title: 'Panjat Pinang',
-                badge: 'Maint',
-                badgeClass: 'bg-[#FFF3E6] text-[#D46000] border-[#FFD3AC]',
-                tooltip: 'Game Panjat Pinang sedang dalam pemeliharaan (maintenance)',
-              },
               {
                 id: 'impostor-desa' as GameId,
                 emoji: '🌾',

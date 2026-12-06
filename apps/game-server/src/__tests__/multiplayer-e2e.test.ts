@@ -64,22 +64,7 @@ describe('End-to-End Multiplayer Socket Flow', () => {
     });
     assert.strictEqual(client2.connected, true);
 
-    // 3a. Verify maintenance & coming-soon restrictions
-    await new Promise<void>((resolve) => {
-      client1.emit('room:create', {
-        nickname: 'AndiHost',
-        avatar: 'climber-red',
-        roomName: 'Pesta Merdeka',
-        gameId: 'panjat-pinang',
-        gameMode: 'classic-race',
-        maxPlayers: 4,
-      }, (res) => {
-        assert.strictEqual(res.success, false);
-        assert.match(res.error || '', /maintenance/i);
-        resolve();
-      });
-    });
-
+    // 3a. Verify coming-soon restrictions (panjat-pinang is now playable)
     await new Promise<void>((resolve) => {
       client1.emit('room:create', {
         nickname: 'AndiHost',
