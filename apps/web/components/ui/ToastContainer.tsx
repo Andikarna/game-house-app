@@ -23,7 +23,7 @@ export const ToastContainer: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-20 right-3 sm:bottom-16 sm:right-5 max-w-[230px] sm:max-w-xs w-auto z-50 flex flex-col gap-1.5 pointer-events-none items-end">
+    <div className="fixed top-16 sm:top-20 left-3 sm:left-5 max-w-[230px] sm:max-w-xs w-auto z-50 flex flex-col gap-1.5 pointer-events-none items-start">
       <AnimatePresence>
         {toasts.map((toast) => (
           <motion.div

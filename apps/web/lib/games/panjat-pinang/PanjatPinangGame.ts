@@ -311,18 +311,23 @@ export class PanjatPinangGame implements GameModule {
         timestamp: Date.now(),
       };
 
-      // Strategic Skill Recharge Rules:
-      // 1. At base and not climbing (height <= 2 && !input.up): 3.5x super recharge!
-      // 2. Mode Keep (holding position on pole, !input.up && !input.down): 2.0x recharge!
-      // 3. Actively climbing: 0.7x recharge
+      // Skill Recharge Rule:
+      // - ONLY 'iron_grip' (Skill Lem) recharges on its own (3.5x at base, 2.0x in mode keep, 1.0x climbing).
+      // - All other skills are 1x use and their cooldowns are PAUSED unless 'iron_grip' is currently active!
+      const hasIronGripEarly = climber.activeEffects.some(e => e.type === 'iron_grip');
       const isAtBaseResting = climber.height <= 2 && !input.up && !climber.isStunned;
       const isModeKeep = climber.height > 2 && !input.up && !input.down && !climber.isStunned;
-      const cooldownRate = isAtBaseResting ? 3.5 : isModeKeep ? 2.0 : 0.7;
+      const lemRate = isAtBaseResting ? 3.5 : isModeKeep ? 2.0 : 1.0;
 
       // Cooldown decrement
       (Object.keys(climber.skillCooldowns) as SkillType[]).forEach(sk => {
         if (climber.skillCooldowns[sk] > 0) {
-          climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * cooldownRate);
+          if (sk === 'iron_grip') {
+            climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * lemRate);
+          } else if (hasIronGripEarly) {
+            // When Skill Lem is active, all other skills recharge along with it!
+            climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * 3.5);
+          }
         }
       });
 
