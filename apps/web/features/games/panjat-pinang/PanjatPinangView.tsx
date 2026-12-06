@@ -99,6 +99,29 @@ export const PanjatPinangView: React.FC = () => {
       {/* Top Spectator HUD: Timer, Mode, Live Rankings & Minimap */}
       <GameSpectatorHUD gameState={gameState} />
 
+      {/* Dynamic Arena Event Banner (Event Heboh 17-an) */}
+      {gameState.activeEvent && gameState.activeEvent.type !== 'none' && (
+        <div className="absolute top-14 sm:top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none animate-bounce">
+          <div
+            className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-full border backdrop-blur-md shadow-xl flex items-center gap-2 text-[11px] sm:text-xs font-black tracking-wide ${
+              gameState.activeEvent.type === 'angin_kencang'
+                ? 'bg-sky-950/90 border-sky-400/70 text-sky-200'
+                : gameState.activeEvent.type === 'oli_tumpah'
+                ? 'bg-amber-950/90 border-amber-400/70 text-amber-200'
+                : 'bg-rose-950/90 border-rose-400/70 text-rose-100'
+            }`}
+          >
+            <span>{gameState.activeEvent.label}</span>
+            <span className="hidden sm:inline text-white/80 font-semibold">
+              {gameState.activeEvent.description}
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-black/40 text-[10px] font-mono">
+              {Math.ceil(gameState.activeEvent.remainingSeconds)}s
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Top Status Card (Ultra-compact 30px HUD strip on mobile, leaving minimap open at right) */}
       {myClimber && (
         <div className="sm:hidden absolute top-12 left-2 right-14 z-20 pointer-events-none">

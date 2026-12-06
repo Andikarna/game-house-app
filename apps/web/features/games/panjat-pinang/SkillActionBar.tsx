@@ -57,10 +57,15 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
             }`}
           >
             {/* Skill Icon */}
-            <div className="mb-1">{iconMap[type]}</div>
+            <div className="mb-0.5">{iconMap[type]}</div>
+
+            {/* Short Skill Name */}
+            <span className="text-[8px] sm:text-[9px] font-extrabold text-slate-200 leading-none truncate max-w-[48px] mb-0.5">
+              {def.name.split(' ')[0]}
+            </span>
 
             {/* Hotkey Tag */}
-            <span className="text-[10px] font-black text-slate-300 bg-slate-900/80 px-1 rounded border border-slate-800">
+            <span className="text-[9px] font-black text-slate-400 bg-slate-900/90 px-1 rounded border border-slate-800 leading-tight">
               {hotkey}
             </span>
 

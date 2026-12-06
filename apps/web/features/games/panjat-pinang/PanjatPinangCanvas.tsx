@@ -284,7 +284,16 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
       ctx.imageSmoothingQuality = 'high';
 
       // Clear & Draw Multi-Layered 3D Background with Parallax
-      draw3DParallaxEnvironment(ctx, width, height, camera, altitudeRatio, time);
+      draw3DParallaxEnvironment(
+        ctx,
+        width,
+        height,
+        camera,
+        altitudeRatio,
+        time,
+        currentGameState.activeEvent?.type,
+        currentGameState.windDirection || 0
+      );
 
       // Begin 3D Camera Projection Transform
       ctx.save();
@@ -573,59 +582,148 @@ function draw3DParallaxEnvironment(
   height: number,
   camera: Camera3D,
   altitudeRatio: number,
-  time: number
+  time: number,
+  activeEventType?: string,
+  windDirection: number = 0
 ) {
-  // Dynamic Sky Gradient that transitions from warm festive daylight to dramatic high-altitude atmosphere
+  // 1. Dynamic Tropical 17 Agustus Sky -> Sunset -> Starry Fireworks Summit
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  if (altitudeRatio > 0.7) {
-    skyGrad.addColorStop(0, '#0F172A');
-    skyGrad.addColorStop(0.4, '#1E293B');
-    skyGrad.addColorStop(0.8, '#312E81');
-    skyGrad.addColorStop(1, '#1E1B4B');
-  } else {
+  if (altitudeRatio > 0.72) {
+    skyGrad.addColorStop(0, '#090D16');
+    skyGrad.addColorStop(0.45, '#1E1B4B');
+    skyGrad.addColorStop(0.8, '#4C1D95');
+    skyGrad.addColorStop(1, '#312E81');
+  } else if (altitudeRatio > 0.38) {
     skyGrad.addColorStop(0, '#1E1B4B');
-    skyGrad.addColorStop(0.35, '#312E81');
-    skyGrad.addColorStop(0.7, '#4338CA');
-    skyGrad.addColorStop(1, '#0B0F19');
+    skyGrad.addColorStop(0.35, '#6D28D9');
+    skyGrad.addColorStop(0.7, '#EA580C');
+    skyGrad.addColorStop(1, '#FDBA74');
+  } else {
+    skyGrad.addColorStop(0, '#0284C7');
+    skyGrad.addColorStop(0.42, '#38BDF8');
+    skyGrad.addColorStop(0.78, '#BAE6FD');
+    skyGrad.addColorStop(1, '#FEF3C7');
   }
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Sunlight flare at the top with 3D orbit parallax
-  const sunY = -camera.y * 0.1 + 80;
-  const sunX = width * 0.75 - Math.sin(camera.orbitAngle) * 70;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 260);
-  sunGlow.addColorStop(0, 'rgba(255, 237, 213, 0.45)');
-  sunGlow.addColorStop(0.3, 'rgba(251, 146, 60, 0.18)');
+  // Twinkling stars & festive fireworks when climbing high
+  if (altitudeRatio > 0.45) {
+    const starAlpha = Math.min(1, (altitudeRatio - 0.45) * 1.8);
+    ctx.save();
+    for (let s = 0; s < 26; s++) {
+      const sx = ((s * 173 + Math.sin(camera.orbitAngle) * -80) % width + width) % width;
+      const sy = (s * 89) % (height * 0.65);
+      const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(time * 2.5 + s));
+      ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (s % 3 === 0 ? 2 : 1.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Cheerful Tropical Sun with Rotating Rays
+  const sunY = -camera.y * 0.08 + 85;
+  const sunX = width * 0.78 - Math.sin(camera.orbitAngle) * 70;
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 240);
+  sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+  sunGlow.addColorStop(0.25, 'rgba(251, 146, 60, 0.4)');
   sunGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sunGlow;
   ctx.beginPath();
-  ctx.arc(sunX, sunY, 260, 0, Math.PI * 2);
+  ctx.arc(sunX, sunY, 240, 0, Math.PI * 2);
   ctx.fill();
 
-  // Layer 1: Distant Tropical Mountains (3D Depth z = 0.15) with horizontal orbit parallax
-  const mountainParallaxY = height * 0.55 + camera.y * 0.08;
-  const mountainParallaxX = -Math.sin(camera.orbitAngle) * 90;
-  ctx.fillStyle = '#1E1B4B88';
+  // Sun core
+  ctx.fillStyle = '#FEF08A';
   ctx.beginPath();
-  ctx.moveTo(-width, mountainParallaxY + 80);
+  ctx.arc(sunX, sunY, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fluffy Drifting Clouds (3D Parallax)
+  const cloudParallaxX = -Math.sin(camera.orbitAngle) * 110;
+  ctx.fillStyle = altitudeRatio > 0.6 ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.72)';
+  for (let c = 0; c < 6; c++) {
+    const cx = ((c * 240 + time * (10 + c * 2) + cloudParallaxX) % (width + 240)) - 120;
+    const cy = 65 + (c % 3) * 58 + camera.y * 0.05;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.arc(cx + 20, cy - 8, 26, 0, Math.PI * 2);
+    ctx.arc(cx + 44, cy, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Festive Merah-Putih Hot Air Balloons & Layang-Layang (Kites) in the sky!
+  const balloonX = width * 0.22 - Math.sin(camera.orbitAngle) * 120 + Math.sin(time * 0.6) * 18;
+  const balloonY = 120 + camera.y * 0.09 + Math.cos(time * 0.8) * 10;
+  ctx.save();
+  ctx.translate(balloonX, balloonY);
+  ctx.fillStyle = '#EF4444';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, Math.PI, 0);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.beginPath();
+  ctx.arc(0, 0, 18, 0, Math.PI);
+  ctx.fill();
+  ctx.strokeStyle = '#94A3B8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-8, 15);
+  ctx.lineTo(-5, 25);
+  ctx.moveTo(8, 15);
+  ctx.lineTo(5, 25);
+  ctx.stroke();
+  ctx.fillStyle = '#78350F';
+  ctx.fillRect(-6, 25, 12, 8);
+  ctx.restore();
+
+  // Dancing Layang-Layang (Kite)
+  const kiteX = width * 0.65 - Math.sin(camera.orbitAngle) * 140 + Math.sin(time * 1.4) * 24;
+  const kiteY = 155 + camera.y * 0.11 + Math.sin(time * 2.1) * 10;
+  ctx.save();
+  ctx.translate(kiteX, kiteY);
+  ctx.rotate(Math.sin(time * 2) * 0.25);
+  ctx.fillStyle = '#F59E0B';
+  ctx.beginPath();
+  ctx.moveTo(0, -14);
+  ctx.lineTo(11, 0);
+  ctx.lineTo(0, 16);
+  ctx.lineTo(-11, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, 16);
+  ctx.quadraticCurveTo(8, 28, -4, 38);
+  ctx.stroke();
+  ctx.restore();
+
+  // Layer 1: Distant Tropical Mountains (3D Depth z = 0.15)
+  const mountainParallaxY = height * 0.60 + camera.y * 0.08;
+  const mountainParallaxX = -Math.sin(camera.orbitAngle) * 90;
+  ctx.fillStyle = altitudeRatio > 0.6 ? '#1E1B4B99' : '#0F766E55';
+  ctx.beginPath();
+  ctx.moveTo(-width, mountainParallaxY + 120);
   ctx.lineTo(-width, mountainParallaxY);
-  ctx.quadraticCurveTo(width * 0.25 + mountainParallaxX, mountainParallaxY - 70, width * 0.45 + mountainParallaxX, mountainParallaxY + 20);
-  ctx.quadraticCurveTo(width * 0.7 + mountainParallaxX, mountainParallaxY - 90, width * 2, mountainParallaxY + 10);
+  ctx.quadraticCurveTo(width * 0.25 + mountainParallaxX, mountainParallaxY - 85, width * 0.48 + mountainParallaxX, mountainParallaxY + 15);
+  ctx.quadraticCurveTo(width * 0.72 + mountainParallaxX, mountainParallaxY - 95, width * 2, mountainParallaxY + 10);
   ctx.lineTo(width * 2, height);
   ctx.lineTo(-width, height);
   ctx.closePath();
   ctx.fill();
 
-  // Layer 2: Tropical Coconut Palms & Village Roofs (3D Depth z = 0.35)
-  const villageParallaxY = height * 0.65 + camera.y * 0.18;
+  // Layer 2: Kampung 17-an Village Houses, Palm Trees & Umbul-Umbul Banners
+  const villageParallaxY = height * 0.70 + camera.y * 0.18;
   const villageParallaxX = -Math.sin(camera.orbitAngle) * 160;
-  ctx.fillStyle = '#0F172A99';
+  ctx.fillStyle = altitudeRatio > 0.6 ? '#0F172ACC' : '#14532DBB';
   ctx.beginPath();
-  ctx.moveTo(-width * 0.5, villageParallaxY + 100);
+  ctx.moveTo(-width * 0.5, villageParallaxY + 120);
   ctx.lineTo(-width * 0.5, villageParallaxY);
   for (let x = -width * 0.5; x < width * 1.5; x += 90) {
-    const palmH = 35 + Math.sin(x * 0.3) * 18;
+    const palmH = 34 + Math.sin(x * 0.3) * 16;
     ctx.quadraticCurveTo(x + 40 + villageParallaxX, villageParallaxY - palmH, x + 90 + villageParallaxX, villageParallaxY);
   }
   ctx.lineTo(width * 1.5, height);
@@ -633,15 +731,36 @@ function draw3DParallaxEnvironment(
   ctx.closePath();
   ctx.fill();
 
-  // Layer 3: 3D Waving Triangular Bunting Flags (Merah Putih Segitiga in 3D parallax)
-  const bannerY = 70 + camera.y * 0.25 + Math.sin(time) * 4;
+  // Colorful Umbul-Umbul Festival Flags along the Kampung horizon
+  const umbulColors = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899'];
+  for (let u = -2; u < 12; u++) {
+    const ux = u * 130 + villageParallaxX;
+    const wave = Math.sin(time * 2.4 + u) * 7;
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ux, villageParallaxY + 10);
+    ctx.quadraticCurveTo(ux + wave * 0.5, villageParallaxY - 35, ux + wave, villageParallaxY - 72);
+    ctx.stroke();
+
+    ctx.fillStyle = umbulColors[Math.abs(u) % umbulColors.length];
+    ctx.beginPath();
+    ctx.moveTo(ux, villageParallaxY - 5);
+    ctx.quadraticCurveTo(ux + wave, villageParallaxY - 45, ux + wave, villageParallaxY - 72);
+    ctx.lineTo(ux + 12 + wave * 0.5, villageParallaxY - 38);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Layer 3: 3D Waving Triangular Bunting Flags (Merah Putih & Carnival in 3D parallax)
+  const bannerY = 68 + camera.y * 0.25 + Math.sin(time) * 4;
   const bannerParallaxX = -Math.sin(camera.orbitAngle) * 220;
   const flagSpacing = 28;
   const totalFlags = Math.ceil((width * 2) / flagSpacing);
 
   for (let i = 0; i < totalFlags; i++) {
     const fx = -width * 0.5 + i * flagSpacing + bannerParallaxX;
-    const sway = Math.sin(i * 0.4 + time * 1.5) * 5;
+    const sway = Math.sin(i * 0.4 + time * 1.8) * 5;
     const fy = bannerY + Math.sin(i * 0.25) * 14 + sway;
     const isRed = i % 2 === 0;
 
@@ -655,12 +774,30 @@ function draw3DParallaxEnvironment(
   }
 
   // Garland string
-  ctx.strokeStyle = '#94A3B8';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(-width * 0.5 + bannerParallaxX, bannerY);
   ctx.quadraticCurveTo(width / 2 + bannerParallaxX, bannerY + 28, width * 1.5 + bannerParallaxX, bannerY);
   ctx.stroke();
+
+  // Dynamic Wind Gust Streaks when ANGIN KENCANG event is active!
+  if (activeEventType === 'angin_kencang') {
+    const dir = windDirection >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+    ctx.lineWidth = 2;
+    for (let w = 0; w < 10; w++) {
+      const progress = ((time * 2.2 + w * 0.37) % 1);
+      const wx = dir > 0 ? progress * (width + 200) - 100 : width + 100 - progress * (width + 200);
+      const wy = ((w * 73) % height);
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + dir * 75, wy + Math.sin(time * 4 + w) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
 // =========================================================================
@@ -781,36 +918,97 @@ function drawRealisticClimber(
   const slipShakeY = isSlipping ? Math.random() * 8 : 0;
   ctx.translate(slipShakeX, slipShakeY);
 
-  // Active Skill Auras (Iron Grip / Super Climb / Legendary)
+  // Active Skill Auras (Iron Grip / Super Climb / Recovery / Wind Boost / Legendary)
   const hasIronGrip = climber.activeEffects.some(e => e.type === 'iron_grip');
   const hasSuper = climber.activeEffects.some(e => e.type === 'super_climb');
+  const hasRecovery = climber.activeEffects.some(e => e.type === 'recovery');
+  const hasWindBoost = climber.activeEffects.some(e => e.type === 'wind_boost');
   const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
 
   if (hasLegendary) {
-    // 3D Golden Dragon Aura
+    // 3D Golden Raja 17-an Aura + Orbiting Stars + Floating Crown
     ctx.save();
     ctx.shadowColor = '#F59E0B';
-    ctx.shadowBlur = 24;
-    ctx.strokeStyle = '#FDE68A';
-    ctx.lineWidth = 3.5;
+    ctx.shadowBlur = 28;
+    ctx.strokeStyle = '#FDE047';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(0, -30, 36, 52, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -30, 38 + Math.sin(time * 8) * 3, 54 + Math.cos(time * 8) * 3, 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    for (let s = 0; s < 5; s++) {
+      const a = time * 4.5 + (s * Math.PI * 2) / 5;
+      const sx = Math.cos(a) * 38;
+      const sy = -30 + Math.sin(a) * 44;
+      ctx.fillStyle = s % 2 === 0 ? '#FDE047' : '#FB7185';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('👑', 0, -78 + Math.sin(time * 6) * 3);
     ctx.restore();
   } else if (hasIronGrip) {
-    // 3D Cyan Shield Sheen
-    ctx.strokeStyle = '#06B6D4';
+    // Lem Aibon: Cyan-Emerald Suction Shield + Shield Icon
+    ctx.save();
+    ctx.shadowColor = '#06B6D4';
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = '#22D3EE';
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([8, 4]);
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 35, 50, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  } else if (hasSuper) {
+    // Gaspol Pedas: Blazing Rocket Exhaust Flame Jet below feet!
+    ctx.save();
+    ctx.strokeStyle = '#F97316';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
     ctx.stroke();
-  } else if (hasSuper) {
-    // 3D Blazing Speed Trail Sheen
-    ctx.strokeStyle = '#F97316';
+
+    const flameLen = 28 + Math.sin(time * 24) * 10;
+    const flameGrad = ctx.createLinearGradient(0, 12, 0, 12 + flameLen);
+    flameGrad.addColorStop(0, '#FEF08A');
+    flameGrad.addColorStop(0.5, '#F97316');
+    flameGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = flameGrad;
+    ctx.beginPath();
+    ctx.moveTo(-12, 14);
+    ctx.lineTo(12, 14);
+    ctx.lineTo(0, 14 + flameLen);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  } else if (hasWindBoost) {
+    // Petasan Roket: Swirling Wind Tornado Rings
+    ctx.save();
+    ctx.strokeStyle = '#7DD3FC';
+    ctx.lineWidth = 2.5;
+    for (let r = 0; r < 3; r++) {
+      const ry = -5 + r * 14 + Math.sin(time * 12 + r) * 3;
+      ctx.beginPath();
+      ctx.ellipse(0, ry, 28 - r * 5, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (hasRecovery) {
+    // Kopi Tubruk: Emerald Healing Aura & Floating Sparkles
+    ctx.save();
+    ctx.strokeStyle = '#34D399';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -30, 32, 46, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = '#6EE7B7';
+    ctx.textAlign = 'center';
+    ctx.fillText('☕+', 22, -48 + Math.sin(time * 5) * 4);
+    ctx.restore();
   }
 
   // Determine Character Sprite Pose
@@ -1115,6 +1313,29 @@ function drawRealisticClimber(
   ctx.textAlign = 'center';
   ctx.fillText(`${Math.round(interp.height)}%`, 0, 39);
 
+  // Funny Comic Action Popup Badge (e.g., GASPOL! 🔥, KEPELESET! 🍌, ANTI-LICIN! 🛡️)
+  if (climber.lastActionBadge && Date.now() - climber.lastActionBadge.at < 2200) {
+    const age = (Date.now() - climber.lastActionBadge.at) / 2200;
+    const floatY = headY - 48 - age * 18;
+    const alpha = Math.max(0, 1 - age * 0.7);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const txt = climber.lastActionBadge.text;
+    ctx.font = '900 11px sans-serif';
+    const tw = ctx.measureText(txt).width + 14;
+    ctx.fillStyle = '#0F172AE6';
+    ctx.beginPath();
+    ctx.roundRect(-tw / 2, floatY - 12, tw, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = climber.lastActionBadge.color;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = climber.lastActionBadge.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(txt, 0, floatY + 1);
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -1207,16 +1428,31 @@ function drawRealisticLeg(
 function draw3DBananaTrap(ctx: CanvasRenderingContext2D, poleX: number, trapY: number, time: number) {
   ctx.save();
   ctx.translate(poleX, trapY);
-  // Slippery oil pool circling the round pole
-  ctx.fillStyle = '#F59E0B66';
+
+  // Pulsing hazard ring + slippery oil puddle circling the round pole
+  const pulse = 1 + Math.sin(time * 6) * 0.12;
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.35)';
   ctx.beginPath();
-  ctx.ellipse(0, 8, 30, 8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 8, 32 * pulse, 9 * pulse, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Realistic banana peel with 3 open peels
-  ctx.font = '22px sans-serif';
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 34 * pulse, 10 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Bouncing banana peel
+  ctx.font = '24px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('🍌', 0, 6 + Math.sin(time * 3) * 2);
+  ctx.fillText('🍌', 0, 6 + Math.sin(time * 4) * 3);
+
+  // Mini funny warning tag
+  ctx.font = '900 8px sans-serif';
+  ctx.fillStyle = '#FEF08A';
+  ctx.fillText('LICIN!', 0, -10 + Math.sin(time * 4) * 2);
   ctx.restore();
 }
 
@@ -1427,18 +1663,20 @@ function draw3DFestivalGroundAndCrowd(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(poleX - 44, groundY - 7, 88, 7);
 
-  // 17 Agustus Festival Sound System Towers on left and right with 3D orbit shift
+  // 17 Agustus Festival Sound System Horeg Towers on left and right with 3D orbit shift & bass bounce!
   const crowdOrbitShift = -Math.sin(camera.orbitAngle) * 55;
-  drawSoundSystemSpeaker(ctx, poleX - 160 + crowdOrbitShift * 0.7, groundY - 60);
-  drawSoundSystemSpeaker(ctx, poleX + 130 + crowdOrbitShift * 0.7, groundY - 60);
+  const bassPulse = Math.abs(Math.sin(time * 8)) * 3;
+  drawSoundSystemSpeaker(ctx, poleX - 165 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
+  drawSoundSystemSpeaker(ctx, poleX + 135 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
 
   // Cheering Spectator Crowd in 3D Perspective
+  const crowdCheers = ['AYO!', 'GASPOL!', 'LICIN!', 'TARIK!', 'SEMANGAT!'];
   const crowdCount = Math.floor((width * 2.2) / 32);
   const startX = -width * 0.6 + crowdOrbitShift;
   for (let i = 0; i <= crowdCount; i++) {
     const cx = startX + i * 32 + 10;
     // Energetic jumping animation
-    const jump = Math.abs(Math.sin(time * 3.2 + i * 0.9)) * 16;
+    const jump = Math.abs(Math.sin(time * 3.8 + i * 0.9)) * 18;
     const cy = groundY + 24 - jump;
 
     // Indonesian spectator clothes (Red/White/Batik shirts)
@@ -1470,11 +1708,24 @@ function draw3DFestivalGroundAndCrowd(
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(cx + 14 + armWave, cy - 21.5, 11, 4.5);
     }
+
+    // Periodic funny crowd speech bubbles!
+    if (i % 7 === 2 && Math.sin(time * 1.4 + i) > 0.35) {
+      const cheer = crowdCheers[i % crowdCheers.length];
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(cx - 20, cy - 36, 40, 13, 6);
+      ctx.fill();
+      ctx.font = '900 8px sans-serif';
+      ctx.fillStyle = '#0F172A';
+      ctx.textAlign = 'center';
+      ctx.fillText(cheer, cx, cy - 27);
+    }
   }
 }
 
-// Helper: Indonesian Village 17-an Festival Sound System Speaker Box
-function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: number) {
+// Helper: Indonesian Village 17-an Festival Sound System Horeg Speaker Box
+function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: number, time: number = 0) {
   // Black wooden audio cabinet
   ctx.fillStyle = '#1E293B';
   ctx.fillRect(x, y, 32, 60);
@@ -1482,16 +1733,22 @@ function drawSoundSystemSpeaker(ctx: CanvasRenderingContext2D, x: number, y: num
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x, y, 32, 60);
 
-  // Dual Subwoofer cones
+  // Dual Subwoofer cones with bass thump
+  const thump = Math.abs(Math.sin(time * 8)) * 2.2;
   ctx.fillStyle = '#0F172A';
   ctx.beginPath();
-  ctx.arc(x + 16, y + 18, 11, 0, Math.PI * 2);
-  ctx.arc(x + 16, y + 42, 11, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 18, 11 + thump * 0.4, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 42, 11 + thump * 0.4, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#94A3B8';
   ctx.beginPath();
-  ctx.arc(x + 16, y + 18, 3.5, 0, Math.PI * 2);
-  ctx.arc(x + 16, y + 42, 3.5, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 18, 3.5 + thump * 0.3, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 42, 3.5 + thump * 0.3, 0, Math.PI * 2);
   ctx.fill();
+
+  // Floating musical notes from the Sound Horeg!
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#FDE047';
+  ctx.fillText('🎵', x + 10 + Math.sin(time * 4) * 5, y - 8 - (time * 12) % 16);
 }

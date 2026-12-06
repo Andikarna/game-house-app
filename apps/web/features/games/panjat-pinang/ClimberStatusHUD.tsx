@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClimberPlayerState } from '@gamehouse/shared';
+import { ClimberPlayerState, getCharacterTrait } from '@gamehouse/shared';
 import { Shield, Zap, Sparkles, AlertOctagon } from 'lucide-react';
 
 interface ClimberHUDProps {
@@ -18,6 +18,7 @@ export const ClimberStatusHUD: React.FC<ClimberHUDProps> = ({ climber, compact =
   // Balance meter calculation (-100 to +100 mapped to 0% to 100%)
   const balancePercent = Math.max(0, Math.min(100, ((balance + 100) / 200) * 100));
   const isDangerZone = Math.abs(balance) >= 70;
+  const trait = getCharacterTrait(climber.traitId);
 
   // Ultra-compact mobile strip (height: ~30px, never occludes the climbing pole)
   if (compact) {
@@ -78,8 +79,8 @@ export const ClimberStatusHUD: React.FC<ClimberHUDProps> = ({ climber, compact =
 
   return (
     <div className="flex flex-col gap-1.5 sm:gap-2.5 w-full max-w-full sm:max-w-md bg-surface/90 backdrop-blur-md p-2.5 sm:p-4 rounded-2xl border border-slate-700/60 shadow-xl select-none">
-      {/* Top Header: Height and Stun Alert */}
-      <div className="flex items-center justify-between">
+      {/* Top Header: Height, Character Trait & Stun Alert */}
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2">
           <span className="text-[10px] sm:text-xs uppercase font-extrabold tracking-wider text-slate-400">
             Height
@@ -87,12 +88,25 @@ export const ClimberStatusHUD: React.FC<ClimberHUDProps> = ({ climber, compact =
           <span className="text-base sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300">
             {height}%
           </span>
+          {(climber.trapShieldCount || 0) > 0 && (
+            <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 text-[9px] font-black animate-pulse">
+              🛡️ ANTI-PISANG
+            </span>
+          )}
         </div>
 
-        {climber.isStunned && (
+        {climber.isStunned ? (
           <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-500/60 text-rose-300 text-[10px] sm:text-xs font-black animate-pulse">
             <AlertOctagon className="w-3 h-3" />
             <span>MASH RECOVER!</span>
+          </div>
+        ) : (
+          <div
+            title={trait.description}
+            className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-700/70 text-[10px] font-bold text-slate-200 cursor-help"
+          >
+            <span>{trait.badge}</span>
+            <span className="truncate max-w-[115px]">{trait.name}</span>
           </div>
         )}
       </div>

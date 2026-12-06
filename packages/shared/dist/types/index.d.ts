@@ -69,6 +69,27 @@ export interface ActiveEffect {
     type: SkillType;
     durationRemaining: number;
 }
+export type ArenaEventType = 'none' | 'angin_kencang' | 'oli_tumpah' | 'sorak_warga';
+export interface ArenaEventState {
+    type: ArenaEventType;
+    label: string;
+    description: string;
+    remainingSeconds: number;
+}
+export interface CharacterTraitDefinition {
+    id: string;
+    name: string;
+    badge: string;
+    description: string;
+    color: string;
+    climbSpeedMult?: number;
+    staminaRegenMult?: number;
+    windResistMult?: number;
+    energyGainMult?: number;
+    cooldownMult?: number;
+    stunDurationMult?: number;
+    startingEnergy?: number;
+}
 export interface ClimberInput {
     up: boolean;
     down: boolean;
@@ -105,6 +126,13 @@ export interface ClimberPlayerState {
     skillsUsedCount: number;
     finishedAt?: number;
     rank?: number;
+    trapShieldCount?: number;
+    traitId?: string;
+    lastActionBadge?: {
+        text: string;
+        color: string;
+        at: number;
+    };
 }
 export interface PanjatPinangGameState {
     gameId: 'panjat-pinang';
@@ -118,6 +146,8 @@ export interface PanjatPinangGameState {
     winnerId: string | null;
     rankings: PlayerGameResult[];
     environmentSlipperiness: number;
+    activeEvent?: ArenaEventState;
+    windDirection?: number;
 }
 export interface PlayerGameResult {
     playerId: string;

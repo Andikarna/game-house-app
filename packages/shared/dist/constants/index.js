@@ -1,11 +1,12 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MONOPOLY_COMMUNITY_CARDS = exports.MONOPOLY_CHANCE_CARDS = exports.MONOPOLY_BOARD_TILES = exports.MONOPOLY_GROUP_META = exports.MONOPOLY_PLAYER_COLOR_META = exports.MONOPOLY_PLAYER_LIMITS = exports.UNO_COLOR_META = exports.UNO_PLAYER_LIMITS = exports.SNAKE_LADDER_SNAKES = exports.SNAKE_LADDER_LADDERS = exports.MAIN_CARDS_DECK = exports.HIDDEN_TEAM_PHASE_TIMERS = exports.HIDDEN_TEAM_ROLES_INFO = exports.HIDDEN_TEAM_CONFIG = exports.IMPOSTOR_PLAYER_LIMITS = exports.IMPOSTOR_PHASE_TIMERS = exports.IMPOSTOR_CAMOUFLAGE_THEMES = exports.IMPOSTOR_CATEGORIES = exports.EMOTE_LIST = exports.EMOTE_CATEGORIES = exports.PHYSICS_CONFIG = exports.SKILL_DEFINITIONS = exports.AVATAR_OPTIONS = exports.PRIMARY_AVATARS = exports.DEFAULT_GAME_DURATION = exports.CLIENT_INPUT_RATE = exports.SERVER_TICK_RATE = exports.GAME_META = exports.GAME_AVAILABILITY = void 0;
+exports.MONOPOLY_COMMUNITY_CARDS = exports.MONOPOLY_CHANCE_CARDS = exports.MONOPOLY_BOARD_TILES = exports.MONOPOLY_GROUP_META = exports.MONOPOLY_PLAYER_COLOR_META = exports.MONOPOLY_PLAYER_LIMITS = exports.UNO_COLOR_META = exports.UNO_PLAYER_LIMITS = exports.SNAKE_LADDER_SNAKES = exports.SNAKE_LADDER_LADDERS = exports.MAIN_CARDS_DECK = exports.HIDDEN_TEAM_PHASE_TIMERS = exports.HIDDEN_TEAM_ROLES_INFO = exports.HIDDEN_TEAM_CONFIG = exports.IMPOSTOR_PLAYER_LIMITS = exports.IMPOSTOR_PHASE_TIMERS = exports.IMPOSTOR_CAMOUFLAGE_THEMES = exports.IMPOSTOR_CATEGORIES = exports.EMOTE_LIST = exports.EMOTE_CATEGORIES = exports.PHYSICS_CONFIG = exports.SKILL_DEFINITIONS = exports.CHARACTER_TRAITS = exports.AVATAR_OPTIONS = exports.PRIMARY_AVATARS = exports.DEFAULT_GAME_DURATION = exports.CLIENT_INPUT_RATE = exports.SERVER_TICK_RATE = exports.GAME_META = exports.GAME_AVAILABILITY = void 0;
 exports.getGameMeta = getGameMeta;
 exports.getEffectiveMaxPlayers = getEffectiveMaxPlayers;
 exports.normalizeAvatarId = normalizeAvatarId;
 exports.findAvailableRoomAvatar = findAvailableRoomAvatar;
 exports.assignUniqueAvatarInRoom = assignUniqueAvatarInRoom;
+exports.getCharacterTrait = getCharacterTrait;
 exports.formatRupiah = formatRupiah;
 exports.GAME_AVAILABILITY = {
     'panjat-pinang': {
@@ -365,58 +366,147 @@ exports.AVATAR_OPTIONS = [
         spriteBase: '/assets/characters/jaya',
     },
 ];
+exports.CHARACTER_TRAITS = {
+    budi: {
+        id: 'budi',
+        name: 'Semangat Merah Putih',
+        badge: '🇮🇩',
+        description: 'Regen stamina +15% lebih cepat & Kopi Tubruk memulihkan +15 stamina ekstra.',
+        color: '#EF4444',
+        staminaRegenMult: 1.15,
+    },
+    ujang: {
+        id: 'ujang',
+        name: 'Cengkeram Jawara',
+        badge: '🥊',
+        description: 'Tahan goyangan angin 25% lebih kuat & Lem Aibon bertahan +1.5 detik lebih lama.',
+        color: '#DC2626',
+        windResistMult: 0.75,
+    },
+    rara: {
+        id: 'rara',
+        name: 'Kuncir Turbo',
+        badge: '⚡',
+        description: 'Kecepatan panjat dasar +10% & Gaspol hemat stamina 20%.',
+        color: '#06B6D4',
+        climbSpeedMult: 1.1,
+    },
+    koko: {
+        id: 'koko',
+        name: 'Santuy Tropis',
+        badge: '🌿',
+        description: 'Isi Ultimate +25% lebih cepat & durasi pusing (stun) 30% lebih singkat.',
+        color: '#10B981',
+        energyGainMult: 1.25,
+        stunDurationMult: 0.7,
+    },
+    jaya: {
+        id: 'jaya',
+        name: 'Raja Sabotase',
+        badge: '🔥',
+        description: 'Jebakan Pisang tahan 50% lebih lama & beri +18 Energy saat lawan kepeleset.',
+        color: '#F97316',
+    },
+    bayu: {
+        id: 'bayu',
+        name: 'Atlet Kilat',
+        badge: '🌪️',
+        description: 'Petasan Roket meluncur +17% tinggi & semua cooldown skill 15% lebih singkat.',
+        color: '#EA580C',
+        cooldownMult: 0.85,
+    },
+    siti: {
+        id: 'siti',
+        name: 'Caping Anti-Angin',
+        badge: '🎧',
+        description: 'Kebal angin 35% lebih kuat & mulai lomba dengan +35 Ultimate Energy.',
+        color: '#8B5CF6',
+        windResistMult: 0.65,
+        startingEnergy: 35,
+    },
+    jago: {
+        id: 'jago',
+        name: 'Aura Sang Juara',
+        badge: '👑',
+        description: 'Mode Raja 17-an bertahan +1.5 detik lebih lama & guncang lawan di sekitar.',
+        color: '#F59E0B',
+    },
+    default: {
+        id: 'default',
+        name: 'Pejuang 17-an',
+        badge: '🎉',
+        description: 'Kecepatan panjat +8% & pengisian Ultimate +15% lebih cepat.',
+        color: '#A855F7',
+        climbSpeedMult: 1.08,
+        energyGainMult: 1.15,
+    },
+};
+function getCharacterTrait(avatarId) {
+    if (!avatarId)
+        return exports.CHARACTER_TRAITS.default;
+    const aliasMap = {
+        'climber-red': 'budi',
+        'climber-yellow': 'ujang',
+        'climber-blue': 'rara',
+        'climber-green': 'koko',
+        'climber-orange': 'jaya',
+        'climber-purple': 'siti',
+    };
+    const key = aliasMap[avatarId] || avatarId;
+    return exports.CHARACTER_TRAITS[key] || exports.CHARACTER_TRAITS.default;
+}
 exports.SKILL_DEFINITIONS = {
     iron_grip: {
         type: 'iron_grip',
-        name: 'Iron Grip',
-        description: 'Immunity to slipping and boosts grip strength by 50% for 5s.',
-        cooldownSeconds: 15,
+        name: 'Lem Aibon',
+        description: 'Anti-licin 5 detik + 1 Perisai Jebakan (serap Kulit Pisang jadi +15 Energy & +10 Stamina).',
+        cooldownSeconds: 14,
         durationSeconds: 5,
         icon: 'Shield',
         keybind: 'Q'
     },
     super_climb: {
         type: 'super_climb',
-        name: 'Super Climb',
-        description: 'Doubles climbing speed for 4s, but consumes 1.5x stamina.',
-        cooldownSeconds: 20,
-        durationSeconds: 4,
+        name: 'Gaspol Pedas',
+        description: 'Kecepatan panjat 2.2x selama 4.5 detik & senggol keseimbangan lawan terdekat!',
+        cooldownSeconds: 18,
+        durationSeconds: 4.5,
         icon: 'Zap',
         keybind: 'E'
     },
     recovery: {
         type: 'recovery',
-        name: 'Quick Recovery',
-        description: 'Instantly restores +30 Stamina and cleanses stun / daze.',
-        cooldownSeconds: 25,
-        durationSeconds: 0,
+        name: 'Kopi Tubruk',
+        description: 'Hapus pusing seketika, pulihkan +40 Stamina & regen ekstra selama 2.5 detik.',
+        cooldownSeconds: 22,
+        durationSeconds: 2.5,
         icon: 'RefreshCw',
         keybind: 'Space'
     },
     banana_trap: {
         type: 'banana_trap',
-        name: 'Banana Trap',
-        description: 'Drops a slippery peel behind you. Opponents touching it slip down 10%.',
-        cooldownSeconds: 25,
-        durationSeconds: 15, // Trap stays on pole for 15s
+        name: 'Jebakan Pisang',
+        description: 'Taruh kulit pisang + oli! Lawan yang lewat kepeleset -12% & kamu dapat +12 Energy.',
+        cooldownSeconds: 20,
+        durationSeconds: 18,
         icon: 'AlertTriangle',
-        keybind: 'Q'
+        keybind: '1'
     },
     wind_boost: {
         type: 'wind_boost',
-        name: 'Wind Boost',
-        description: 'A sudden tropical updraft pushes you up +12% height immediately.',
-        cooldownSeconds: 30,
-        durationSeconds: 1,
+        name: 'Petasan Roket',
+        description: 'Meluncur +14% tinggi, kebal jebakan 1.5 detik & tiup keseimbangan lawan sekitar!',
+        cooldownSeconds: 26,
+        durationSeconds: 1.5,
         icon: 'Wind',
-        keybind: 'E'
+        keybind: '2'
     },
     legendary_climber: {
         type: 'legendary_climber',
-        name: 'Legendary Climber',
-        description: 'Ultimate power: Maximum grip, perfect balance, and +80% climb speed for 6s.',
-        cooldownSeconds: 40,
-        durationSeconds: 6,
+        name: 'Raja 17-an',
+        description: 'ULTIMATE: Stamina penuh, kebal jebakan & angin, +90% speed selama 6.5 detik!',
+        cooldownSeconds: 36,
+        durationSeconds: 6.5,
         energyCost: 100,
         isUltimate: true,
         icon: 'Crown',
