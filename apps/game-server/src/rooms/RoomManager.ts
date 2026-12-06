@@ -177,13 +177,20 @@ export class RoomManager {
     return { room, playerId };
   }
 
+  private hasHumanPlayers(room: Room): boolean {
+    for (const p of room.players.values()) {
+      if (!p.isBot && !String(p.id).startsWith('bot_')) return true;
+    }
+    return false;
+  }
+
   // Grace period before deleting empty rooms (45 seconds) so browser page navigation/refresh doesn't destroy the room
   private scheduleRoomCleanup(roomId: string): void {
     if (this.emptyRoomTimeouts.has(roomId)) return;
 
     const timeout = setTimeout(() => {
       const room = this.roomsById.get(roomId);
-      if (room && room.players.size === 0) {
+      if (room && (room.players.size === 0 || !this.hasHumanPlayers(room))) {
         this.deleteRoom(roomId);
       }
       this.emptyRoomTimeouts.delete(roomId);
@@ -220,13 +227,23 @@ export class RoomManager {
 
   public listPublicRooms(): PublicRoomSummary[] {
     const rooms: PublicRoomSummary[] = [];
+    const abandonedRoomIds: string[] = [];
+
     this.roomsById.forEach((room) => {
       if (room.settings.isPrivate) return;
       if (room.status !== 'lobby') return;
       if (room.players.size === 0) return;
 
       const playerArr = Array.from(room.players.values());
-      const host = playerArr.find((p) => p.isHost || p.id === room.hostId);
+      const humanPlayers = playerArr.filter((p) => !p.isBot && !String(p.id).startsWith('bot_'));
+      if (humanPlayers.length === 0) {
+        // Abandoned bot-only room: never expose in public room list and purge it
+        abandonedRoomIds.push(room.id);
+        return;
+      }
+
+      const host =
+        humanPlayers.find((p) => p.isHost || p.id === room.hostId) || humanPlayers[0];
 
       rooms.push({
         code: room.code,
@@ -241,11 +258,13 @@ export class RoomManager {
           nickname: p.nickname,
           avatar: p.avatar,
           isHost: p.isHost,
-          isBot: p.isBot,
+          isBot: Boolean(p.isBot) || String(p.id).startsWith('bot_'),
         })),
         createdAt: room.createdAt,
       });
     });
+
+    abandonedRoomIds.forEach((id) => this.deleteRoom(id));
 
     rooms.sort((a, b) => b.createdAt - a.createdAt);
     return rooms.slice(0, 30);

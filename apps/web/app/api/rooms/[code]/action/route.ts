@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dbQuery, safeDbQuery, ensureAuxTables } from '../../../../../lib/db';
-import { getRoomByCode, saveMemoryRoom, RoomEntry } from '../../../../../lib/room-service';
+import { getRoomByCode, saveMemoryRoom, deleteMemoryRoom, RoomEntry } from '../../../../../lib/room-service';
 import {
   createInitialGameState,
   processLudoAction,
@@ -944,16 +944,49 @@ export async function POST(
           ? removeMonopolyPlayer(room, gameState, targetId)
           : gameState;
         room.players = room.players.filter((p) => p.id !== targetId);
+        const remainingHumansAfterKick = room.players.filter(
+          (p) => !p.isBot && !String(p.id).startsWith('bot_')
+        );
+
+        if (remainingHumansAfterKick.length === 0) {
+          room.players = [];
+          deleteMemoryRoom(code, room.id);
+          await Promise.all([
+            safeDbQuery('DELETE FROM gh_rooms WHERE code = ?', [code]),
+            safeDbQuery('DELETE FROM gh_players WHERE room_code = ?', [code]),
+            safeDbQuery('DELETE FROM gh_emotes WHERE room_code = ?', [code]),
+            safeDbQuery('DELETE FROM gh_chats WHERE room_code = ?', [code]),
+            safeDbQuery('DELETE FROM gh_vote_kicks WHERE room_code = ?', [code]),
+          ]);
+          return NextResponse.json({
+            success: true,
+            kicked: true,
+            room,
+            deleted: true,
+            gameState: isUno ? sanitizeUnoForClient(updatedState, playerId) : updatedState,
+          });
+        }
+
+        if (room.hostId === targetId) {
+          const nextHumanHost = remainingHumansAfterKick[0];
+          room.players.forEach((p) => {
+            p.isHost = p.id === nextHumanHost.id;
+          });
+          room.hostId = nextHumanHost.id;
+          nextHumanHost.isReady = true;
+        }
+
         const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
         roomData.gameState = updatedState;
         roomData.activeVoteKick = null;
         saveMemoryRoom(room, updatedState, roomData.gameResults, null, roomData.chatMessages, nextUpdatedAt);
         await Promise.all([
           safeDbQuery('DELETE FROM gh_players WHERE id = ? AND room_code = ?', [targetId, code]),
+          safeDbQuery('UPDATE gh_players SET is_host = 1, is_ready = 1 WHERE id = ? AND room_code = ?', [room.hostId, code]),
           safeDbQuery('DELETE FROM gh_vote_kicks WHERE room_code = ?', [code]),
           updatedState
-            ? safeDbQuery('UPDATE gh_rooms SET game_state_json = ?, updated_at = ? WHERE code = ?', [JSON.stringify(updatedState), nextUpdatedAt, code])
-            : safeDbQuery('UPDATE gh_rooms SET updated_at = ? WHERE code = ?', [nextUpdatedAt, code]),
+            ? safeDbQuery('UPDATE gh_rooms SET host_id = ?, game_state_json = ?, updated_at = ? WHERE code = ?', [room.hostId, JSON.stringify(updatedState), nextUpdatedAt, code])
+            : safeDbQuery('UPDATE gh_rooms SET host_id = ?, updated_at = ? WHERE code = ?', [room.hostId, nextUpdatedAt, code]),
         ]);
         return NextResponse.json({
           success: true,
@@ -988,9 +1021,14 @@ export async function POST(
     // 6. LEAVE ACTION
     if (action === 'leave') {
       room.players = room.players.filter((p) => p.id !== playerId);
+      const remainingHumans = room.players.filter(
+        (p) => !p.isBot && !String(p.id).startsWith('bot_')
+      );
 
-      if (room.players.length === 0) {
-        saveMemoryRoom(room, null, null, null, []);
+      // Delete the room completely if empty or if only AI bots remain
+      if (room.players.length === 0 || remainingHumans.length === 0) {
+        room.players = [];
+        deleteMemoryRoom(code, room.id);
         await Promise.all([
           safeDbQuery('DELETE FROM gh_rooms WHERE code = ?', [code]),
           safeDbQuery('DELETE FROM gh_players WHERE room_code = ?', [code]),
@@ -999,8 +1037,11 @@ export async function POST(
           safeDbQuery('DELETE FROM gh_vote_kicks WHERE room_code = ?', [code]),
         ]);
       } else {
-        if (room.hostId === playerId) {
-          const nextHuman = room.players.find((p) => !p.isBot) || room.players[0];
+        if (room.hostId === playerId || !remainingHumans.some((p) => p.id === room.hostId)) {
+          const nextHuman = remainingHumans[0];
+          room.players.forEach((p) => {
+            p.isHost = p.id === nextHuman.id;
+          });
           room.hostId = nextHuman.id;
           nextHuman.isHost = true;
           nextHuman.isReady = true;
@@ -1011,7 +1052,7 @@ export async function POST(
         saveMemoryRoom(room, nextGameState, roomData.gameResults, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
         await Promise.all([
           safeDbQuery('DELETE FROM gh_players WHERE id = ? AND room_code = ?', [playerId, code]),
-          safeDbQuery('UPDATE gh_players SET is_host = 1, is_ready = 1 WHERE id = ? AND room_code = ?', [room.hostId, code]),
+          safeDbQuery('UPDATE gh_players SET is_host = (id = ?), is_ready = IF(id = ?, 1, is_ready) WHERE room_code = ?', [room.hostId, room.hostId, code]),
           nextGameState
             ? safeDbQuery('UPDATE gh_rooms SET host_id = ?, game_state_json = ?, updated_at = ? WHERE code = ?', [room.hostId, JSON.stringify(nextGameState), nextUpdatedAt, code])
             : safeDbQuery('UPDATE gh_rooms SET host_id = ?, updated_at = ? WHERE code = ?', [room.hostId, nextUpdatedAt, code]),

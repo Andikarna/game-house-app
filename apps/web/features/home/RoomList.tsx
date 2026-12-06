@@ -35,6 +35,7 @@ const GAME_MODE_LABELS: Record<string, string> = {
   'uno-classic': 'UNO Klasik',
   'uno-stack': 'UNO Stack',
   'uno-chaos': 'UNO Chaos',
+  'uno-tag-team': 'UNO Tag Tim',
   'monopoli-klasik': 'Monopoli Klasik',
   'monopoli-cepat': 'Monopoli Cepat',
   'snake-classic': 'Ular Tangga Klasik',
@@ -113,14 +114,19 @@ export const RoomList: React.FC<RoomListProps> = ({
 
       const [apiData, standaloneData] = await Promise.all([apiPromise, standalonePromise]);
 
+      const isBotOnlyRoom = (r: PublicRoomSummary): boolean => {
+        if (!Array.isArray(r.playersPreview) || r.playersPreview.length === 0) return false;
+        return r.playersPreview.every((p) => Boolean(p.isBot));
+      };
+
       if (apiData?.success && Array.isArray(apiData.rooms)) {
         for (const r of apiData.rooms as PublicRoomSummary[]) {
-          if (r?.code) merged.set(r.code, r);
+          if (r?.code && !isBotOnlyRoom(r)) merged.set(r.code, r);
         }
       }
       if (standaloneData?.success && Array.isArray(standaloneData.rooms)) {
         for (const r of standaloneData.rooms as PublicRoomSummary[]) {
-          if (r?.code && !merged.has(r.code)) merged.set(r.code, r);
+          if (r?.code && !merged.has(r.code) && !isBotOnlyRoom(r)) merged.set(r.code, r);
         }
       }
 

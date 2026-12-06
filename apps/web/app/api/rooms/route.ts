@@ -37,17 +37,26 @@ export async function GET() {
          r.updated_at AS updatedAt,
          (SELECT COUNT(*) FROM gh_players p
             WHERE p.room_code = r.code) AS playerCount,
-         (SELECT p2.nickname FROM gh_players p2
-            WHERE p2.room_code = r.code AND p2.is_host = 1 LIMIT 1) AS hostNickname
+         COALESCE(
+           (SELECT p2.nickname FROM gh_players p2
+              WHERE p2.room_code = r.code AND p2.is_host = 1 AND p2.id NOT LIKE 'bot\\_%' LIMIT 1),
+           (SELECT p2b.nickname FROM gh_players p2b
+              WHERE p2b.room_code = r.code AND p2b.id NOT LIKE 'bot\\_%' ORDER BY p2b.joined_at ASC LIMIT 1)
+         ) AS hostNickname
        FROM gh_rooms r
        WHERE r.status = 'lobby'
          AND r.is_private = 0
-         AND EXISTS (SELECT 1 FROM gh_players p3 WHERE p3.room_code = r.code)
+         AND EXISTS (
+           SELECT 1 FROM gh_players p3
+           WHERE p3.room_code = r.code
+             AND p3.id NOT LIKE 'bot\\_%'
+         )
          AND (
                r.updated_at > ?
                OR EXISTS (
                  SELECT 1 FROM gh_players p4
                  WHERE p4.room_code = r.code
+                   AND p4.id NOT LIKE 'bot\\_%'
                    AND p4.last_seen_at > ?
                )
              )
@@ -60,7 +69,7 @@ export async function GET() {
       const codes = rows.map((r) => String(r.code));
       const placeholders = codes.map(() => '?').join(',');
       const [playerRows] = await safeDbQuery<any[]>(
-        `SELECT room_code, nickname, avatar, is_host, is_bot
+        `SELECT id, room_code, nickname, avatar, is_host
          FROM gh_players
          WHERE room_code IN (${placeholders})
          ORDER BY joined_at ASC`,
@@ -68,16 +77,21 @@ export async function GET() {
       );
 
       const playersByRoom = new Map<string, PublicRoomSummary['playersPreview']>();
+      const humanCountByRoom = new Map<string, number>();
       if (Array.isArray(playerRows)) {
         for (const p of playerRows) {
           const rCode = String(p.room_code);
+          const isBotPlayer = String(p.id || '').startsWith('bot_');
+          if (!isBotPlayer) {
+            humanCountByRoom.set(rCode, (humanCountByRoom.get(rCode) || 0) + 1);
+          }
           const list = playersByRoom.get(rCode) || [];
           if (list.length < 5) {
             list.push({
               nickname: String(p.nickname || 'Player'),
               avatar: normalizeAvatarId(p.avatar) as AvatarId,
               isHost: Boolean(p.is_host),
-              isBot: Boolean(p.is_bot),
+              isBot: isBotPlayer,
             });
             playersByRoom.set(rCode, list);
           }
@@ -86,8 +100,9 @@ export async function GET() {
 
       for (const r of rows) {
         const playerCount = Number(r.playerCount || 0);
-        if (playerCount <= 0) continue;
         const code = String(r.code);
+        const humanCount = humanCountByRoom.get(code) ?? 0;
+        if (playerCount <= 0 || humanCount <= 0) continue;
         seenCodes.add(code);
         rooms.push({
           code,
@@ -124,6 +139,13 @@ export async function GET() {
         if (data?.success && Array.isArray(data.rooms)) {
           for (const r of data.rooms as PublicRoomSummary[]) {
             if (!r?.code || seenCodes.has(r.code)) continue;
+            if (
+              Array.isArray(r.playersPreview) &&
+              r.playersPreview.length > 0 &&
+              r.playersPreview.every((p) => Boolean(p.isBot))
+            ) {
+              continue;
+            }
             seenCodes.add(r.code);
             rooms.push(r);
           }
@@ -174,18 +196,36 @@ export async function GET() {
     });
   }
 
-  // Fire-and-forget cleanup of abandoned lobby rooms
+  // Fire-and-forget cleanup of abandoned or bot-only lobby rooms
   safeDbQuery(
     `DELETE r FROM gh_rooms r
      WHERE r.status = 'lobby'
-       AND r.updated_at < ?
-       AND NOT EXISTS (
-         SELECT 1 FROM gh_players p
-         WHERE p.room_code = r.code
-           AND p.last_seen_at > ?
+       AND (
+         NOT EXISTS (
+           SELECT 1 FROM gh_players p
+           WHERE p.room_code = r.code
+             AND p.id NOT LIKE 'bot\\_%'
+         )
+         OR (
+           r.updated_at < ?
+           AND NOT EXISTS (
+             SELECT 1 FROM gh_players p
+             WHERE p.room_code = r.code
+               AND p.id NOT LIKE 'bot\\_%'
+               AND p.last_seen_at > ?
+           )
+         )
        )`,
     [staleCutoff, heartbeatCutoff]
-  ).catch(() => {});
+  )
+    .then(() =>
+      safeDbQuery(
+        `DELETE p FROM gh_players p
+         LEFT JOIN gh_rooms r ON r.code = p.room_code
+         WHERE r.code IS NULL`
+      )
+    )
+    .catch(() => {});
 
   rooms.sort((a, b) => b.createdAt - a.createdAt);
 

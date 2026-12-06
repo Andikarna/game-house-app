@@ -227,9 +227,12 @@ export class Room {
     }
 
     let newHostId: string | undefined;
+    const isHumanPlayer = (p: Player) => !p.isBot && !String(p.id).startsWith('bot_');
+    const remainingHumans = Array.from(this.players.values()).filter(isHumanPlayer);
 
-    // Check if room is empty
-    if (this.players.size === 0) {
+    // Delete / archive the room whenever zero human players remain (never keep bot-only rooms alive)
+    if (this.players.size === 0 || remainingHumans.length === 0) {
+      this.players.clear();
       this.cleanup();
       if (this.onRoomEmptyCallback) {
         this.onRoomEmptyCallback(this.id);
@@ -237,12 +240,13 @@ export class Room {
       return { wasHost, roomEmpty: true };
     }
 
-    // Host migration
-    if (wasHost) {
-      // Pick the next connected player, or oldest joined player
-      const remainingPlayers = Array.from(this.players.values());
-      const nextHost = remainingPlayers.find(p => p.isConnected) || remainingPlayers[0];
+    // Host migration (only migrate to a real human player, never to an AI bot)
+    if (wasHost || !remainingHumans.some((p) => p.id === this.hostId)) {
+      const nextHost = remainingHumans.find((p) => p.isConnected) || remainingHumans[0];
       if (nextHost) {
+        this.players.forEach((p) => {
+          p.isHost = p.id === nextHost.id;
+        });
         nextHost.isHost = true;
         nextHost.isReady = true;
         this.hostId = nextHost.id;
