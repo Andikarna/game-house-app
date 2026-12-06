@@ -197,6 +197,32 @@ export const MonopolyView: React.FC = () => {
   );
   const showCenterDebt = Boolean(isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !effectiveAnimBusy);
   const showCenterTurnEnd = Boolean(isMyTurn && monoState.phase === 'turn_end' && !effectiveAnimBusy);
+  const turnEndTile =
+    showCenterTurnEnd && myPlayer?.hasPassedStart && !myPlayer.inJail
+      ? MONOPOLY_BOARD_TILES[myPlayer.position]
+      : null;
+  const turnEndProp = turnEndTile ? monoState.properties[turnEndTile.index] : null;
+  const canTurnEndBuildHouse = Boolean(
+    turnEndTile?.type === 'property' &&
+      turnEndTile.houseCost &&
+      turnEndProp?.ownerId === playerId &&
+      !turnEndProp.isMortgaged &&
+      turnEndProp.houses < 4 &&
+      myPlayer &&
+      myPlayer.cash >= turnEndTile.houseCost &&
+      monoState.availableHouses > 0
+  );
+  const canTurnEndUpgradeHotel = Boolean(
+    turnEndTile?.type === 'property' &&
+      turnEndTile.houseCost &&
+      turnEndProp?.ownerId === playerId &&
+      !turnEndProp.isMortgaged &&
+      turnEndProp.houses === 4 &&
+      !monoState.builtTilesThisTurn?.includes(turnEndTile.index) &&
+      myPlayer &&
+      myPlayer.cash >= turnEndTile.houseCost &&
+      monoState.availableHotels > 0
+  );
   const hasBlockingDecisionCard =
     showCenterBuy ||
     showCenterBuild ||
@@ -299,8 +325,27 @@ export const MonopolyView: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="w-full flex items-center gap-2 mt-1"
+                className="w-full flex flex-wrap items-center gap-1.5 mt-1"
               >
+                {(canTurnEndBuildHouse || canTurnEndUpgradeHotel) && turnEndTile && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sendAction({
+                        action: canTurnEndUpgradeHotel ? 'upgrade-hotel' : 'build-house',
+                        tileIndex: turnEndTile.index,
+                      })
+                    }
+                    className={`w-full py-1.5 px-3 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      canTurnEndUpgradeHotel ? MONOPOLY_THEME.actions.warning : MONOPOLY_THEME.actions.purple
+                    }`}
+                  >
+                    <Hammer className="w-3.5 h-3.5" />
+                    {canTurnEndUpgradeHotel
+                      ? `🏨 Bangun Hotel di ${turnEndTile.shortName} (${formatRupiah(turnEndTile.houseCost || 0, true)})`
+                      : `🏠 +1 Rumah di ${turnEndTile.shortName} (${formatRupiah(turnEndTile.houseCost || 0, true)})`}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setIsPortfolioOpen(true)}

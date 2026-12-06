@@ -26,6 +26,29 @@ interface MonopolyTileInspectorProps {
   onAction: (payload: any) => void;
 }
 
+function canBuildOnLandedTile(
+  gameState: MonopolyGameState,
+  myPlayerId: string,
+  tileIndex: number
+): boolean {
+  const myPlayer = gameState.players[myPlayerId];
+  if (!myPlayer || !myPlayer.hasPassedStart || myPlayer.position !== tileIndex) {
+    return false;
+  }
+  if (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') {
+    return true;
+  }
+  return Boolean(
+    gameState.phase === 'roll' &&
+      !myPlayer.inJail &&
+      gameState.pendingExtraRoll &&
+      gameState.lastMove &&
+      gameState.lastMove.playerId === myPlayerId &&
+      gameState.lastMove.toTile === tileIndex &&
+      gameState.lastMove.walkPath.length > 0
+  );
+}
+
 export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = ({
   tileIndex,
   gameState,
@@ -60,9 +83,7 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
   const canBuildHere = Boolean(
     isOwner &&
       isMyTurn &&
-      (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') &&
-      myPlayer?.hasPassedStart &&
-      myPlayer?.position === tileIndex
+      canBuildOnLandedTile(gameState, myPlayerId, tileIndex)
   );
 
   const canBuildHouse = Boolean(
@@ -705,9 +726,7 @@ export const MonopolyPortfolioModal: React.FC<MonopolyPortfolioModalProps> = ({
             const isOwnableWithBuild = Boolean(tile.type === 'property' && tile.houseCost);
             const canBuildHere = Boolean(
               isMyTurn &&
-                (gameState.phase === 'build_decision' || gameState.phase === 'turn_end') &&
-                myPlayer?.hasPassedStart &&
-                myPlayer?.position === prop.tileIndex
+                canBuildOnLandedTile(gameState, myPlayerId, prop.tileIndex)
             );
             const canBuildHouse = Boolean(
               canBuildHere &&

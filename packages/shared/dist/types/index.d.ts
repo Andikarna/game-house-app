@@ -590,6 +590,7 @@ export interface MonopolyDebtState {
     amount: number;
     reason: string;
     doublesPendingAfterPay: boolean;
+    rentTileIndex?: number | null;
 }
 export interface MonopolyMoveEvent {
     seq: number;
