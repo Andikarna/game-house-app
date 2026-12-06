@@ -228,14 +228,14 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
       const focusHeight = myInterp ? myInterp.height : 0;
       const focusBalance = myInterp ? myInterp.balance : 0;
 
-      // Pole dimensions in 3D canvas world
-      const poleTotalHeightPx = height * 2.8;
+      // Pole dimensions in 3D canvas world (3x epic marathon track!)
+      const poleTotalHeightPx = height * 8.4;
       const groundY = height - 90;
       const poleTopY = groundY - poleTotalHeightPx;
 
       // Vertical focus position follows the climber's altitude
       const verticalFocusPx = (focusHeight / 100) * (poleTotalHeightPx - 200);
-      camera.targetY = Math.max(0, Math.min(poleTotalHeightPx - height + 120, verticalFocusPx));
+      camera.targetY = Math.max(0, Math.min(poleTotalHeightPx - height + 160, verticalFocusPx));
       camera.y += (camera.targetY - camera.y) * 0.12;
 
       // 3D Player-Centric POV Orbit Angle:
@@ -1004,6 +1004,32 @@ function draw3DCylindricalPole(
       ctx.fill();
     }
   }
+
+  // Height Milestone Ribbons along the 3x Marathon Pole (25%, 50%, 75%, 90%)
+  const milestones = [
+    { pct: 0.25, label: '25%', color: '#287BFA' },
+    { pct: 0.5, label: '50% TENGAH!', color: '#20B981' },
+    { pct: 0.75, label: '75% DIKIT LAGI!', color: '#FF8A26' },
+    { pct: 0.9, label: '90% PUNCAK!', color: '#FF6B9A' },
+  ];
+  milestones.forEach(m => {
+    const my = groundY - poleHeight * m.pct;
+    ctx.save();
+    ctx.fillStyle = m.color;
+    ctx.fillRect(poleX - radius - 2, my - 4, radius * 2 + 4, 8);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.roundRect(poleX + radius + 8, my - 10, 82, 20, 10);
+    ctx.fill();
+    ctx.strokeStyle = m.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = '900 9px sans-serif';
+    ctx.fillStyle = '#26324A';
+    ctx.textAlign = 'center';
+    ctx.fillText(m.label, poleX + radius + 49, my + 3);
+    ctx.restore();
+  });
 }
 
 // =========================================================================

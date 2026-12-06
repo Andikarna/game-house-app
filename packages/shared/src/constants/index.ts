@@ -565,14 +565,14 @@ export const SKILL_DEFINITIONS: Record<SkillType, SkillDefinition> = {
 };
 
 export const PHYSICS_CONFIG = {
-  baseClimbSpeed: 4.5, // % height per second at full stamina
-  baseDescendSpeed: 8.0, // % height per second
-  staminaDepletionClimb: 7.0, // stamina units per second while climbing
-  staminaRegenIdle: 6.0, // stamina units per second while staying still
+  baseClimbSpeed: 2.1, // % height per second at full stamina (epic 3x track)
+  baseDescendSpeed: 4.5, // % height per second
+  staminaDepletionClimb: 6.0, // stamina units per second while climbing
+  staminaRegenIdle: 6.5, // stamina units per second while staying still
   balanceDriftBase: 12.0, // balance shifts left or right naturally
   balanceRecoverySpeed: 45.0, // balance adjustment speed with keys
   slipThreshold: 75.0, // balance > 75 or < -75 causes slipping
-  slipDropDistance: 12.0, // % height dropped on slip
+  slipDropDistance: 6.5, // % height dropped on slip
   stunDuration: 1.8, // seconds stunned after a slip
   energyGainRate: 3.5, // ultimate energy points per second of climbing
 };
