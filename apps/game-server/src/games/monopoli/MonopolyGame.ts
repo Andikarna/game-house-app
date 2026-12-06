@@ -28,7 +28,6 @@ import {
   formatRupiah,
 } from '@gamehouse/shared';
 import { GameModule } from '../../core/GameModule';
-import { Server as SocketIOServer } from 'socket.io';
 
 const TURN_DURATION_SECONDS = MONOPOLY_PLAYER_LIMITS.turnDurationSeconds;
 const AUCTION_DURATION_MS = MONOPOLY_PLAYER_LIMITS.auctionDurationSeconds * 1000;
@@ -52,7 +51,7 @@ export class MonopolyGame implements GameModule {
   public readonly availableModes: GameMode[] = ['monopoli-klasik', 'monopoli-cepat'];
 
   private roomId: string = '';
-  private io?: SocketIOServer | any;
+  private io?: any;
   private settings!: RoomSettings;
 
   private players: Map<string, MonopolyPlayerState> = new Map();
@@ -117,7 +116,7 @@ export class MonopolyGame implements GameModule {
     roomId: string,
     players: Player[],
     settings: RoomSettings,
-    io?: SocketIOServer | any
+    io?: any
   ): void {
     this.roomId = roomId;
     this.settings = settings;
