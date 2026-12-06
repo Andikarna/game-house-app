@@ -24,9 +24,8 @@ export type GameAvailabilityStatus = 'playable' | 'maintenance' | 'coming-soon';
 
 export const GAME_AVAILABILITY: Record<GameId, { status: GameAvailabilityStatus; label: string; reason?: string }> = {
   'panjat-pinang': {
-    status: 'maintenance',
-    label: 'Maintenance',
-    reason: 'Game Panjat Pinang sedang dalam pemeliharaan (Maintenance).',
+    status: 'playable',
+    label: 'Siap Dimainkan',
   },
   'ludo': {
     status: 'playable',

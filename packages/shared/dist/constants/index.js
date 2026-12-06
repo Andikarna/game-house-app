@@ -10,9 +10,8 @@ exports.getCharacterTrait = getCharacterTrait;
 exports.formatRupiah = formatRupiah;
 exports.GAME_AVAILABILITY = {
     'panjat-pinang': {
-        status: 'maintenance',
-        label: 'Maintenance',
-        reason: 'Game Panjat Pinang sedang dalam pemeliharaan (Maintenance).',
+        status: 'playable',
+        label: 'Siap Dimainkan',
     },
     'ludo': {
         status: 'playable',
