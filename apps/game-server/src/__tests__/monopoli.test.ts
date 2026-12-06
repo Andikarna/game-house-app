@@ -457,6 +457,96 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(finalState.rankings[0].playerId, 'p2');
   });
 
+  it('should allow building houses after passing START, leaving jail, and acquiring property even with sibling mortgage or doubles roll', () => {
+    const players = [1, 2, 3, 4].map((i) => makePlayer(`p${i}`, i));
+    const game = new MonopolyGame();
+    game.initialize('r-jail-takeover', players, baseSettings, mockIo);
+
+    // Case 1: p1 has passed START, owns mortgaged Blok M (1), left jail, took over Pasar Baru (3, same group) -> can still build house on Pasar Baru!
+    const st = game.getState();
+    st.players['p1'].hasPassedStart = true;
+    st.players['p1'].inJail = false;
+    st.players['p1'].position = 3;
+    st.players['p1'].cash = 500_000;
+    st.properties[1].ownerId = 'p1';
+    st.properties[1].isMortgaged = true; // sibling in same brown group is mortgaged!
+    st.properties[3].ownerId = 'p2';
+    st.properties[3].houses = 0;
+    st.phase = 'takeover_decision';
+    st.pendingTileIndex = 3;
+    st.takeoverCost = 60_000;
+    game.restoreState(st);
+
+    game.handleInput('p1', { action: 'acquire-property' });
+    assert.strictEqual(game.getState().properties[3].ownerId, 'p1');
+    assert.strictEqual(game.getState().phase, 'build_decision');
+
+    game.handleInput('p1', { action: 'build-house', tileIndex: 3 });
+    assert.strictEqual(game.getState().properties[3].houses, 1);
+
+    // Case 2: p1 rolled doubles (pendingExtraRoll = true), took over Kemang (6), skipped build -> phase returns to 'roll', still can build on landed tile 6!
+    const st2 = game.getState();
+    st2.players['p1'].hasPassedStart = true;
+    st2.players['p1'].inJail = false;
+    st2.players['p1'].position = 6;
+    st2.players['p1'].cash = 200_000;
+    st2.properties[6].ownerId = 'p2';
+    st2.properties[6].houses = 0;
+    st2.phase = 'takeover_decision';
+    st2.pendingTileIndex = 6;
+    st2.takeoverCost = 100_000;
+    st2.pendingExtraRoll = true;
+    st2.lastMove = {
+      seq: 5,
+      playerId: 'p1',
+      dice: [3, 3],
+      total: 6,
+      isDouble: true,
+      fromTile: 0,
+      toTile: 6,
+      walkPath: [1, 2, 3, 4, 5, 6],
+      passedGo: false,
+      sentToJail: false,
+      summary: 'test doubles',
+    };
+    game.restoreState(st2);
+
+    game.handleInput('p1', { action: 'acquire-property' });
+    assert.strictEqual(game.getState().phase, 'build_decision');
+    game.handleInput('p1', { action: 'skip-build' });
+    assert.strictEqual(game.getState().phase, 'roll');
+
+    game.handleInput('p1', { action: 'build-house', tileIndex: 6 });
+    assert.strictEqual(game.getState().properties[6].houses, 1);
+
+    // Case 3: Paying rent debt in debt_resolution preserves rentTileIndex so player can still acquire & build if cash allows
+    const st3 = game.getState();
+    st3.players['p1'].hasPassedStart = true;
+    st3.players['p1'].position = 9;
+    st3.players['p1'].cash = 200_000;
+    st3.properties[9].ownerId = 'p2';
+    st3.properties[9].houses = 0;
+    st3.phase = 'debt_resolution';
+    st3.pendingExtraRoll = false;
+    st3.debt = {
+      debtorId: 'p1',
+      creditorId: 'p2',
+      amount: 10_000,
+      reason: 'Sewa Menteng',
+      doublesPendingAfterPay: false,
+      rentTileIndex: 9,
+    };
+    game.restoreState(st3);
+
+    game.handleInput('p1', { action: 'pay-debt' });
+    assert.strictEqual(game.getState().phase, 'takeover_decision');
+    game.handleInput('p1', { action: 'acquire-property' });
+    assert.strictEqual(game.getState().properties[9].ownerId, 'p1');
+    assert.strictEqual(game.getState().phase, 'build_decision');
+    game.handleInput('p1', { action: 'build-house', tileIndex: 9 });
+    assert.strictEqual(game.getState().properties[9].houses, 1);
+  });
+
   it('should complete a full 6-bot automated Monopoly simulation until winner is crowned', () => {
     const bots = [1, 2, 3, 4, 5, 6].map((i) => makePlayer(`bot${i}`, i, true));
     const game = new MonopolyGame();
