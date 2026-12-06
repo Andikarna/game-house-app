@@ -877,7 +877,7 @@ export const LobbyView: React.FC = () => {
             )}
 
             {/* Duration Selector */}
-            {isHost && (
+            {isHost && !isPanjatPinang && (
               <div>
                 <label className="text-xs font-extrabold uppercase text-[#566582] mb-2 block">
                   Batas Waktu

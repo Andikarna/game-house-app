@@ -196,14 +196,15 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
           };
         } else {
           const current = interpolatedClimbers.current[pId];
-          current.height += (climber.height - current.height) * 0.22;
-          current.balance += (climber.balance - current.balance) * 0.22;
+          // Silky-smooth interpolation for climbs, drops, and Wind Boosts
+          current.height += (climber.height - current.height) * 0.14;
+          current.balance += (climber.balance - current.balance) * 0.16;
 
-          // Advance climbing limb stroke cycle when moving up
+          // Smooth climbing limb stroke cycle when moving up
           if (climber.isClimbing) {
-            current.climbCycle += 0.28;
+            current.climbCycle += 0.22;
           } else if (climber.isSlipping) {
-            current.climbCycle += 0.6;
+            current.climbCycle += 0.35;
             // Spawn grease/oil splatter particles
             if (Math.random() < 0.4) {
               greaseParticles.current.push({
@@ -1082,24 +1083,25 @@ function drawRealisticClimber(
   // Breathing / exhaustion panting motion when stunned
   const pantOffset = isStunned ? Math.sin(time * 8) * 3 : 0;
 
-  // Slipping jitter & Dynamic Movement Squash/Stretch + Balance Sway Tilt
-  const slipShakeX = isSlipping ? (Math.random() - 0.5) * 6 : 0;
-  const slipShakeY = isSlipping ? Math.random() * 8 : 0;
+  // Smooth sine-wave slipping wobble (no random frame jitter!)
+  const slipShakeX = isSlipping ? Math.sin(time * 24) * 3.5 : 0;
+  const slipShakeY = isSlipping ? Math.cos(time * 18) * 2.5 : 0;
   ctx.translate(slipShakeX, slipShakeY);
 
-  // Juicy bouncy squash & stretch when climbing, jumping on finish, or tumbling on slip!
+  // Smooth, fluid body tilt for balance, climbing rock, dizzy stun, and victory
+  const climbRock = isClimbing ? Math.sin(cycle) * 0.055 : 0;
   const swayTilt = isStunned
-    ? Math.sin(time * 16) * 0.22
+    ? Math.sin(time * 10) * 0.18
     : isFinished
-    ? Math.sin(time * 8) * 0.1
-    : (interp.balance / 100) * 0.18;
+    ? Math.sin(time * 7) * 0.08
+    : (interp.balance / 100) * 0.18 + climbRock;
   ctx.rotate(swayTilt);
 
   if (isClimbing) {
-    const stretch = 1 + Math.sin(cycle * 2) * 0.06;
+    const stretch = 1 + Math.sin(cycle * 2) * 0.045;
     ctx.scale(1 / stretch, stretch);
   } else if (isFinished) {
-    const bounceY = -Math.abs(Math.sin(time * 7)) * 12;
+    const bounceY = -Math.abs(Math.sin(time * 6)) * 10;
     ctx.translate(0, bounceY);
   }
 

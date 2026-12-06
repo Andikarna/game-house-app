@@ -54,11 +54,11 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
 
   return (
     <>
-      {/* Top Center: Timer, Mode Badge & Fullscreen Toggle */}
+      {/* Top Center: Mode Badge, Race Goal & Audio/Fullscreen Controls */}
       <div className="absolute top-[max(6px,env(safe-area-inset-top,6px))] sm:top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-3 bg-white/95 backdrop-blur-md px-3 sm:px-5 py-1.5 sm:py-2 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#C7D8F4] z-20 select-none max-w-[95%]">
-        <div className="flex items-center gap-1.5 sm:gap-2 text-[#26324A] font-black text-base sm:text-xl tracking-wider">
-          <Timer className="w-4 h-4 sm:w-5 sm:h-5 text-[#FF8A26]" />
-          <span>{formattedTime}</span>
+        <div className="flex items-center gap-1.5 text-[#26324A] font-black text-xs sm:text-sm tracking-wide">
+          <span>🏁</span>
+          <span className="text-[#FF8A26]">RACE TO 100%</span>
         </div>
 
         <div className="h-3 sm:h-4 w-px bg-[#D5E3FA]" />

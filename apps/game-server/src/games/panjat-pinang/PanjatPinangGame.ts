@@ -247,8 +247,11 @@ export class PanjatPinangGame implements GameModule {
   public update(deltaTime: number): void {
     if (this.finished) return;
 
-    // 1. Update Game Timer
-    this.state.timerSecondsRemaining = Math.max(0, this.state.timerSecondsRemaining - deltaTime);
+    // 1. Track elapsed time internally without time-out pressure (No Time Limit!)
+    const maxHeight = Math.max(0, ...Object.values(this.state.climbers).map(c => c.height));
+    const baseSlip = this.state.gameMode === 'survival-climb'
+      ? 1.0 + (maxHeight / 100) * 1.3
+      : 1.0;
 
     // Dynamic Arena Events ("Event Heboh 17-an")
     if (this.state.activeEvent && this.state.activeEvent.type !== 'none') {
@@ -275,10 +278,6 @@ export class PanjatPinangGame implements GameModule {
       }
     }
 
-    // In Survival Climb mode, increase slipperiness over time
-    const baseSlip = this.state.gameMode === 'survival-climb'
-      ? 1.0 + ((this.state.totalDurationSeconds - this.state.timerSecondsRemaining) / this.state.totalDurationSeconds) * 1.5
-      : 1.0;
     const eventSlipBonus = this.state.activeEvent?.type === 'oli_tumpah' ? 1.4 : 1.0;
     this.state.environmentSlipperiness = baseSlip * eventSlipBonus;
 
@@ -304,13 +303,37 @@ export class PanjatPinangGame implements GameModule {
 
     Object.values(this.state.climbers).forEach(climber => {
       const trait = this.getPlayerTrait(climber.playerId);
+      const input = this.playerInputs.get(climber.playerId) || {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        recovery: false,
+        timestamp: Date.now(),
+      };
+
+      // Strategic Skill Recharge Rules:
+      // 1. At base and not climbing (height <= 2 && !input.up): 3.5x super recharge!
+      // 2. Mode Keep (holding position on pole, !input.up && !input.down): 2.0x recharge!
+      // 3. Actively climbing: 0.7x recharge
+      const isAtBaseResting = climber.height <= 2 && !input.up && !climber.isStunned;
+      const isModeKeep = climber.height > 2 && !input.up && !input.down && !climber.isStunned;
+      const cooldownRate = isAtBaseResting ? 3.5 : isModeKeep ? 2.0 : 0.7;
 
       // Cooldown decrement
       (Object.keys(climber.skillCooldowns) as SkillType[]).forEach(sk => {
         if (climber.skillCooldowns[sk] > 0) {
-          climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime);
+          climber.skillCooldowns[sk] = Math.max(0, climber.skillCooldowns[sk] - deltaTime * cooldownRate);
         }
       });
+
+      // Recharge Ultimate energy when resting at base or in Mode Keep
+      const energyMultEarly = (trait.energyGainMult || 1.0) * (isCrowdCheer ? 1.5 : 1.0);
+      if (isAtBaseResting) {
+        climber.energy = Math.min(100, climber.energy + 4.5 * energyMultEarly * deltaTime);
+      } else if (isModeKeep) {
+        climber.energy = Math.min(100, climber.energy + 2.2 * energyMultEarly * deltaTime);
+      }
 
       // Active effects duration decrement
       climber.activeEffects = climber.activeEffects.filter(effect => {
@@ -330,9 +353,8 @@ export class PanjatPinangGame implements GameModule {
 
       // Check Stun state
       if (climber.isStunned) {
-        const input = this.playerInputs.get(climber.playerId);
         // Space mashing accelerates recovery
-        const recoveryMashing = input && input.recovery ? 2.5 : 1.0;
+        const recoveryMashing = input.recovery ? 2.5 : 1.0;
         climber.stunTimer -= deltaTime * recoveryMashing;
 
         if (climber.stunTimer <= 0) {
@@ -348,15 +370,6 @@ export class PanjatPinangGame implements GameModule {
         }
         return; // Stunned climbers cannot climb or balance
       }
-
-      const input = this.playerInputs.get(climber.playerId) || {
-        up: false,
-        down: false,
-        left: false,
-        right: false,
-        recovery: false,
-        timestamp: Date.now(),
-      };
 
       // Balance Mechanics
       if (hasIronGrip || hasLegendary) {
@@ -475,13 +488,9 @@ export class PanjatPinangGame implements GameModule {
       }
     });
 
-    // Check Win / Finish conditions
-    if (this.state.gameMode === 'classic-race' && firstWinnerId) {
+    // Check Win / Finish conditions (Pure Race to 100%, no time limit!)
+    if (firstWinnerId) {
       this.finish(firstWinnerId);
-    } else if (this.state.timerSecondsRemaining <= 0) {
-      // Time is up! Winner is highest climber
-      const highestClimber = Object.values(this.state.climbers).sort((a, b) => b.height - a.height)[0];
-      this.finish(highestClimber ? highestClimber.playerId : null);
     }
   }
 
