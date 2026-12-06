@@ -55,16 +55,16 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
   return (
     <>
       {/* Top Center: Timer, Mode Badge & Fullscreen Toggle */}
-      <div className="absolute top-[max(6px,env(safe-area-inset-top,6px))] sm:top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-3 bg-surface/90 backdrop-blur-md px-2.5 sm:px-5 py-1 sm:py-2 rounded-2xl border border-slate-700/60 shadow-xl z-20 select-none max-w-[95%]">
-        <div className="flex items-center gap-1.5 sm:gap-2 text-white font-black text-base sm:text-xl tracking-wider">
-          <Timer className="w-4 h-4 sm:w-5 sm:h-5 text-orange-400" />
+      <div className="absolute top-[max(6px,env(safe-area-inset-top,6px))] sm:top-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 sm:gap-3 bg-white/95 backdrop-blur-md px-3 sm:px-5 py-1.5 sm:py-2 rounded-2xl border-2 border-[#D5E3FA] shadow-[0_4px_0_0_#C7D8F4] z-20 select-none max-w-[95%]">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-[#26324A] font-black text-base sm:text-xl tracking-wider">
+          <Timer className="w-4 h-4 sm:w-5 sm:h-5 text-[#FF8A26]" />
           <span>{formattedTime}</span>
         </div>
 
-        <div className="h-3 sm:h-4 w-px bg-slate-700" />
+        <div className="h-3 sm:h-4 w-px bg-[#D5E3FA]" />
 
-        <div className="flex items-center gap-1 text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-300">
-          <Flame className="w-3.5 h-3.5 text-purple-400" />
+        <div className="flex items-center gap-1 text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#566582]">
+          <Flame className="w-3.5 h-3.5 text-[#A855F7]" />
           <span className="hidden sm:inline">{gameMode.replace('-', ' ')}</span>
           <span className="sm:hidden">{gameMode === 'classic-race' ? 'Race' : gameMode === 'survival-climb' ? 'Survival' : 'Skill'}</span>
         </div>
@@ -73,7 +73,7 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
         <button
           type="button"
           onClick={() => setShowMobileRankings(!showMobileRankings)}
-          className="md:hidden p-1 rounded-lg bg-surface-elevated text-amber-400 border border-slate-700 active:scale-95 flex items-center gap-1 text-[10px] font-bold"
+          className="md:hidden px-2 py-0.5 rounded-lg bg-[#FFF3E6] text-[#D46000] border border-[#FFD3AC] active:scale-95 flex items-center gap-1 text-[10px] font-black"
         >
           <Trophy className="w-3 h-3" />
           <span>Rank</span>
@@ -84,13 +84,13 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
         <button
           type="button"
           onClick={handleToggleAudio}
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-elevated active:scale-95 transition-colors"
+          className="p-1 rounded-lg text-[#566582] hover:text-[#26324A] hover:bg-[#EAF3FF] active:scale-95 transition-colors"
           title={isAudioMuted ? 'Nyalakan Musik (BGM)' : 'Matikan Musik (Mute)'}
         >
           {isAudioMuted ? (
-            <VolumeX className="w-3.5 h-3.5 text-rose-400" />
+            <VolumeX className="w-3.5 h-3.5 text-[#EF4444]" />
           ) : (
-            <Volume2 className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+            <Volume2 className="w-3.5 h-3.5 text-[#20B981] animate-pulse" />
           )}
         </button>
 
@@ -98,7 +98,7 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
         <button
           type="button"
           onClick={toggleFullscreen}
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-surface-elevated active:scale-95"
+          className="p-1 rounded-lg text-[#566582] hover:text-[#26324A] hover:bg-[#EAF3FF] active:scale-95"
           title="Toggle Fullscreen"
         >
           {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
@@ -106,9 +106,9 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
       </div>
 
       {/* Desktop Top Right: Live Leaderboard */}
-      <div className="absolute top-4 right-4 hidden md:flex flex-col gap-1.5 bg-surface/85 backdrop-blur-md p-3.5 rounded-2xl border border-slate-700/60 shadow-xl z-20 w-56 select-none">
-        <div className="flex items-center gap-2 pb-2 border-b border-slate-800 text-xs font-extrabold text-slate-300 uppercase tracking-wider">
-          <Trophy className="w-4 h-4 text-amber-400" />
+      <div className="absolute top-4 right-4 hidden md:flex flex-col gap-1.5 bg-white/95 backdrop-blur-md p-3.5 rounded-3xl border-2 border-[#D5E3FA] shadow-[0_6px_0_0_#C7D8F4] z-20 w-56 select-none">
+        <div className="flex items-center gap-2 pb-2 border-b border-[#EAF3FF] text-xs font-black text-[#26324A] uppercase tracking-wider">
+          <Trophy className="w-4 h-4 text-[#FF8A26]" />
           <span>Live Rankings</span>
         </div>
 
@@ -120,12 +120,12 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
             return (
               <div
                 key={climber.playerId}
-                className={`flex items-center justify-between text-xs py-1 px-2 rounded-lg ${
-                  isMe ? 'bg-indigo-600/30 text-white font-bold border border-indigo-500/50' : 'text-slate-300'
+                className={`flex items-center justify-between text-xs py-1 px-2 rounded-xl ${
+                  isMe ? 'bg-[#EAF3FF] text-[#1D64D8] font-black border border-[#B6CEF5]' : 'text-[#566582] font-bold'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <span className={`w-4 font-black ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}`}>
+                  <span className={`w-4 font-black ${idx === 0 ? 'text-[#FF8A26]' : 'text-[#7B8AA6]'}`}>
                     #{idx + 1}
                   </span>
                   <div
@@ -134,7 +134,7 @@ export const GameSpectatorHUD: React.FC<SpectatorHUDProps> = ({ gameState }) => 
                   />
                   <span className="truncate max-w-[90px]">{climber.nickname}</span>
                 </div>
-                <span className="font-extrabold text-orange-400">
+                <span className="font-black text-[#D46000]">
                   {Math.round(climber.height)}%
                 </span>
               </div>

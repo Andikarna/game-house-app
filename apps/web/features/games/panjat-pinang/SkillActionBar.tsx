@@ -29,7 +29,7 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
   };
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3 bg-surface/90 backdrop-blur-md px-3 sm:px-5 py-2.5 rounded-2xl border border-slate-700/60 shadow-2xl select-none max-w-full overflow-x-auto">
+    <div className="flex items-center gap-2 sm:gap-2.5 bg-white/95 backdrop-blur-md px-3 sm:px-4 py-2.5 rounded-3xl border-2 border-[#D5E3FA] shadow-[0_6px_0_0_#C7D8F4] select-none max-w-full overflow-x-auto">
       {skillsOrder.map(({ type, hotkey }) => {
         const def = SKILL_DEFINITIONS[type];
         const cdRemaining = climber.skillCooldowns[type] || 0;
@@ -46,33 +46,33 @@ export const SkillActionBar: React.FC<SkillBarProps> = ({ climber, onActivateSki
             disabled={isDisabled}
             onClick={() => onActivateSkill(type)}
             title={`${def.name}: ${def.description}`}
-            className={`relative flex flex-col items-center justify-center w-12 h-14 sm:w-14 sm:h-16 rounded-xl border transition-all duration-150 active:scale-90 cursor-pointer ${
+            className={`relative flex flex-col items-center justify-center w-13 h-15 sm:w-15 sm:h-16 px-1.5 py-1 rounded-2xl border-2 transition-all duration-150 active:translate-y-0.5 cursor-pointer ${
               isActive
-                ? 'bg-indigo-600/30 border-cyan-400 shadow-glow-cyan animate-pulse'
+                ? 'bg-[#EAF3FF] border-[#287BFA] shadow-[0_3px_0_0_#287BFA] animate-pulse'
                 : isUltimate && canUseUltimate
-                ? 'bg-gradient-to-b from-purple-600/30 to-pink-600/30 border-pink-500 shadow-glow-accent'
+                ? 'bg-[#F5EDFF] border-[#A855F7] shadow-[0_3px_0_0_#A855F7]'
                 : isDisabled
-                ? 'bg-slate-900/60 border-slate-800 opacity-50 cursor-not-allowed'
-                : 'bg-surface-elevated hover:bg-surface-card border-slate-700/80 hover:border-slate-500'
+                ? 'bg-[#F3F7FE] border-[#E1ECFC] opacity-55 cursor-not-allowed'
+                : 'bg-white hover:bg-[#EAF3FF] border-[#D5E3FA] hover:border-[#287BFA] shadow-[0_3px_0_0_#D5E3FA]'
             }`}
           >
             {/* Skill Icon */}
             <div className="mb-0.5">{iconMap[type]}</div>
 
             {/* Short Skill Name */}
-            <span className="text-[8px] sm:text-[9px] font-extrabold text-slate-200 leading-none truncate max-w-[48px] mb-0.5">
+            <span className="text-[8px] sm:text-[9px] font-black text-[#26324A] leading-none truncate max-w-[52px] mb-0.5">
               {def.name.split(' ')[0]}
             </span>
 
             {/* Hotkey Tag */}
-            <span className="text-[9px] font-black text-slate-400 bg-slate-900/90 px-1 rounded border border-slate-800 leading-tight">
+            <span className="text-[8px] font-black text-[#1D64D8] bg-[#EAF3FF] px-1.5 rounded-full border border-[#B6CEF5] leading-tight">
               {hotkey}
             </span>
 
             {/* Cooldown Overlay */}
             {isOnCd && (
-              <div className="absolute inset-0 bg-black/80 rounded-xl flex items-center justify-center backdrop-blur-[1px]">
-                <span className="text-xs font-black text-amber-400">
+              <div className="absolute inset-0 bg-[#26324A]/75 rounded-2xl flex items-center justify-center backdrop-blur-[1px]">
+                <span className="text-xs font-black text-[#FEF08A]">
                   {Math.ceil(cdRemaining)}s
                 </span>
               </div>

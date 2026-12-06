@@ -84,6 +84,16 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
     fovZoom: 1.0,
   });
   const greaseParticles = useRef<{ x: number; y: number; vx: number; vy: number; size: number; alpha: number; z: number }[]>([]);
+  const skillParticles = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    size: number;
+    alpha: number;
+    color: string;
+    shape: 'circle' | 'star' | 'plus' | 'streak';
+  }[]>([]);
   const animationFrameId = useRef<number | null>(null);
 
   const { room } = useGameStore();
@@ -386,6 +396,139 @@ export const PanjatPinangCanvas: React.FC<CanvasProps> = ({ gameState, myPlayerI
         drawRealisticClimber(ctx, c.x, c.y, c.climber, c.interp, c.scale, c.isMe, c.angle, time, c.idx, c.nickname, c.avatar);
       });
 
+      // D2. Spawn & Render Dynamic Skill / Movement Particles (Dashboard Palette)
+      climber3DData.forEach(c => {
+        const active = c.climber.activeEffects || [];
+        const hasSuper = active.some(e => e.type === 'super_climb');
+        const hasLeg = active.some(e => e.type === 'legendary_climber');
+        const hasRec = active.some(e => e.type === 'recovery');
+        const hasWind = active.some(e => e.type === 'wind_boost');
+        const hasGrip = active.some(e => e.type === 'iron_grip');
+        const isDone = (c.climber.finishedAt && c.climber.finishedAt > 0) || c.climber.height >= 100;
+
+        if (hasLeg && Math.random() < 0.75) {
+          const cols = ['#FF8A26', '#FACC15', '#FF6B9A', '#287BFA', '#20B981'];
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 44,
+            y: c.y - 20 + (Math.random() - 0.5) * 40,
+            vx: (Math.random() - 0.5) * 3.5,
+            vy: Math.random() * 2.5 + 1.2,
+            size: Math.random() * 4 + 3,
+            alpha: 1,
+            color: cols[Math.floor(Math.random() * cols.length)],
+            shape: 'star',
+          });
+        } else if (hasSuper && Math.random() < 0.85) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 26,
+            y: c.y + 10,
+            vx: (Math.random() - 0.5) * 2,
+            vy: Math.random() * 4 + 3,
+            size: Math.random() * 5 + 3,
+            alpha: 1,
+            color: Math.random() < 0.5 ? '#FF8A26' : '#FACC15',
+            shape: 'streak',
+          });
+        } else if (hasWind && Math.random() < 0.85) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 36,
+            y: c.y + 8,
+            vx: (Math.random() - 0.5) * 3,
+            vy: Math.random() * 4.5 + 2.5,
+            size: Math.random() * 4 + 3,
+            alpha: 1,
+            color: Math.random() < 0.5 ? '#287BFA' : '#BAE2FF',
+            shape: 'streak',
+          });
+        } else if (hasRec && Math.random() < 0.45) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 36,
+            y: c.y - 10,
+            vx: (Math.random() - 0.5) * 1.2,
+            vy: -(Math.random() * 2 + 1),
+            size: 6,
+            alpha: 1,
+            color: '#20B981',
+            shape: 'plus',
+          });
+        } else if (hasGrip && Math.random() < 0.35) {
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 34,
+            y: c.y - 25 + (Math.random() - 0.5) * 30,
+            vx: (Math.random() - 0.5) * 1.5,
+            vy: (Math.random() - 0.5) * 1.5,
+            size: 3.5,
+            alpha: 0.9,
+            color: '#287BFA',
+            shape: 'circle',
+          });
+        } else if (c.climber.isClimbing && Math.random() < 0.25) {
+          // Cute movement effort puff!
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 20,
+            y: c.y + 12,
+            vx: (Math.random() - 0.5) * 1.6,
+            vy: 1.5,
+            size: 3.5,
+            alpha: 0.7,
+            color: '#FFFFFF',
+            shape: 'circle',
+          });
+        }
+
+        if (isDone && Math.random() < 0.55) {
+          const cols = ['#FF8A26', '#287BFA', '#20B981', '#FF6B9A', '#A855F7'];
+          skillParticles.current.push({
+            x: c.x + (Math.random() - 0.5) * 30,
+            y: c.y - 50,
+            vx: (Math.random() - 0.5) * 4,
+            vy: -(Math.random() * 3 + 1.5),
+            size: 4.5,
+            alpha: 1,
+            color: cols[Math.floor(Math.random() * cols.length)],
+            shape: 'star',
+          });
+        }
+      });
+
+      // Keep particle buffer bounded for 60fps performance
+      if (skillParticles.current.length > 140) {
+        skillParticles.current.splice(0, skillParticles.current.length - 140);
+      }
+
+      skillParticles.current = skillParticles.current.filter(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.032;
+        if (p.alpha <= 0) return false;
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+        if (p.shape === 'streak') {
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 2, p.y - p.vy * 2.2);
+          ctx.stroke();
+        } else if (p.shape === 'plus') {
+          ctx.font = '900 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('+', p.x, p.y);
+        } else if (p.shape === 'star') {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return true;
+      });
+
       // E. Draw 3D Flying Grease Splatters
       drawGreaseSplatterParticles(ctx, poleX, poleTotalHeightPx, groundY);
 
@@ -586,23 +729,23 @@ function draw3DParallaxEnvironment(
   activeEventType?: string,
   windDirection: number = 0
 ) {
-  // 1. Dynamic Tropical 17 Agustus Sky -> Sunset -> Starry Fireworks Summit
+  // 1. Bright Airy Dashboard Sky -> Golden Sunset Party -> Celebration Starry Summit
   const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-  if (altitudeRatio > 0.72) {
-    skyGrad.addColorStop(0, '#090D16');
-    skyGrad.addColorStop(0.45, '#1E1B4B');
-    skyGrad.addColorStop(0.8, '#4C1D95');
-    skyGrad.addColorStop(1, '#312E81');
-  } else if (altitudeRatio > 0.38) {
-    skyGrad.addColorStop(0, '#1E1B4B');
-    skyGrad.addColorStop(0.35, '#6D28D9');
-    skyGrad.addColorStop(0.7, '#EA580C');
-    skyGrad.addColorStop(1, '#FDBA74');
+  if (altitudeRatio > 0.78) {
+    skyGrad.addColorStop(0, '#1D4ED8');
+    skyGrad.addColorStop(0.42, '#6D28D9');
+    skyGrad.addColorStop(0.78, '#A855F7');
+    skyGrad.addColorStop(1, '#FF8A26');
+  } else if (altitudeRatio > 0.42) {
+    skyGrad.addColorStop(0, '#287BFA');
+    skyGrad.addColorStop(0.4, '#60A5FA');
+    skyGrad.addColorStop(0.75, '#FDBA74');
+    skyGrad.addColorStop(1, '#FFF3E6');
   } else {
-    skyGrad.addColorStop(0, '#0284C7');
-    skyGrad.addColorStop(0.42, '#38BDF8');
-    skyGrad.addColorStop(0.78, '#BAE6FD');
-    skyGrad.addColorStop(1, '#FEF3C7');
+    skyGrad.addColorStop(0, '#5BB5FF');
+    skyGrad.addColorStop(0.45, '#BAE2FF');
+    skyGrad.addColorStop(0.82, '#EAF3FF');
+    skyGrad.addColorStop(1, '#FFFFFF');
   }
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, width, height);
@@ -701,10 +844,10 @@ function draw3DParallaxEnvironment(
   ctx.stroke();
   ctx.restore();
 
-  // Layer 1: Distant Tropical Mountains (3D Depth z = 0.15)
+  // Layer 1: Soft Playful Mint-Blue Distant Hills (Dashboard Palette)
   const mountainParallaxY = height * 0.60 + camera.y * 0.08;
   const mountainParallaxX = -Math.sin(camera.orbitAngle) * 90;
-  ctx.fillStyle = altitudeRatio > 0.6 ? '#1E1B4B99' : '#0F766E55';
+  ctx.fillStyle = altitudeRatio > 0.7 ? 'rgba(139, 92, 246, 0.38)' : '#A7EBCE';
   ctx.beginPath();
   ctx.moveTo(-width, mountainParallaxY + 120);
   ctx.lineTo(-width, mountainParallaxY);
@@ -715,10 +858,10 @@ function draw3DParallaxEnvironment(
   ctx.closePath();
   ctx.fill();
 
-  // Layer 2: Kampung 17-an Village Houses, Palm Trees & Umbul-Umbul Banners
+  // Layer 2: Lush Emerald Kampung 17-an Hills & Umbul-Umbul Banners
   const villageParallaxY = height * 0.70 + camera.y * 0.18;
   const villageParallaxX = -Math.sin(camera.orbitAngle) * 160;
-  ctx.fillStyle = altitudeRatio > 0.6 ? '#0F172ACC' : '#14532DBB';
+  ctx.fillStyle = altitudeRatio > 0.7 ? 'rgba(38, 50, 74, 0.7)' : '#20B981';
   ctx.beginPath();
   ctx.moveTo(-width * 0.5, villageParallaxY + 120);
   ctx.lineTo(-width * 0.5, villageParallaxY);
@@ -731,8 +874,8 @@ function draw3DParallaxEnvironment(
   ctx.closePath();
   ctx.fill();
 
-  // Colorful Umbul-Umbul Festival Flags along the Kampung horizon
-  const umbulColors = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#EC4899'];
+  // Colorful Umbul-Umbul Festival Flags in Dashboard Colors
+  const umbulColors = ['#FF8A26', '#287BFA', '#20B981', '#FF6B9A', '#A855F7'];
   for (let u = -2; u < 12; u++) {
     const ux = u * 130 + villageParallaxX;
     const wave = Math.sin(time * 2.4 + u) * 7;
@@ -913,12 +1056,28 @@ function drawRealisticClimber(
   // Breathing / exhaustion panting motion when stunned
   const pantOffset = isStunned ? Math.sin(time * 8) * 3 : 0;
 
-  // Slipping jitter
-  const slipShakeX = isSlipping ? (Math.random() - 0.5) * 5 : 0;
+  // Slipping jitter & Dynamic Movement Squash/Stretch + Balance Sway Tilt
+  const slipShakeX = isSlipping ? (Math.random() - 0.5) * 6 : 0;
   const slipShakeY = isSlipping ? Math.random() * 8 : 0;
   ctx.translate(slipShakeX, slipShakeY);
 
-  // Active Skill Auras (Iron Grip / Super Climb / Recovery / Wind Boost / Legendary)
+  // Juicy bouncy squash & stretch when climbing, jumping on finish, or tumbling on slip!
+  const swayTilt = isStunned
+    ? Math.sin(time * 16) * 0.22
+    : isFinished
+    ? Math.sin(time * 8) * 0.1
+    : (interp.balance / 100) * 0.18;
+  ctx.rotate(swayTilt);
+
+  if (isClimbing) {
+    const stretch = 1 + Math.sin(cycle * 2) * 0.06;
+    ctx.scale(1 / stretch, stretch);
+  } else if (isFinished) {
+    const bounceY = -Math.abs(Math.sin(time * 7)) * 12;
+    ctx.translate(0, bounceY);
+  }
+
+  // Active Skill Auras (Dashboard Palette: Blue #287BFA, Orange #FF8A26, Mint #20B981, Purple #A855F7)
   const hasIronGrip = climber.activeEffects.some(e => e.type === 'iron_grip');
   const hasSuper = climber.activeEffects.some(e => e.type === 'super_climb');
   const hasRecovery = climber.activeEffects.some(e => e.type === 'recovery');
@@ -926,69 +1085,81 @@ function drawRealisticClimber(
   const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
 
   if (hasLegendary) {
-    // 3D Golden Raja 17-an Aura + Orbiting Stars + Floating Crown
+    // 3D Golden-Purple Raja 17-an Aura + Orbiting Stars + Floating Crown
     ctx.save();
-    ctx.shadowColor = '#F59E0B';
-    ctx.shadowBlur = 28;
-    ctx.strokeStyle = '#FDE047';
+    ctx.shadowColor = '#FF8A26';
+    ctx.shadowBlur = 24;
+    ctx.strokeStyle = '#FACC15';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(0, -30, 38 + Math.sin(time * 8) * 3, 54 + Math.cos(time * 8) * 3, 0, 0, Math.PI * 2);
     ctx.stroke();
 
+    ctx.strokeStyle = '#A855F7';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 44, 60, time * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     for (let s = 0; s < 5; s++) {
       const a = time * 4.5 + (s * Math.PI * 2) / 5;
-      const sx = Math.cos(a) * 38;
-      const sy = -30 + Math.sin(a) * 44;
-      ctx.fillStyle = s % 2 === 0 ? '#FDE047' : '#FB7185';
+      const sx = Math.cos(a) * 40;
+      const sy = -30 + Math.sin(a) * 46;
+      ctx.fillStyle = s % 2 === 0 ? '#FACC15' : '#FF6B9A';
       ctx.beginPath();
-      ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 3.8, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.font = '20px sans-serif';
+    ctx.font = '22px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('👑', 0, -78 + Math.sin(time * 6) * 3);
+    ctx.fillText('👑', 0, -78 + Math.sin(time * 6) * 4);
     ctx.restore();
   } else if (hasIronGrip) {
-    // Lem Aibon: Cyan-Emerald Suction Shield + Shield Icon
+    // Lem Aibon: Crisp Royal Blue & Mint Suction Shield
     ctx.save();
-    ctx.shadowColor = '#06B6D4';
-    ctx.shadowBlur = 16;
-    ctx.strokeStyle = '#22D3EE';
+    ctx.shadowColor = '#287BFA';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = 'rgba(40, 123, 250, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(0, -30, 36, 52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#287BFA';
     ctx.lineWidth = 3.5;
     ctx.setLineDash([8, 4]);
     ctx.beginPath();
-    ctx.ellipse(0, -30, 35, 50, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -30, 36, 52, time * 1.5, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
   } else if (hasSuper) {
-    // Gaspol Pedas: Blazing Rocket Exhaust Flame Jet below feet!
+    // Gaspol Pedas: Playful Orange & Pink Rocket Flame Jet!
     ctx.save();
-    ctx.strokeStyle = '#F97316';
+    ctx.strokeStyle = '#FF8A26';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, -30, 34, 48, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    const flameLen = 28 + Math.sin(time * 24) * 10;
+    const flameLen = 30 + Math.sin(time * 24) * 12;
     const flameGrad = ctx.createLinearGradient(0, 12, 0, 12 + flameLen);
     flameGrad.addColorStop(0, '#FEF08A');
-    flameGrad.addColorStop(0.5, '#F97316');
-    flameGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    flameGrad.addColorStop(0.45, '#FF8A26');
+    flameGrad.addColorStop(1, 'rgba(255, 107, 154, 0)');
     ctx.fillStyle = flameGrad;
     ctx.beginPath();
-    ctx.moveTo(-12, 14);
-    ctx.lineTo(12, 14);
+    ctx.moveTo(-13, 14);
+    ctx.lineTo(13, 14);
     ctx.lineTo(0, 14 + flameLen);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
   } else if (hasWindBoost) {
-    // Petasan Roket: Swirling Wind Tornado Rings
+    // Petasan Roket: Crisp Sky-Blue Wind Tornado Rings
     ctx.save();
-    ctx.strokeStyle = '#7DD3FC';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#287BFA';
+    ctx.lineWidth = 2.8;
     for (let r = 0; r < 3; r++) {
       const ry = -5 + r * 14 + Math.sin(time * 12 + r) * 3;
       ctx.beginPath();
@@ -997,17 +1168,19 @@ function drawRealisticClimber(
     }
     ctx.restore();
   } else if (hasRecovery) {
-    // Kopi Tubruk: Emerald Healing Aura & Floating Sparkles
+    // Kopi Tubruk: Mint Emerald Healing Aura & Floating Sparkles
     ctx.save();
-    ctx.strokeStyle = '#34D399';
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = 'rgba(32, 185, 129, 0.14)';
     ctx.beginPath();
-    ctx.ellipse(0, -30, 32, 46, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -30, 33, 47, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#20B981';
+    ctx.lineWidth = 2.8;
     ctx.stroke();
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = '#6EE7B7';
+    ctx.fillStyle = '#0E8F63';
     ctx.textAlign = 'center';
-    ctx.fillText('☕+', 22, -48 + Math.sin(time * 5) * 4);
+    ctx.fillText('☕+', 24, -48 + Math.sin(time * 5) * 4);
     ctx.restore();
   }
 
@@ -1649,11 +1822,11 @@ function draw3DFestivalGroundAndCrowd(
   camera: Camera3D,
   time: number
 ) {
-  // Ground Grass with 3D Depth Perspective - expansive horizon so zoom-out never clips!
+  // Ground Grass with Bright Dashboard Emerald Depth Perspective
   const grassGrad = ctx.createLinearGradient(0, groundY, 0, groundY + 300);
-  grassGrad.addColorStop(0, '#15803D');
-  grassGrad.addColorStop(0.3, '#166534');
-  grassGrad.addColorStop(1, '#052E16');
+  grassGrad.addColorStop(0, '#20B981');
+  grassGrad.addColorStop(0.3, '#10B981');
+  grassGrad.addColorStop(1, '#0E8F63');
   ctx.fillStyle = grassGrad;
   ctx.fillRect(-width * 4, groundY, width * 9, 3500);
 
@@ -1669,7 +1842,7 @@ function draw3DFestivalGroundAndCrowd(
   drawSoundSystemSpeaker(ctx, poleX - 165 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
   drawSoundSystemSpeaker(ctx, poleX + 135 + crowdOrbitShift * 0.7, groundY - 60 - bassPulse, time);
 
-  // Cheering Spectator Crowd in 3D Perspective
+  // Cheering Spectator Crowd in 3D Perspective (Dashboard Shirt Colors)
   const crowdCheers = ['AYO!', 'GASPOL!', 'LICIN!', 'TARIK!', 'SEMANGAT!'];
   const crowdCount = Math.floor((width * 2.2) / 32);
   const startX = -width * 0.6 + crowdOrbitShift;
@@ -1679,8 +1852,8 @@ function draw3DFestivalGroundAndCrowd(
     const jump = Math.abs(Math.sin(time * 3.8 + i * 0.9)) * 18;
     const cy = groundY + 24 - jump;
 
-    // Indonesian spectator clothes (Red/White/Batik shirts)
-    const shirtColors = ['#DC2626', '#FFFFFF', '#F59E0B', '#1E3A8A', '#059669'];
+    // Dashboard colorful clothes
+    const shirtColors = ['#287BFA', '#FF8A26', '#FFFFFF', '#FF6B9A', '#A855F7'];
     ctx.fillStyle = shirtColors[i % shirtColors.length];
     ctx.beginPath();
     ctx.arc(cx, cy, 9.5, 0, Math.PI * 2);
