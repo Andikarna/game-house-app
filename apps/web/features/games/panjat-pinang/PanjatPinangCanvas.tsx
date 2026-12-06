@@ -68,6 +68,24 @@ function getOrLoadEffectSprite(name: string): HTMLImageElement | null {
   return cached && cached.complete && cached.naturalWidth > 0 ? cached : null;
 }
 
+function drawEffectAspect(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  cx: number,
+  cy: number,
+  maxW: number,
+  maxH: number
+) {
+  const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  let drawW = maxW;
+  let drawH = drawW / ratio;
+  if (drawH > maxH) {
+    drawH = maxH;
+    drawW = drawH * ratio;
+  }
+  ctx.drawImage(img, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+}
+
 function getOrLoadSprite(charId: string, pose: string): HTMLImageElement | null {
   const norm = normalizeAvatarId(charId);
   const key = `${norm}_${pose}`;
@@ -1131,49 +1149,6 @@ function drawRealisticClimber(
   const hasWindBoost = climber.activeEffects.some(e => e.type === 'wind_boost');
   const hasLegendary = climber.activeEffects.some(e => e.type === 'legendary_climber');
 
-  // Active Skill VFX Assets (from user-provided transparent VFX sheets)
-  if (hasLegendary) {
-    const crownFx = getOrLoadEffectSprite('fx_crown_wings');
-    if (crownFx) {
-      ctx.save();
-      ctx.globalAlpha = 0.95;
-      ctx.drawImage(crownFx, -36, -108 + Math.sin(time * 5) * 3, 72, 48);
-      ctx.restore();
-    }
-  } else if (hasIronGrip) {
-    const domeFx = getOrLoadEffectSprite('fx_shield_dome');
-    if (domeFx) {
-      ctx.save();
-      ctx.globalAlpha = 0.55 + Math.sin(time * 6) * 0.1;
-      ctx.drawImage(domeFx, -42, -62, 84, 72);
-      ctx.restore();
-    }
-  } else if (hasSuper) {
-    const dashFx = getOrLoadEffectSprite('fx_dash_streak');
-    if (dashFx) {
-      ctx.save();
-      ctx.translate(0, 12 + Math.sin(time * 16) * 4);
-      ctx.rotate(Math.PI / 2);
-      ctx.drawImage(dashFx, -24, -22, 52, 44);
-      ctx.restore();
-    }
-  } else if (hasWindBoost) {
-    const rocketFx = getOrLoadEffectSprite('skill_wind_boost');
-    if (rocketFx) {
-      ctx.save();
-      ctx.drawImage(rocketFx, -22, 6 + Math.sin(time * 18) * 3, 44, 44);
-      ctx.restore();
-    }
-  } else if (hasRecovery) {
-    const healFx = getOrLoadEffectSprite('fx_heal_plus');
-    if (healFx) {
-      ctx.save();
-      ctx.globalAlpha = 0.85;
-      ctx.drawImage(healFx, -34, -56 + Math.sin(time * 4) * 3, 68, 68);
-      ctx.restore();
-    }
-  }
-
   // Render Character using unified 3D Pawn Renderer (identical to Ular Tangga & Monopoli!)
   // Supports ALL 12 room avatars: budi, ujang, rara, koko, jaya, bayu, siti, jago, luna, bima, nala, rama!
   const normId = normalizeAvatarId(avatar);
@@ -1208,11 +1183,54 @@ function drawRealisticClimber(
   draw3DCharacterPawn(ctx, pawnData, time);
   ctx.restore();
 
+  // Active Skill VFX Assets (drawn cleanly with preserved aspect ratio!)
+  if (hasLegendary) {
+    const crownFx = getOrLoadEffectSprite('fx_crown_wings');
+    if (crownFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.96;
+      drawEffectAspect(ctx, crownFx, 0, -82 + Math.sin(time * 5) * 3, 76, 56);
+      ctx.restore();
+    }
+  } else if (hasIronGrip) {
+    const domeFx = getOrLoadEffectSprite('fx_shield_dome');
+    if (domeFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.42 + Math.sin(time * 6) * 0.08;
+      drawEffectAspect(ctx, domeFx, 0, -24, 96, 86);
+      ctx.restore();
+    }
+  } else if (hasSuper) {
+    const dashFx = getOrLoadEffectSprite('fx_dash_streak');
+    if (dashFx) {
+      ctx.save();
+      ctx.translate(0, 16 + Math.sin(time * 16) * 3);
+      ctx.rotate(Math.PI / 2);
+      drawEffectAspect(ctx, dashFx, 0, 0, 56, 48);
+      ctx.restore();
+    }
+  } else if (hasWindBoost) {
+    const rocketFx = getOrLoadEffectSprite('skill_wind_boost');
+    if (rocketFx) {
+      ctx.save();
+      drawEffectAspect(ctx, rocketFx, 0, 22 + Math.sin(time * 18) * 3, 48, 48);
+      ctx.restore();
+    }
+  } else if (hasRecovery) {
+    const healFx = getOrLoadEffectSprite('fx_heal_plus');
+    if (healFx) {
+      ctx.save();
+      ctx.globalAlpha = 0.72;
+      drawEffectAspect(ctx, healFx, 0, -28 + Math.sin(time * 4) * 3, 74, 74);
+      ctx.restore();
+    }
+  }
+
   if (isStunned) {
     const dizzyFx = getOrLoadEffectSprite('fx_dizzy_stars');
     if (dizzyFx) {
       ctx.save();
-      ctx.drawImage(dizzyFx, -28, -94 + Math.sin(time * 6) * 2, 56, 28);
+      drawEffectAspect(ctx, dizzyFx, 0, -82 + Math.sin(time * 6) * 2, 60, 34);
       ctx.restore();
     }
   }
@@ -1444,7 +1462,7 @@ function draw3DBananaTrap(ctx: CanvasRenderingContext2D, poleX: number, trapY: n
 
   const trapFx = getOrLoadEffectSprite('skill_banana_trap');
   if (trapFx) {
-    ctx.drawImage(trapFx, -26, -16 + Math.sin(time * 4) * 2.5, 52, 36);
+    drawEffectAspect(ctx, trapFx, 0, 2 + Math.sin(time * 4) * 2.5, 52, 42);
   } else {
     ctx.font = '24px sans-serif';
     ctx.textAlign = 'center';
