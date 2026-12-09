@@ -3,11 +3,11 @@ import mysql from 'mysql2/promise';
 function buildPoolConfig(): mysql.PoolOptions {
   const baseOptions: mysql.PoolOptions = {
     waitForConnections: true,
-    connectionLimit: 3,
-    maxIdle: 1,
-    idleTimeout: 5000,
+    connectionLimit: 6,
+    maxIdle: 2,
+    idleTimeout: 10000,
     queueLimit: 0,
-    connectTimeout: 8000,
+    connectTimeout: 10000,
     enableKeepAlive: true,
     keepAliveInitialDelay: 5000,
   };

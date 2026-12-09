@@ -34,7 +34,7 @@ import { getGlobalSocket } from '../../hooks/useSocket';
 import { GameObjectProp, GameObjectKind, NusantaraSkyBackdrop } from '../../components/design/DesignAssets';
 
 export const LobbyView: React.FC = () => {
-  const { socket, room, playerId, setPlayerId, ping, addToast } = useGameStore();
+  const { socket, room, playerId, setPlayerId, ping, isConnected, addToast } = useGameStore();
   const { avatar, setAvatar, setNickname } = useSettingsStore();
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -574,9 +574,21 @@ export const LobbyView: React.FC = () => {
         <GameHouseLogo size="sm" tone="playful" />
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E7F9F2] border border-[#A7EBCE] text-xs font-extrabold text-[#0E8F63]">
-            <Wifi className="w-3.5 h-3.5 text-[#20B981]" />
-            <span>{ping > 0 ? `${ping}ms` : 'Online'}</span>
+          <div
+            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border text-xs font-extrabold ${
+              isConnected
+                ? 'bg-[#E7F9F2] border-[#A7EBCE] text-[#0E8F63]'
+                : 'bg-[#FFF3E6] border-[#FFD3AC] text-[#D46000]'
+            }`}
+          >
+            <Wifi
+              className={`w-3.5 h-3.5 ${
+                isConnected ? 'text-[#20B981]' : 'text-[#FF8A26] animate-pulse'
+              }`}
+            />
+            <span>
+              {!isConnected ? 'Reconnecting...' : ping > 0 ? `${ping}ms` : 'Online'}
+            </span>
           </div>
 
           <MusicControl variant="playful" compact />

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { io as ioClient, Socket } from 'socket.io-client';
 import { useGameStore } from '../stores/useGameStore';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import { useEmoteStore } from '../stores/useEmoteStore';
 import { soundManager } from '../components/audio/SoundManager';
 import { globalPollingSocket } from '../lib/polling-socket';
@@ -48,18 +49,36 @@ export function useSocket() {
 
       targetSocket.on('connect', () => {
         setIsConnected(true);
-        addToast('Connected to GameHouse server', 'success');
+        const wasDisconnected = Boolean((targetSocket as any).__ghWasDisconnected);
+        (targetSocket as any).__ghWasDisconnected = false;
+        if (wasDisconnected) {
+          addToast('Terhubung kembali ke server GameHouse!', 'success');
+        } else {
+          addToast('Connected to GameHouse server', 'success');
+        }
 
         // After a network drop the server gave us a new socket. Rejoin our
         // room (same playerId / nickname) so the seat is reattached.
         const currentRoom = useGameStore.getState().room;
-        const currentNickname = (localStorage.getItem('gh_nickname') || 'Player').trim();
-        const currentAvatar = (localStorage.getItem('gh_avatar') || 'budi');
-        if (currentRoom?.code && targetSocket !== (globalPollingSocket as any)) {
+        const urlRoomMatch =
+          typeof window !== 'undefined'
+            ? window.location.pathname.match(/^\/room\/([A-Za-z0-9]+)/i)
+            : null;
+        const targetRoomCode = currentRoom?.code || urlRoomMatch?.[1]?.toUpperCase() || '';
+        const settingsState = useSettingsStore.getState();
+        const currentNickname = (
+          settingsState.nickname ||
+          localStorage.getItem('gh_nickname') ||
+          'Player'
+        ).trim();
+        const currentAvatar =
+          settingsState.avatar || localStorage.getItem('gh_avatar') || 'budi';
+
+        if (targetRoomCode && targetSocket !== (globalPollingSocket as any)) {
           targetSocket.emit(
             'room:join',
             {
-              roomCode: currentRoom.code,
+              roomCode: targetRoomCode,
               nickname: currentNickname,
               avatar: currentAvatar,
               playerId: useGameStore.getState().playerId,
@@ -75,6 +94,10 @@ export function useSocket() {
 
       targetSocket.on('disconnect', () => {
         setIsConnected(false);
+        (targetSocket as any).__ghWasDisconnected = true;
+        if (useGameStore.getState().room?.code && targetSocket !== (globalPollingSocket as any)) {
+          addToast('Koneksi terputus sementara, menyambung ulang...', 'warning');
+        }
       });
 
       // Room Events
@@ -310,19 +333,27 @@ export function useSocket() {
       try {
         globalSocket = ioClient(serverUrl, {
           transports: ['websocket', 'polling'],
-          reconnectionAttempts: 5,
-          reconnectionDelay: 800,
-          timeout: 10000,
+          reconnectionAttempts: 15,
+          reconnectionDelay: 1000,
+          reconnectionDelayMax: 5000,
+          timeout: 20000,
           autoConnect: true,
         });
 
-        // Timeout fallback only if standalone server is genuinely unreachable after 10s
+        // Timeout fallback only if standalone server is genuinely unreachable on initial boot
+        // and user is NOT already seated inside an active Socket.IO room
         const connectTimeout = setTimeout(() => {
-          if (globalSocket && !globalSocket.connected && globalSocket !== globalPollingSocket) {
+          const inRoom = Boolean(useGameStore.getState().room?.code);
+          if (
+            !inRoom &&
+            globalSocket &&
+            !globalSocket.connected &&
+            globalSocket !== globalPollingSocket
+          ) {
             console.warn('[useSocket] Standalone socket timed out, falling back to polling socket');
             switchToPolling();
           }
-        }, 10000);
+        }, 12000);
 
         globalSocket.on('connect', () => {
           clearTimeout(connectTimeout);
@@ -331,7 +362,13 @@ export function useSocket() {
 
         globalSocket.on('reconnect_failed', () => {
           clearTimeout(connectTimeout);
-          switchToPolling();
+          // Do not destroy Socket.IO transport if user is inside an active room;
+          // let manual or next connection retry recover their seat cleanly.
+          if (!useGameStore.getState().room?.code) {
+            switchToPolling();
+          } else {
+            addToast('Gagal menyambung ulang ke server. Periksa koneksi internet Anda.', 'error');
+          }
         });
       } catch (err) {
         console.warn('[useSocket] Could not initialize direct Socket.IO client, falling back to polling socket', err);
@@ -374,7 +411,7 @@ export function useSocket() {
           setPing(Math.max(1, Math.round(performance.now() - t0)));
           setTransportMode('websocket');
         });
-      } else if (room?.settings.gameId === 'uno') {
+      } else if (globalSocket === globalPollingSocket && room?.settings.gameId === 'uno') {
         setTransportMode('polling');
       }
     }, 3000);

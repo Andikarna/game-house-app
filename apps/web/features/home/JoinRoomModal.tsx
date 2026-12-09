@@ -9,6 +9,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useGameStore } from '../../stores/useGameStore';
 import { getGlobalSocket } from '../../hooks/useSocket';
 import { globalPollingSocket } from '../../lib/polling-socket';
+import { joinRoomResilient } from '../../lib/room-join-helper';
 import { PublicRoomSummary, getGameMeta } from '../../shared';
 import { LogIn, Users, Crown } from 'lucide-react';
 
@@ -41,7 +42,7 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
     }
   }, [isOpen, initialCode]);
 
-  const handleJoin = (e: React.FormEvent) => {
+  const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const cleanCode = roomCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -56,52 +57,45 @@ export const JoinRoomModal: React.FC<JoinRoomModalProps> = ({
     }
 
     const candidateSocket = socket?.connected ? socket : getGlobalSocket();
-    const activeSocket =
-      candidateSocket && candidateSocket.connected
-        ? candidateSocket
-        : (globalPollingSocket as any);
 
     setIsLoading(true);
-    activeSocket.emit(
-      'room:join',
-      {
-        roomCode: cleanCode,
-        nickname: nickname.trim(),
-        avatar,
-        playerId,
-      },
-      (res: any) => {
-        setIsLoading(false);
-        if (res?.success && res?.room) {
-          setRoom(res.room);
-          const me = res.room.players?.find(
-            (p: any) =>
-              p.socketId === activeSocket.id ||
-              p.id === (res.playerId || playerId)
-          );
-          if (me) {
-            setPlayerId(me.id);
-            if (me.avatar && me.avatar !== avatar) {
-              setAvatar(me.avatar);
-              addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
-            }
-          } else if (res.playerId) {
-            setPlayerId(res.playerId);
-          }
-          onClose();
-          router.push(`/room/${res.room.code}`);
-        } else {
-          const errMsg = res?.error || 'Room tidak ditemukan. Periksa kembali kode room.';
-          if (
-            errMsg.toLowerCase().includes('not found') ||
-            errMsg.toLowerCase().includes('tidak ditemukan')
-          ) {
-            onRoomUnavailable?.(cleanCode);
-          }
-          addToast(errMsg, 'error');
+    const { res, usedSocket } = await joinRoomResilient({
+      roomCode: cleanCode,
+      nickname: nickname.trim(),
+      avatar,
+      playerId,
+      preferredSocket: candidateSocket,
+    });
+    setIsLoading(false);
+
+    if (res?.success && res?.room) {
+      setRoom(res.room);
+      const me = res.room.players?.find(
+        (p: any) =>
+          p.socketId === usedSocket?.id ||
+          p.id === (res.playerId || playerId)
+      );
+      if (me) {
+        setPlayerId(me.id);
+        if (me.avatar && me.avatar !== avatar) {
+          setAvatar(me.avatar);
+          addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
         }
+      } else if (res.playerId) {
+        setPlayerId(res.playerId);
       }
-    );
+      onClose();
+      router.push(`/room/${res.room.code}`);
+    } else {
+      const errMsg = res?.error || 'Room tidak ditemukan. Periksa kembali kode room.';
+      if (
+        errMsg.toLowerCase().includes('not found') ||
+        errMsg.toLowerCase().includes('tidak ditemukan')
+      ) {
+        onRoomUnavailable?.(cleanCode);
+      }
+      addToast(errMsg, 'error');
+    }
   };
 
   const activePreview =

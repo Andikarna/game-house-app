@@ -375,7 +375,7 @@ export async function getRoomByCode(
   if (configuredGameServerUrl) {
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 1200);
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
 
       const resp = await fetch(`${configuredGameServerUrl}/api/rooms/${cleanCode}`, {
         signal: controller.signal,

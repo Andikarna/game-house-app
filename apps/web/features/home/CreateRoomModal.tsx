@@ -8,7 +8,7 @@ import { AvatarSelector } from '../../components/ui/AvatarSelector';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useGameStore } from '../../stores/useGameStore';
 import { getGlobalSocket } from '../../hooks/useSocket';
-import { globalPollingSocket } from '../../lib/polling-socket';
+import { createRoomResilient } from '../../lib/room-join-helper';
 import { GameId, GameMode } from '@gamehouse/shared';
 import { Sparkles, Users, Flame, Clock } from 'lucide-react';
 
@@ -112,7 +112,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     );
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (selectedGame !== 'ludo' && selectedGame !== 'snake-ladder' && selectedGame !== 'uno' && selectedGame !== 'monopoli') {
@@ -126,15 +126,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     }
 
     const candidateSocket = socket?.connected ? socket : getGlobalSocket();
-    const activeSocket =
-      candidateSocket && candidateSocket.connected
-        ? candidateSocket
-        : (globalPollingSocket as any);
 
     setIsLoading(true);
-    activeSocket.emit(
-      'room:create',
-      {
+    const { res, usedSocket } = await createRoomResilient({
+      payload: {
         nickname: nickname.trim(),
         avatar,
         roomName: roomName.trim() || (selectedGame === 'ludo' ? `${nickname}'s Ludo Table` : `${nickname}'s Arena`),
@@ -143,26 +138,26 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         maxPlayers,
         playerId,
       },
-      (res: any) => {
-        setIsLoading(false);
-        if (res.success && res.room) {
-          setRoom(res.room);
-          const hostPlayer = res.room.players?.find((p: any) => p.isHost);
-          if (hostPlayer) {
-            setPlayerId(hostPlayer.id);
-          } else if (res.playerId) {
-            setPlayerId(res.playerId);
-          }
-          if (autoFillBots) {
-            activeSocket.emit('room:fill-bots');
-          }
-          onClose();
-          router.push(`/room/${res.room.code}`);
-        } else {
-          addToast(res.error || 'Failed to create room', 'error');
-        }
+      preferredSocket: candidateSocket,
+    });
+    setIsLoading(false);
+
+    if (res.success && res.room) {
+      setRoom(res.room);
+      const hostPlayer = res.room.players?.find((p: any) => p.isHost);
+      if (hostPlayer) {
+        setPlayerId(hostPlayer.id);
+      } else if (res.playerId) {
+        setPlayerId(res.playerId);
       }
-    );
+      if (autoFillBots) {
+        usedSocket?.emit('room:fill-bots');
+      }
+      onClose();
+      router.push(`/room/${res.room.code}`);
+    } else {
+      addToast(res.error || 'Failed to create room', 'error');
+    }
   };
 
   return (

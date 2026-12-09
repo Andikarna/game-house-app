@@ -184,7 +184,7 @@ export class RoomManager {
     return false;
   }
 
-  // Grace period before deleting empty rooms (45 seconds) so browser page navigation/refresh doesn't destroy the room
+  // Grace period before deleting empty rooms (120 seconds) so browser navigation/refresh/network drop doesn't destroy the room
   private scheduleRoomCleanup(roomId: string): void {
     if (this.emptyRoomTimeouts.has(roomId)) return;
 
@@ -194,7 +194,7 @@ export class RoomManager {
         this.deleteRoom(roomId);
       }
       this.emptyRoomTimeouts.delete(roomId);
-    }, 45000);
+    }, 120000);
 
     this.emptyRoomTimeouts.set(roomId, timeout);
   }
