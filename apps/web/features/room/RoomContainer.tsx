@@ -5,6 +5,7 @@ import { useGameStore } from '../../stores/useGameStore';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useSocket, getGlobalSocket } from '../../hooks/useSocket';
 import { globalPollingSocket } from '../../lib/polling-socket';
+import { joinRoomResilient } from '../../lib/room-join-helper';
 import { LobbyView } from '../lobby/LobbyView';
 import { PanjatPinangView } from '../games/panjat-pinang/PanjatPinangView';
 import { LudoView } from '../games/ludo/LudoView';
@@ -51,33 +52,30 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
 
     let isMounted = true;
     const attemptAutoReconnect = async () => {
-      // If Socket.IO is connected to the standalone VPS server, try rejoining via Socket.IO first
+      // 1. Try Socket.IO rejoin first when connected to standalone server
       if (socket && socket.connected && socket !== (globalPollingSocket as any)) {
-        socket.emit(
-          'room:join',
-          {
-            roomCode: cleanCode,
-            nickname: (nickname || 'Player').trim(),
-            avatar,
-            playerId,
-          },
-          (res: any) => {
-            if (isMounted && res?.success && res.room) {
-              setRoom(res.room);
-              const pid = res.playerId || playerId;
-              if (res.playerId) setPlayerId(res.playerId);
-              const joinedMe = res.room.players?.find((p: any) => p.id === pid);
-              if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
-                setAvatar(joinedMe.avatar);
-              }
-            }
+        const { res } = await joinRoomResilient({
+          roomCode: cleanCode,
+          nickname: (nickname || 'Player').trim(),
+          avatar,
+          playerId,
+          preferredSocket: socket,
+        });
+        if (isMounted && res?.success && res.room) {
+          setRoom(res.room);
+          const pid = res.playerId || playerId;
+          if (res.playerId) setPlayerId(res.playerId);
+          const joinedMe = res.room.players?.find((p: any) => p.id === pid);
+          if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
+            setAvatar(joinedMe.avatar);
           }
-        );
-        return;
+          return;
+        }
       }
 
+      // 2. Fallback to Next.js API / MySQL if Socket.IO is not yet connected or room is in DB
       try {
-        const res = await fetch(`/api/rooms/${cleanCode}?playerId=${playerId}`);
+        const res = await fetch(`/api/rooms/${cleanCode}?playerId=${playerId}`, { cache: 'no-store' });
         if (!res.ok) return;
         const data = await res.json();
         if (isMounted && data.success && data.room) {
@@ -92,8 +90,8 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
             }
           }
         }
-      } catch (err) {
-        // Silent fallback - user can click "Enter Room"
+      } catch {
+        // Silent fallback - user can click "Masuk ke Room"
       }
     };
 
@@ -103,49 +101,45 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
     };
   }, [cleanCode, isInThisRoom, playerId, setRoom, setPlayerId, socket, socket?.connected, nickname, avatar]);
 
-  const handleJoinDirectly = (e?: React.FormEvent) => {
+  const handleJoinDirectly = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const activeSocket = socket?.connected ? socket : getGlobalSocket();
-    if (!activeSocket || !activeSocket.connected) {
-      addToast('Connecting to game server...', 'info');
-      return;
-    }
 
     if (!nickname.trim() || nickname.length < 2) {
       addToast('Please enter a nickname with at least 2 characters.', 'error');
       return;
     }
 
+    const candidateSocket = socket?.connected ? socket : getGlobalSocket();
+
     setIsJoining(true);
-    activeSocket.emit(
-      'room:join',
-      {
-        roomCode: cleanCode,
-        nickname: nickname.trim(),
-        avatar,
-        playerId,
-      },
-      (res: any) => {
-        setIsJoining(false);
-        if (res.success && res.room) {
-          setRoom(res.room);
-          const pid = res.playerId || playerId;
-          if (res.playerId) {
-            setPlayerId(res.playerId);
-          }
-          const joinedMe = res.room.players?.find((p: any) => p.id === pid);
-          if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
-            setAvatar(joinedMe.avatar);
-            addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
-          }
-          if (globalPollingSocket.setContext) {
-            globalPollingSocket.setContext(res.room.code, res.playerId || playerId);
-          }
-        } else {
-          addToast(res.error || `Room ${cleanCode} not found. Please verify the 5-digit room code.`, 'error');
-        }
+    const { res, usedSocket } = await joinRoomResilient({
+      roomCode: cleanCode,
+      nickname: nickname.trim(),
+      avatar,
+      playerId,
+      preferredSocket: candidateSocket,
+    });
+    setIsJoining(false);
+
+    if (res.success && res.room) {
+      setRoom(res.room);
+      const pid = res.playerId || playerId;
+      if (res.playerId) {
+        setPlayerId(res.playerId);
       }
-    );
+      const joinedMe = res.room.players?.find(
+        (p: any) => p.socketId === usedSocket?.id || p.id === pid
+      );
+      if (joinedMe?.avatar && joinedMe.avatar !== avatar) {
+        setAvatar(joinedMe.avatar);
+        addToast('Karakter disesuaikan agar berbeda dari pemain lain di room!', 'info');
+      }
+      if (usedSocket === (globalPollingSocket as any) && globalPollingSocket.setContext) {
+        globalPollingSocket.setContext(res.room.code, res.playerId || playerId);
+      }
+    } else {
+      addToast(res.error || `Room ${cleanCode} not found. Please verify the 5-digit room code.`, 'error');
+    }
   };
 
   // If not yet in room, show the playful Join form

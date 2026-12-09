@@ -30,6 +30,9 @@ class PollingSocket {
   private minExpectedVersion: number = 0;
   private processedEmoteIds: Set<string> = new Set();
   private processedChatIds: Set<string> = new Set();
+  private consecutiveErrors: number = 0;
+  private consecutive404s: number = 0;
+  private isDisconnectedState: boolean = false;
 
   constructor() {
     this.id = `client_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -644,8 +647,12 @@ class PollingSocket {
         this.stopPolling(true);
         return;
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('[PollingSocket emit error]:', err);
+      callback?.({
+        success: false,
+        error: err?.message || 'Koneksi ke server bermasalah. Silakan coba lagi.',
+      });
     }
   }
 
@@ -842,7 +849,7 @@ class PollingSocket {
         try {
           this.abortController?.abort();
         } catch {}
-      }, 5000);
+      }, 10000);
 
       const params = new URLSearchParams();
       if (this.currentPlayerId) params.set('playerId', this.currentPlayerId);
@@ -860,7 +867,25 @@ class PollingSocket {
       });
       clearTimeout(timeoutId);
 
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status === 404) {
+          this.consecutive404s += 1;
+        } else {
+          this.consecutiveErrors += 1;
+          if (this.consecutiveErrors >= 3 && !this.isDisconnectedState) {
+            this.isDisconnectedState = true;
+            this.emitInternal('disconnect', 'polling_lost');
+          }
+        }
+        return;
+      }
+
+      this.consecutive404s = 0;
+      this.consecutiveErrors = 0;
+      if (this.isDisconnectedState) {
+        this.isDisconnectedState = false;
+        this.emitInternal('connect');
+      }
 
       const data = await res.json();
       if (!data.success) return;
@@ -1022,6 +1047,13 @@ class PollingSocket {
       if (e.name !== 'AbortError') {
         console.error('[PollingSocket pollOnce error]:', e);
       }
+      if (this.isPollingActive) {
+        this.consecutiveErrors += 1;
+        if (this.consecutiveErrors >= 3 && !this.isDisconnectedState) {
+          this.isDisconnectedState = true;
+          this.emitInternal('disconnect', 'polling_lost');
+        }
+      }
     } finally {
       this.isCurrentlyFetching = false;
       // Adaptive polling: if UNO Supabase Realtime WebSocket is live, relax human-turn safety polls; keep fast bot cadence
@@ -1031,6 +1063,9 @@ class PollingSocket {
         let delay = !isGameActive ? 1100 : this.isMyTurnActive ? 600 : 300;
         if (this.isUnoRoom && unoRealtime.connected) {
           delay = !isGameActive ? 1800 : this.isBotTurnActive ? 550 : 2000;
+        }
+        if (this.consecutiveErrors >= 2 || this.consecutive404s >= 3) {
+          delay = 3000;
         }
         this.pollTimer = setTimeout(() => {
           this.pollOnce();

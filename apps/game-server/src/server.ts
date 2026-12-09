@@ -24,8 +24,9 @@ const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(server
     methods: ['GET', 'POST'],
     credentials: true,
   },
-  pingTimeout: 10000,
-  pingInterval: 5000,
+  pingTimeout: 25000,
+  pingInterval: 10000,
+  connectTimeout: 20000,
 });
 
 const roomManager = new RoomManager(io);
