@@ -679,6 +679,11 @@ export class Room {
       if (this.players.size > 6) {
         return { canStart: false, reason: 'Monopoli Nusantara mendukung maksimal 6 pemain.' };
       }
+    } else if (this.settings.gameId === 'carrom') {
+      const modeMatchesSeats = this.settings.maxPlayers === 4 ? this.settings.gameMode === 'carrom-doubles' : this.settings.maxPlayers === 5 ? this.settings.gameMode === 'carrom-ffa-5' : this.settings.maxPlayers === 6 && this.settings.gameMode === 'carrom-ffa-6';
+      if ((this.settings.maxPlayers !== 4 && this.settings.maxPlayers !== 5 && this.settings.maxPlayers !== 6) || !modeMatchesSeats || this.players.size !== this.settings.maxPlayers) {
+        return { canStart: false, reason: `Carrom membutuhkan tepat ${this.settings.maxPlayers} pemain untuk mode ini.` };
+      }
     } else if (this.players.size < 2) {
       return { canStart: false, reason: 'At least 2 players are required to start.' };
     }

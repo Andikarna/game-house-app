@@ -7,6 +7,7 @@ import { ImpostorDesaGame } from './impostor-desa/ImpostorDesaGame';
 import { HiddenTeamGame } from './hidden-team/HiddenTeamGame';
 import { UnoGame } from './uno/UnoGame';
 import { MonopolyGame } from './monopoli/MonopolyGame';
+import { CarromGame } from './carrom/CarromGame';
 
 export class GameRegistry {
   private static games: Map<GameId, () => GameModule> = new Map();
@@ -34,3 +35,4 @@ GameRegistry.register('uno', () => new UnoGame());
 GameRegistry.register('monopoli', () => new MonopolyGame());
 GameRegistry.register('impostor-desa', () => new ImpostorDesaGame());
 GameRegistry.register('hidden-team', () => new HiddenTeamGame());
+GameRegistry.register('carrom', () => new CarromGame());

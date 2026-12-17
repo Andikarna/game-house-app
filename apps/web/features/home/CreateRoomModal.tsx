@@ -36,6 +36,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       ? 'monopoli'
       : initialGameId === 'snake-ladder'
       ? 'snake-ladder'
+      : initialGameId === 'carrom'
+      ? 'carrom'
       : 'ludo'
   );
   const [roomName, setRoomName] = useState(`${nickname}'s Party`);
@@ -59,6 +61,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           ? 'monopoli'
           : initialGameId === 'snake-ladder'
           ? 'snake-ladder'
+          : initialGameId === 'carrom'
+          ? 'carrom'
           : 'ludo';
       setSelectedGame(nextGame);
       setMaxPlayers(nextGame === 'uno' ? 6 : 4);
@@ -71,6 +75,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           ? 'monopoli-klasik'
           : nextGame === 'snake-ladder'
           ? 'snake-classic'
+          : nextGame === 'carrom'
+          ? 'carrom-doubles'
           : 'classic'
       );
       setRoomName(
@@ -82,6 +88,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           ? `${nickname || 'Player'}'s Monopoli`
           : nextGame === 'snake-ladder'
           ? `${nickname || 'Player'}'s Ular Tangga`
+          : nextGame === 'carrom'
+          ? `${nickname || 'Player'}'s Carrom Board`
           : `${nickname || 'Player'}'s Ludo Table`
       );
     }
@@ -103,6 +111,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         ? 'monopoli-klasik'
         : gameId === 'snake-ladder'
         ? 'snake-classic'
+        : gameId === 'carrom'
+        ? (maxPlayers === 4 ? 'carrom-doubles' : maxPlayers === 5 ? 'carrom-ffa-5' : 'carrom-ffa-6')
         : 'classic'
     );
     setRoomName(
@@ -114,6 +124,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         ? `${nickname || 'Player'}'s Monopoli`
         : gameId === 'snake-ladder'
         ? `${nickname || 'Player'}'s Ular Tangga`
+        : gameId === 'carrom'
+        ? `${nickname || 'Player'}'s Carrom Board`
         : `${nickname || 'Player'}'s Ludo Table`
     );
   };
@@ -126,6 +138,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
       selectedGame !== 'snake-ladder' &&
       selectedGame !== 'uno' &&
       selectedGame !== 'monopoli' &&
+      selectedGame !== 'carrom' &&
       selectedGame !== 'panjat-pinang'
     ) {
       addToast('Game yang dipilih masih berstatus Coming Soon.', 'error');
@@ -253,6 +266,12 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 </div>
                 <p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">4 / 6 Board</p>
               </div>
+            </button>
+
+            <button type="button" onClick={() => handleSelectGame('carrom')}
+              className={`p-2.5 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 min-w-0 cursor-pointer ${selectedGame === 'carrom' ? 'bg-[#FFF3E6] border-[#C47A3A] shadow-[0_3px_0_0_#C47A3A] text-[#26324A]' : 'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582] hover:border-[#C47A3A] hover:bg-white'}`}>
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E5C5A1] flex items-center justify-center text-xl shrink-0">🟤</div>
+              <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-1"><h4 className="text-xs sm:text-sm font-black text-[#26324A] leading-tight truncate">Carrom Board</h4><span className="text-[8px] font-black px-1.5 py-0.5 rounded-full bg-[#FFF3E6] text-[#A85D1D] border border-[#E5C5A1] uppercase shrink-0">Baru</span></div><p className="text-[10px] font-bold text-[#7B8AA6] mt-0.5 truncate">Flick striker · 4–6 Pemain</p></div>
             </button>
 
             <button
@@ -486,6 +505,16 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   {m.title}
                 </button>
               ))
+            ) : selectedGame === 'carrom' ? (
+              [
+                { id: 'carrom-doubles', title: 'Classic Doubles · 4 pemain' },
+                { id: 'carrom-ffa-5', title: 'FFA GameHouse · 5 pemain' },
+                { id: 'carrom-ffa-6', title: 'FFA GameHouse · 6 pemain' },
+              ].map((m) => (
+                <button key={m.id} type="button" onClick={() => { setGameMode(m.id as GameMode); setMaxPlayers(m.id === 'carrom-ffa-5' ? 5 : m.id === 'carrom-ffa-6' ? 6 : 4); }} className={`py-2 px-2.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer ${gameMode === m.id ? 'bg-[#FFF3E6] text-[#A85D1D] border-[#C47A3A] shadow-[0_2px_0_0_#C47A3A]' : 'bg-[#F3F7FE] text-[#566582] border-[#D5E3FA] hover:text-[#26324A]'}`}>
+                  {m.title}
+                </button>
+              ))
             ) : selectedGame === 'snake-ladder' ? (
               [
                 { id: 'snake-classic', title: 'Klasik (Pantul 100)' },
@@ -544,6 +573,8 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   : '4 - 10 Pemain'
                 : selectedGame === 'impostor-desa' || selectedGame === 'monopoli'
                 ? '4 - 6 Pemain'
+                : selectedGame === 'carrom'
+                ? `${maxPlayers} Pemain · ${maxPlayers === 4 ? 'Doubles' : 'FFA GameHouse'}`
                 : selectedGame === 'ludo'
                 ? '4 atau 6 Board'
                 : selectedGame === 'snake-ladder'
@@ -602,6 +633,10 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   </button>
                 );
               })}
+            </div>
+          ) : selectedGame === 'carrom' ? (
+            <div className="grid grid-cols-3 gap-2">
+              {[4,5,6].map((size)=><button key={size} type="button" onClick={()=>{setMaxPlayers(size);setGameMode(size===4?'carrom-doubles':size===5?'carrom-ffa-5':'carrom-ffa-6')}} className={`p-3 rounded-2xl border-2 text-center font-black ${maxPlayers===size?'bg-[#FFF3E6] border-[#C47A3A] text-[#A85D1D]':'bg-[#F3F7FE] border-[#D5E3FA] text-[#566582]'}`}>{size}<span className="block text-[9px] mt-1">{size===4?'Doubles':'FFA'}</span></button>)}
             </div>
           ) : (
             <input

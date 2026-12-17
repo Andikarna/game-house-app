@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102138"/><stop offset="1" stop-color="#263b50"/></linearGradient>
+    <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#d9a66b"/><stop offset="1" stop-color="#a96738"/></linearGradient>
+    <radialGradient id="board" cx=".35" cy=".22"><stop stop-color="#faedcf"/><stop offset="1" stop-color="#e6cf9f"/></radialGradient>
+    <filter id="shadow" x="0" y="0" width="1.3" height="1.3"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#050b13" flood-opacity=".55"/></filter>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1200v680H0z"/>
+  <circle cx="1060" cy="96" r="170" fill="#35536a" opacity=".28"/>
+  <circle cx="60" cy="620" r="190" fill="#a95e37" opacity=".12"/>
+  <g filter="url(#shadow)" transform="rotate(-5 355 340)">
+    <rect x="72" y="58" width="560" height="560" rx="44" fill="url(#wood)" stroke="#f2c68e" stroke-width="8"/>
+    <rect x="116" y="102" width="472" height="472" rx="25" fill="url(#board)" stroke="#69472d" stroke-width="5"/>
+    <rect x="143" y="129" width="418" height="418" rx="16" stroke="#a7653e" stroke-width="2"/>
+    <g fill="#17120f"><circle cx="135" cy="121" r="34"/><circle cx="569" cy="121" r="34"/><circle cx="135" cy="555" r="34"/><circle cx="569" cy="555" r="34"/></g>
+    <g stroke="#a45f3a" stroke-width="2.5" fill="none"><circle cx="352" cy="338" r="71"/><circle cx="352" cy="338" r="48" stroke-dasharray="4 8"/><rect x="245" y="144" width="214" height="30" rx="15"/><rect x="245" y="502" width="214" height="30" rx="15"/><rect x="145" y="231" width="30" height="214" rx="15"/><rect x="529" y="231" width="30" height="214" rx="15"/></g>
+    <g stroke="#a45f3a" stroke-width="2.5"><path d="M188 159h44m-44 0 15-12m-15 12 15 12M516 159h-44m44 0-15-12m15 12-15 12"/><path d="M188 517h44m-44 0 15-12m-15 12 15 12M516 517h-44m44 0-15-12m15 12-15 12"/></g>
+    <g stroke="#bda77f" stroke-width="2.5"><circle cx="309" cy="295" r="15" fill="#17191f" stroke="#f5e8d0"/><circle cx="337" cy="283" r="15" fill="#d9c8a5"/><circle cx="365" cy="295" r="15" fill="#17191f" stroke="#f5e8d0"/><circle cx="393" cy="283" r="15" fill="#d9c8a5"/><circle cx="309" cy="323" r="15" fill="#d9c8a5"/><circle cx="337" cy="311" r="15" fill="#d8453d" stroke="#ffd9cf"/><circle cx="365" cy="323" r="15" fill="#d9c8a5"/><circle cx="393" cy="311" r="15" fill="#17191f" stroke="#f5e8d0"/><circle cx="337" cy="339" r="15" fill="#17191f" stroke="#f5e8d0"/><circle cx="365" cy="351" r="15" fill="#d9c8a5"/></g>
+    <circle cx="478" cy="477" r="24" fill="#f3ead8" stroke="#b77b3d" stroke-width="5"/>
+    <path d="m468 459 62-82" stroke="#387889" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 9"/>
+  </g>
+  <g font-family="Arial, sans-serif">
+    <text x="700" y="230" fill="#f4bd64" font-size="22" font-weight="700" letter-spacing="6">GAMEHOUSE · SKILL BOARD</text>
+    <text x="695" y="322" fill="#fff7eb" font-size="76" font-weight="800">CARROM</text>
+    <text x="700" y="378" fill="#fff7eb" font-size="37" font-weight="700">Flick. Aim. Pocket.</text>
+    <text x="702" y="432" fill="#c5d3df" font-size="24">Classic doubles · FFA 5 · FFA 6</text>
+    <g transform="translate(700 500)"><rect width="215" height="54" rx="27" fill="#f4bd64"/><text x="28" y="36" fill="#263344" font-size="21" font-weight="800">4–6 PLAYERS</text></g>
+  </g>
+</svg>

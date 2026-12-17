@@ -52,6 +52,7 @@ export function setupSocketHandlers(
         const isLudoGame = (gameId as GameId) === 'ludo';
         const isSnakeLadderGame = (gameId as GameId) === 'snake-ladder';
         const isMonopolyGame = (gameId as GameId) === 'monopoli';
+        const isCarromGame = (gameId as GameId) === 'carrom';
         const targetMaxPlayers = isHiddenTeamGame
           ? 6
           : isImpostorGame
@@ -59,6 +60,8 @@ export function setupSocketHandlers(
           : isUnoGame
           ? Math.min(10, Math.max(4, maxPlayers || 6))
           : isMonopolyGame
+          ? Math.min(6, Math.max(4, maxPlayers || 4))
+          : isCarromGame
           ? Math.min(6, Math.max(4, maxPlayers || 4))
           : isLudoGame
           ? Number(maxPlayers) > 4
@@ -76,6 +79,8 @@ export function setupSocketHandlers(
           ? `${cleanNickname}'s UNO Party`
           : isMonopolyGame
           ? `${cleanNickname}'s Monopoli`
+          : isCarromGame
+          ? `${cleanNickname}'s Carrom Board`
           : (gameId as GameId) === 'snake-ladder'
           ? `${cleanNickname}'s Ular Tangga`
           : `${cleanNickname}'s Party`;
@@ -88,6 +93,8 @@ export function setupSocketHandlers(
           ? 'uno-classic'
           : isMonopolyGame
           ? 'monopoli-klasik'
+          : isCarromGame
+          ? (maxPlayers === 5 ? 'carrom-ffa-5' : maxPlayers === 6 ? 'carrom-ffa-6' : 'carrom-doubles')
           : (gameId as GameId) === 'snake-ladder'
           ? 'snake-classic'
           : 'classic-race';
