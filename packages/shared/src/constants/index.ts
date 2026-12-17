@@ -43,6 +43,10 @@ export const GAME_AVAILABILITY: Record<GameId, { status: GameAvailabilityStatus;
     status: 'playable',
     label: 'Siap Dimainkan',
   },
+  'carrom': {
+    status: 'playable',
+    label: 'Siap Dimainkan',
+  },
   'impostor-desa': {
     status: 'coming-soon',
     label: 'Coming Soon',
@@ -78,6 +82,7 @@ export interface GameMetaEntry {
 
 export const GAME_META: Record<GameId, GameMetaEntry> = {
   'monopoli': { title: 'Monopoli Nusantara', emoji: '🎩', category: 'Classic / Strategy Board' },
+  'carrom': { title: 'Carrom Board', emoji: '🟤', category: 'Classic / Skill Board' },
   'uno': { title: 'UNO Party Arena', emoji: '🃏', category: 'Party / Card Game' },
   'panjat-pinang': { title: 'Panjat Pinang Battle', emoji: '🌴', category: 'Party / Competitive' },
   'ludo': { title: 'Ludo Party', emoji: '🎲', category: 'Classic / Board Game' },
@@ -105,6 +110,8 @@ export function getEffectiveMaxPlayers(gameId: GameId | string, settingsMaxPlaye
     case 'uno':
       return Math.min(10, Math.max(4, max || 6));
     case 'monopoli':
+      return Math.min(6, Math.max(4, max || 4));
+    case 'carrom':
       return Math.min(6, Math.max(4, max || 4));
     case 'ludo':
       return max > 4 ? 6 : 4;

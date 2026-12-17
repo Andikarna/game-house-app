@@ -1,6 +1,6 @@
-export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
+export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team' | 'carrom';
 
-export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'uno-tag-team' | 'monopoli-klasik' | 'monopoli-cepat' | 'monopoli-card-exclusive' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
+export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'uno-tag-team' | 'monopoli-klasik' | 'monopoli-cepat' | 'monopoli-card-exclusive' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r' | 'carrom-doubles' | 'carrom-ffa-5' | 'carrom-ffa-6';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'in-game' | 'finished';
 

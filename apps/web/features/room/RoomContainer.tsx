@@ -12,6 +12,7 @@ import { LudoView } from '../games/ludo/LudoView';
 import { SnakeLadderView } from '../games/snake-ladder/SnakeLadderView';
 import { UnoView } from '../games/uno/UnoView';
 import { MonopolyView } from '../games/monopoli/MonopolyView';
+import { CarromView } from '../games/carrom/CarromView';
 import { ImpostorDesaView } from '../games/impostor-desa/ImpostorDesaView';
 import { HiddenTeamView } from '../games/hidden-team/HiddenTeamView';
 import { Button } from '../../components/ui/Button';
@@ -224,6 +225,9 @@ export const RoomContainer: React.FC<RoomContainerProps> = ({ roomCode }) => {
 
   // If in game, render Arena based on selected game
   if (room.status === 'in-game' || room.status === 'countdown' || room.status === 'finished') {
+    if (room.settings.gameId === 'carrom') {
+      return <><CarromView /><ToastContainer /></>;
+    }
     if (room.settings.gameId === 'hidden-team') {
       return (
         <>

@@ -29,6 +29,10 @@ exports.GAME_AVAILABILITY = {
         status: 'playable',
         label: 'Siap Dimainkan',
     },
+    'carrom': {
+        status: 'playable',
+        label: 'Siap Dimainkan',
+    },
     'impostor-desa': {
         status: 'coming-soon',
         label: 'Coming Soon',
@@ -57,6 +61,7 @@ exports.GAME_AVAILABILITY = {
 };
 exports.GAME_META = {
     'monopoli': { title: 'Monopoli Nusantara', emoji: '🎩', category: 'Classic / Strategy Board' },
+    'carrom': { title: 'Carrom Board', emoji: '🟤', category: 'Classic / Skill Board' },
     'uno': { title: 'UNO Party Arena', emoji: '🃏', category: 'Party / Card Game' },
     'panjat-pinang': { title: 'Panjat Pinang Battle', emoji: '🌴', category: 'Party / Competitive' },
     'ludo': { title: 'Ludo Party', emoji: '🎲', category: 'Classic / Board Game' },
@@ -80,6 +85,8 @@ function getEffectiveMaxPlayers(gameId, settingsMaxPlayers) {
         case 'uno':
             return Math.min(10, Math.max(4, max || 6));
         case 'monopoli':
+            return Math.min(6, Math.max(4, max || 4));
+        case 'carrom':
             return Math.min(6, Math.max(4, max || 4));
         case 'ludo':
             return max > 4 ? 6 : 4;

@@ -5,6 +5,7 @@ import { LudoGame } from './ludo/LudoGame';
 import { SnakeLadderGame } from './snake-ladder/SnakeLadderGame';
 import { UnoGame } from './uno/UnoGame';
 import { MonopolyGame } from './monopoli/MonopolyGame';
+import { CarromGame } from './carrom/CarromGame';
 
 export class GameRegistry {
   private static games: Map<GameId, () => GameModule> = new Map();
@@ -30,3 +31,4 @@ GameRegistry.register('ludo', () => new LudoGame());
 GameRegistry.register('snake-ladder', () => new SnakeLadderGame());
 GameRegistry.register('uno', () => new UnoGame());
 GameRegistry.register('monopoli', () => new MonopolyGame());
+GameRegistry.register('carrom', () => new CarromGame());

@@ -13,6 +13,7 @@ import {
   sanitizeUnoForClient,
   processMonopolyAction,
   removeMonopolyPlayer,
+  processCarromAction,
 } from '../../../../../lib/game-runner';
 import { recordUnoMatchResult } from '../../../../../lib/uno-mysql';
 import {
@@ -278,6 +279,7 @@ export async function POST(
     const now = Date.now();
     const isUno = room.settings.gameId === 'uno';
     const isMonopoly = room.settings.gameId === 'monopoli';
+    const isCarrom = room.settings.gameId === 'carrom';
 
     // 1. READY ACTION
     if (action === 'ready') {
@@ -565,6 +567,9 @@ export async function POST(
       if (isMonopoly && (room.players.length < 4 || room.players.length > 6)) {
         return NextResponse.json({ success: false, error: 'Monopoli Nusantara membutuhkan 4 hingga 6 pemain untuk memulai.' }, { status: 400 });
       }
+      if (isCarrom && (room.players.length !== room.settings.maxPlayers || ![4,5,6].includes(room.settings.maxPlayers) || (room.settings.maxPlayers === 4 ? room.settings.gameMode !== 'carrom-doubles' : room.settings.maxPlayers === 5 ? room.settings.gameMode !== 'carrom-ffa-5' : room.settings.gameMode !== 'carrom-ffa-6'))) {
+        return NextResponse.json({ success: false, error: 'Mode Carrom ini membutuhkan jumlah pemain yang sesuai (4 Doubles, 5 FFA, atau 6 FFA).' }, { status: 400 });
+      }
 
       const initialGameState = createInitialGameState(room);
       const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
@@ -632,7 +637,7 @@ export async function POST(
     }
 
     // 4. PANJAT PINANG INPUT ACTION
-    if (action === 'input') {
+    if (action === 'input' || (isCarrom && action === 'shoot')) {
       if (room.settings.gameId === 'ludo') {
         const { gameState: newGameState, results } = await persistLudoTransition(code, roomData, playerId, body);
         return NextResponse.json({ success: true, gameState: newGameState, results, u: roomData.dbUpdatedAt });
@@ -644,6 +649,15 @@ export async function POST(
       if (isMonopoly) {
         const { gameState: newGameState, results } = await persistMonopolyTransition(code, roomData, playerId, body);
         return NextResponse.json({ success: true, gameState: newGameState, results, u: roomData.dbUpdatedAt });
+      }
+      if (isCarrom) {
+        const { gameState: newGameState, results } = processCarromAction(room, gameState, playerId, body);
+        const nextUpdatedAt = Math.max(now, (roomData.dbUpdatedAt || 0) + 1);
+        const newStatus = results ? 'finished' : 'in-game';
+        room.status = newStatus;
+        saveMemoryRoom(room, newGameState, results, roomData.activeVoteKick, roomData.chatMessages, nextUpdatedAt);
+        await safeDbQuery('UPDATE gh_rooms SET game_state_json = ?, game_results_json = ?, status = ?, updated_at = ? WHERE code = ?', [JSON.stringify(newGameState), results ? JSON.stringify(results) : null, newStatus, nextUpdatedAt, code]);
+        return NextResponse.json({ success: true, gameState: newGameState, results, u: nextUpdatedAt });
       }
 
       const { gameState: newGameState, results } = processPanjatAction(room, gameState, playerId, body);

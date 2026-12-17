@@ -4,6 +4,7 @@ import { SnakeLadderGame } from './games/snake-ladder/SnakeLadderGame';
 import { PanjatPinangGame } from './games/panjat-pinang/PanjatPinangGame';
 import { UnoGame } from './games/uno/UnoGame';
 import { MonopolyGame } from './games/monopoli/MonopolyGame';
+import { CarromGame as AuthoritativeCarromGame } from '../../game-server/src/games/carrom/CarromGame';
 
 const dummyIo: any = {
   to: () => ({
@@ -34,11 +35,42 @@ export function createInitialGameState(room: RoomInfo): any {
     const monopoli = new MonopolyGame();
     monopoli.initialize(room.id, shuffledPlayers, room.settings, dummyIo);
     return monopoli.getState();
+  } else if (room.settings.gameId === 'carrom') {
+    const carrom = new AuthoritativeCarromGame();
+    carrom.initialize(room.id, shuffledPlayers, room.settings);
+    carrom.start();
+    for (let i=0;i<8000;i++) {
+      const state=carrom.getState();
+      const current=state.players.find((player:any)=>player.id===state.currentTurnPlayerId);
+      if (state.status==='finished'||(!state.moving&&!current?.isBot)) break;
+      carrom.update(1/20);
+    }
+    const initial = carrom.getState();
+    carrom.cleanup();
+    return initial;
   } else {
     const panjat = new PanjatPinangGame();
     panjat.initialize(room.id, shuffledPlayers, room.settings, dummyIo);
     return panjat.getState();
   }
+}
+
+export function processCarromAction(room: RoomInfo, currentGameState: any, playerId: string, actionData: any): { gameState: any; results: any | null } {
+  const carrom = new AuthoritativeCarromGame();
+  carrom.initialize(room.id, room.players, room.settings);
+  carrom.restoreState(currentGameState);
+  carrom.handleInput(playerId, actionData);
+  // REST fallback resolves the same fixed-step, authoritative simulation before persisting the turn.
+  for (let i = 0; i < 8000; i++) {
+    const state=carrom.getState();
+    const current=state.players.find((player:any)=>player.id===state.currentTurnPlayerId);
+    if (state.status==='finished'||(!state.moving&&!current?.isBot)) break;
+    carrom.update(1/20);
+  }
+  const gameState = carrom.getState();
+  const results = carrom.isFinished() ? carrom.getResults() : null;
+  carrom.cleanup();
+  return { gameState, results };
 }
 
 function restoreLudoState(ludo: LudoGame, currentGameState: any): void {
