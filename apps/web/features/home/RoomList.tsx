@@ -38,6 +38,7 @@ const GAME_MODE_LABELS: Record<string, string> = {
   'uno-tag-team': 'UNO Tag Tim',
   'monopoli-klasik': 'Monopoli Klasik',
   'monopoli-cepat': 'Monopoli Cepat',
+  'monopoli-card-exclusive': 'Monopoli Card Exclusive',
   'snake-classic': 'Ular Tangga Klasik',
   'snake-quick': 'Ular Tangga Cepat',
   'snake-hard': 'Ular Tangga Hard',

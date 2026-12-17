@@ -105,6 +105,7 @@ exports.DEFAULT_GAME_DURATION = {
     'uno-chaos': 420, // 7 minutes
     'monopoli-klasik': 1800, // 30 minutes
     'monopoli-cepat': 900, // 15 minutes
+    'monopoli-card-exclusive': 1800, // 30 minutes
     'impostor-classic': 240, // 4 minutes
     'hidden-team-standard': 600, // 10 minutes
     'hidden-team-4r': 480, // 8 minutes

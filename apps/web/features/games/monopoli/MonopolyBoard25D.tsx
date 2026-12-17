@@ -39,6 +39,8 @@ interface MonopolyBoard25DProps {
   is25D?: boolean;
   selectedTileIndex: number | null;
   onSelectTile: (tileIndex: number) => void;
+  skillTargetMode?: 'black_hole' | 'wall' | 'relocate_player' | null;
+  onSkillTargetSelect?: (tileIndex: number) => void;
   onClickDeck?: (deck: 'chance' | 'community') => void;
   onAnimationBusyChange?: (busy: boolean) => void;
   centerOverlay?: React.ReactNode;
@@ -208,6 +210,8 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   myPlayerId,
   selectedTileIndex,
   onSelectTile,
+  skillTargetMode = null,
+  onSkillTargetSelect,
   onClickDeck,
   onAnimationBusyChange,
   centerOverlay,
@@ -272,6 +276,13 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       }
     });
   }, [gameState.players, gameState.lastMove]);
+
+  useEffect(() => {
+    if (!gameState.lastSkillEffect) return;
+    Object.values(gameState.players).forEach((player) => {
+      if (!player.isBankrupt) visualPositionsRef.current[player.playerId] = player.position;
+    });
+  }, [gameState.lastSkillEffect?.triggeredAt]);
 
   // Queue incoming moves with dice-reveal pause before camera zooms & pawn walks
   useEffect(() => {
@@ -691,7 +702,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       const propSig = Object.entries(state.properties)
         .map(([idx, pr]) => `${idx}:${pr.ownerId || ''}:${pr.houses}:${pr.isMortgaged ? 1 : 0}`)
         .join(';');
-      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}`;
+      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}|${JSON.stringify(state.skillStructures || [])}`;
 
       if (!boardCacheCanvasRef.current) {
         const off = document.createElement('canvas');
@@ -732,6 +743,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           (state.lastMove && state.lastMove.seq > lastQueuedSeqRef.current)
       );
       drawDynamicTileHighlights(ctx, state, selectedTileRef.current, timeSec, myPlayerId, isBoardMoving, myVisualTile);
+      drawSkillEffectPulse(ctx, state, timeSec);
 
       // 2. DRAW CHARACTER PAWNS
       const activePlayers = state.playerOrder
@@ -1040,6 +1052,10 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
 
     const idx = getTileIndexFromPoint(boardX, boardY);
     if (idx !== null) {
+      if (st.phase === 'skill_target_decision' && st.currentTurnPlayerId === myPlayerId && onSkillTargetSelect) {
+        onSkillTargetSelect(idx);
+        return;
+      }
       onSelectTile(idx);
     }
   };
@@ -1065,8 +1081,12 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
-            className="w-full h-full block cursor-pointer"
+            className={`w-full h-full block ${skillTargetMode ? 'cursor-crosshair' : 'cursor-pointer'}`}
           />
+
+          {skillTargetMode && <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none rounded-full border border-amber-200/70 bg-[#14243A]/95 px-3 py-1.5 text-center text-[10px] font-black text-amber-100 shadow-xl animate-pulse">
+            {skillTargetMode === 'black_hole' ? '🌀 Klik peta untuk tujuan Black Hole' : skillTargetMode === 'wall' ? '🧱 Klik peta untuk lokasi Tembok' : '✨ Klik peta untuk memindahkan lawan ke petak ini'}
+          </div>}
 
           {/* Center Board Felt Stage Overlay (Dice + Center Decision Prompts — fades out smoothly during zoom-in!) */}
           {centerOverlay && (
@@ -1262,8 +1282,119 @@ function drawMonopolyBoardSurface2D(
     } else {
       drawSideTile(ctx, tile, r, prop, owner, ownerPalette, 0);
     }
+    const skillObject = state.skillStructures?.find((item) => item.tileIndex === i);
+    if (skillObject) {
+      drawSkillStructure3D(ctx, r, skillObject.type, performance.now() / 1000);
+    }
     ctx.restore();
   }
+}
+
+function drawSkillEffectPulse(ctx: CanvasRenderingContext2D, state: MonopolyGameState, timeSec: number): void {
+  const effect = state.lastSkillEffect;
+  const colors: Record<string, string> = { free_toll: '#34D399', instant_hotel: '#FBBF24', black_hole: '#C084FC', magnet: '#38BDF8', wall: '#FB923C', relocate_player: '#F472B6' };
+  ctx.save();
+  state.skillStructures?.forEach((structure) => {
+    const rect = getMonopolyTileRect(structure.tileIndex);
+    const cx = rect.x + rect.w / 2; const cy = rect.y + rect.h / 2;
+    const color = structure.type === 'wall' ? '#FB923C' : '#C084FC';
+    const pulse = 21 + Math.sin(timeSec * 5) * 4;
+    ctx.globalAlpha = 0.72 + Math.sin(timeSec * 7) * 0.2;
+    ctx.shadowColor = color; ctx.shadowBlur = 24;
+    ctx.strokeStyle = color; ctx.lineWidth = structure.type === 'wall' ? 2.5 : 3;
+    ctx.beginPath(); ctx.ellipse(cx, cy + 3, pulse, pulse * .53, 0, 0, Math.PI * 2); ctx.stroke();
+    if (structure.type === 'wall') {
+      for (let spark = 0; spark < 4; spark++) {
+        const angle = timeSec * 2.5 + spark * Math.PI / 2;
+        ctx.fillStyle = '#FED7AA'; ctx.beginPath(); ctx.arc(cx + Math.cos(angle) * (pulse + 5), cy + Math.sin(angle) * (pulse * .5 + 4), 2, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.strokeStyle = '#E9D5FF'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(cx, cy + 3, pulse - 6, pulse * .34, -timeSec * .25, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
+  ctx.restore();
+  if (!effect) return;
+  const elapsed = Date.now() - effect.triggeredAt;
+  if (elapsed < 0 || elapsed > 3200) return;
+  const color = colors[effect.skill] || '#FBBF24';
+  const source = getMonopolyTileRect(effect.tileIndex);
+  const target = effect.targetTileIndex !== undefined ? getMonopolyTileRect(effect.targetTileIndex) : null;
+  ctx.save(); ctx.globalAlpha = Math.max(0.2, 1 - elapsed / 3200);
+  if (target) {
+    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(source.x + source.w / 2, source.y + source.h / 2); ctx.lineTo(target.x + target.w / 2, target.y + target.h / 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  [source, ...(target && effect.targetTileIndex !== effect.tileIndex ? [target] : [])].forEach((rect, idx) => {
+    const pulse = 15 + ((timeSec * 22 + idx * 9) % 18);
+    ctx.shadowColor = color; ctx.shadowBlur = 20; ctx.strokeStyle = color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(rect.x + rect.w / 2, rect.y + rect.h / 2, pulse, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+    draw3DSkillEmblem(ctx, rect.x + rect.w / 2, rect.y + rect.h / 2, effect.skill, 1.12, timeSec);
+  });
+  ctx.restore();
+}
+
+function drawSkillStructure3D(ctx: CanvasRenderingContext2D, rect: TileRect, type: 'black_hole' | 'wall', timeSec: number): void {
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  ctx.save();
+  if (type === 'black_hole') {
+    const wobble = 0.82 + Math.sin(timeSec * 5.5) * 0.08;
+    ctx.shadowColor = '#C084FC'; ctx.shadowBlur = 24;
+    const disk = ctx.createRadialGradient(cx - 3, cy - 5, 2, cx, cy, 22);
+    disk.addColorStop(0, '#08051B'); disk.addColorStop(0.42, '#2E1065'); disk.addColorStop(0.74, '#9333EA'); disk.addColorStop(1, '#22D3EE');
+    ctx.fillStyle = disk; ctx.beginPath(); ctx.ellipse(cx, cy + 3, 19 * wobble, 10 * wobble, -0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.strokeStyle = layer === 0 ? '#E9D5FF' : layer === 1 ? '#A855F7' : '#67E8F9';
+      ctx.globalAlpha = 0.9 - layer * 0.2; ctx.lineWidth = 2.4 - layer * 0.35;
+      ctx.beginPath(); ctx.ellipse(cx, cy + 2, 22 + layer * 2, 12 + layer, timeSec * (layer % 2 ? -0.18 : 0.18), 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = '#FFFFFF'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(cx - 7, cy - 3, 2.1, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.shadowColor = '#FB923C'; ctx.shadowBlur = 20;
+    ctx.fillStyle = 'rgba(15,23,42,.45)'; ctx.beginPath(); ctx.ellipse(cx, cy + 10, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    const front = ctx.createLinearGradient(cx - 15, cy - 12, cx + 8, cy + 10); front.addColorStop(0, '#FED7AA'); front.addColorStop(.22, '#FB923C'); front.addColorStop(1, '#9A3412');
+    const side = ctx.createLinearGradient(cx + 8, cy - 13, cx + 19, cy + 9); side.addColorStop(0, '#C2410C'); side.addColorStop(1, '#431407');
+    const top = ctx.createLinearGradient(cx - 15, cy - 19, cx + 18, cy - 7); top.addColorStop(0, '#FFEDD5'); top.addColorStop(1, '#F97316');
+    ctx.beginPath(); ctx.moveTo(cx - 17, cy - 10); ctx.lineTo(cx + 6, cy - 17); ctx.lineTo(cx + 6, cy + 4); ctx.lineTo(cx - 17, cy + 11); ctx.closePath(); ctx.fillStyle = front; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx + 6, cy - 17); ctx.lineTo(cx + 18, cy - 11); ctx.lineTo(cx + 18, cy + 4); ctx.lineTo(cx + 6, cy + 4); ctx.closePath(); ctx.fillStyle = side; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx - 17, cy - 10); ctx.lineTo(cx - 5, cy - 20); ctx.lineTo(cx + 18, cy - 11); ctx.lineTo(cx + 6, cy - 17); ctx.closePath(); ctx.fillStyle = top; ctx.fill();
+    ctx.strokeStyle = '#FFF7ED'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cx - 12, cy - 7); ctx.lineTo(cx - 12, cy + 6); ctx.moveTo(cx - 4, cy - 10); ctx.lineTo(cx - 4, cy + 3); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw3DSkillEmblem(ctx: CanvasRenderingContext2D, x: number, y: number, skill: string, scale: number, timeSec: number): void {
+  ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+  const pulse = 1 + Math.sin(timeSec * 8) * 0.08;
+  ctx.scale(pulse, pulse);
+  if (skill === 'black_hole') {
+    const g = ctx.createRadialGradient(-4, -5, 1, 0, 0, 19); g.addColorStop(0, '#030014'); g.addColorStop(.5, '#4C1D95'); g.addColorStop(.8, '#C084FC'); g.addColorStop(1, '#67E8F9');
+    ctx.shadowColor = '#A855F7'; ctx.shadowBlur = 24; ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 3, 19, 11, -.2, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+    for (let n=0;n<3;n++){ ctx.strokeStyle=['#E9D5FF','#C084FC','#67E8F9'][n]; ctx.lineWidth=2.5-n*.4; ctx.beginPath(); ctx.ellipse(0,2,21+n*3,12+n*2,timeSec*(n%2?-.35:.35),0,Math.PI*2); ctx.stroke(); }
+  } else if (skill === 'wall') {
+    ctx.shadowColor='#FB923C';ctx.shadowBlur=24;
+    const a=ctx.createLinearGradient(-16,-13,12,13);a.addColorStop(0,'#FFEDD5');a.addColorStop(.3,'#FB923C');a.addColorStop(1,'#7C2D12');
+    ctx.fillStyle=a;ctx.beginPath();ctx.moveTo(-16,-7);ctx.lineTo(4,-15);ctx.lineTo(4,8);ctx.lineTo(-16,15);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#9A3412';ctx.beginPath();ctx.moveTo(4,-15);ctx.lineTo(17,-8);ctx.lineTo(17,7);ctx.lineTo(4,8);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#FDBA74';ctx.beginPath();ctx.moveTo(-16,-7);ctx.lineTo(-4,-18);ctx.lineTo(17,-8);ctx.lineTo(4,-15);ctx.closePath();ctx.fill();
+  } else if (skill === 'free_toll') {
+    ctx.shadowColor='#34D399';ctx.shadowBlur=24;const g=ctx.createLinearGradient(-14,-18,13,17);g.addColorStop(0,'#D1FAE5');g.addColorStop(.35,'#10B981');g.addColorStop(1,'#064E3B');ctx.fillStyle=g;
+    ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(16,-12);ctx.lineTo(13,7);ctx.lineTo(0,19);ctx.lineTo(-13,7);ctx.lineTo(-16,-12);ctx.closePath();ctx.fill();ctx.strokeStyle='#ECFDF5';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#ECFDF5';ctx.font='900 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✓',0,0);
+  } else if (skill === 'instant_hotel') {
+    ctx.shadowColor='#FBBF24';ctx.shadowBlur=24;ctx.fillStyle='#92400E';ctx.beginPath();ctx.ellipse(0,14,19,6,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    const g=ctx.createLinearGradient(-12,-17,13,13);g.addColorStop(0,'#FEF3C7');g.addColorStop(.35,'#FBBF24');g.addColorStop(1,'#92400E');ctx.fillStyle=g;ctx.fillRect(-12,-6,24,20);ctx.beginPath();ctx.moveTo(-15,-6);ctx.lineTo(0,-17);ctx.lineTo(15,-6);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#FFF7AE';for(const wx of [-7,2])for(const wy of [0,7])ctx.fillRect(wx,wy,4,4);
+  } else if (skill === 'magnet') {
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor='#38BDF8';ctx.shadowBlur=22;const g=ctx.createLinearGradient(-15,-15,15,16);g.addColorStop(0,'#F8FAFC');g.addColorStop(.25,'#38BDF8');g.addColorStop(.6,'#2563EB');g.addColorStop(1,'#1E3A8A');ctx.strokeStyle=g;ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(-14,-13);ctx.lineTo(-14,3);ctx.quadraticCurveTo(-14,16,0,16);ctx.quadraticCurveTo(14,16,14,3);ctx.lineTo(14,-13);ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#E0F2FE';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-20,-11);ctx.lineTo(-15,-11);ctx.moveTo(15,-11);ctx.lineTo(20,-11);ctx.stroke();
+  } else {
+    ctx.shadowColor='#F472B6';ctx.shadowBlur=24;ctx.strokeStyle='#FBCFE8';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,17,10,-.35,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#EC4899';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,11,17,.4,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#FFF';ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
 }
 
 function drawDeckBox(

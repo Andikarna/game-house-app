@@ -9,6 +9,7 @@ import {
   MONOPOLY_GROUP_META,
   formatRupiah,
   normalizeAvatarId,
+  MonopolySkillId,
 } from '@gamehouse/shared';
 import { ClimberAvatarIcon } from '../../../components/ui/AvatarSelector';
 import { getMonopolyPlayerPalette } from './monopolyTheme';
@@ -30,11 +31,38 @@ interface CashFloatBadge {
   delta: number;
 }
 
+const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
+  free_toll: { title: 'Bebas Denda & Akuisisi', chance: '60% · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
+  instant_hotel: { title: 'Hotel Instan', chance: '60% · saat ke lahan sendiri', description: 'Langsung bangun hotel di lahanmu.' },
+  black_hole: { title: 'Black Hole', chance: '80% · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
+  magnet: { title: 'Magnet Pemain', chance: '80% · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
+  wall: { title: 'Tembok', chance: '80% · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghilangkan tembok.' },
+  relocate_player: { title: 'Pindahkan Lawan', chance: '60% · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
+};
+
+const SKILL_ART: Record<MonopolySkillId, { icon: string; color: string }> = {
+  free_toll: { icon: '🛡️', color: '#14B8A6' }, instant_hotel: { icon: '🏨', color: '#F59E0B' },
+  black_hole: { icon: '🌀', color: '#8B5CF6' }, magnet: { icon: '🧲', color: '#0EA5E9' },
+  wall: { icon: '🧱', color: '#F97316' }, relocate_player: { icon: '✨', color: '#EC4899' },
+};
+
+export function MonopolySkillArt({ skill, compact = false }: { skill: MonopolySkillId; compact?: boolean }) {
+  const art = SKILL_ART[skill];
+  return <svg role="img" aria-label={MONOPOLY_SKILL_DETAILS[skill].title} viewBox="0 0 180 104" className={compact ? 'h-7 w-10 shrink-0' : 'h-24 w-full'}>
+    <defs><linearGradient id={`skill-${skill}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor={art.color} /><stop offset="1" stopColor="#14243A" /></linearGradient></defs>
+    <rect x="1" y="1" width="178" height="102" rx="16" fill={`url(#skill-${skill})`} stroke="rgba(255,255,255,.65)" strokeWidth="2" />
+    <circle cx="25" cy="22" r="2" fill="#fff" opacity=".8" /><circle cx="153" cy="78" r="3" fill="#fff" opacity=".65" />
+    <path d="M14 76 Q90 35 166 76" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="3" />
+    <text x="90" y="67" textAnchor="middle" fontSize="48">{art.icon}</text>
+  </svg>;
+}
+
 export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
   gameState,
   myPlayerId,
   isAnimatingBoard = false,
 }) => {
+  const [cardDetail, setCardDetail] = useState<{ playerId: string; cardId: 'free_fine' | MonopolySkillId } | null>(null);
   const [displayedCash, setDisplayedCash] = useState<Record<string, number>>(() => {
     const init: Record<string, number> = {};
     Object.values(gameState.players).forEach((p) => {
@@ -171,13 +199,6 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
       const g = MONOPOLY_BOARD_TILES[pr.tileIndex]?.group;
       if (g) groupCounts[g] = (groupCounts[g] || 0) + 1;
     });
-
-    const heldCardLabel =
-      p.heldCard === 'free_fine'
-        ? '🛡️ Bebas Denda 1×'
-        : p.heldCard === 'free_jail' || p.jailFreeCards > 0
-        ? '🗝️ Bebas Penjara 1×'
-        : 'Kartu: Kosong';
 
     return (
       <div key={pId} className="relative h-full">
@@ -352,19 +373,18 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
                 </div>
               </div>
 
-              {/* Held Card Status Pill */}
-              <div className="flex items-center justify-between gap-1">
-                <span
+              {/* Cards can be reopened for details from the player card. */}
+              <div className="flex flex-wrap items-center gap-1">
+                {p.heldCard === 'free_fine' && <button type="button" onClick={() => setCardDetail({ playerId: pId, cardId: 'free_fine' })} className="text-left text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-md border bg-[#5146C8]/30 text-[#DDD6FE] border-[#8065D8]/60">🛡️ Bebas Denda 1× · Detail</button>}
+                {(p.heldCard === 'free_jail' || p.jailFreeCards > 0) && <span className="text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-md border bg-[#FBBF24]/20 text-[#FDE68A] border-[#FBBF24]/50">🗝️ Bebas Penjara 1×</span>}
+                {(p.skillCards || []).map((skill, idx) => <button key={`${skill}-${idx}`} type="button" onClick={() => setCardDetail({ playerId: pId, cardId: skill })} className="flex items-center gap-1 text-left text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-md border bg-amber-400/15 text-amber-100 border-amber-300/50"><MonopolySkillArt skill={skill} compact />{MONOPOLY_SKILL_DETAILS[skill]?.title || skill} · Detail</button>)}
+                {!p.heldCard && !(p.skillCards || []).length && <span
                   className={`text-[7.5px] sm:text-[8px] font-black px-1 sm:px-1.5 py-0.5 rounded-md border truncate ${
-                    p.heldCard === 'free_fine'
-                      ? 'bg-[#5146C8]/30 text-[#DDD6FE] border-[#8065D8]/60'
-                      : p.heldCard === 'free_jail' || p.jailFreeCards > 0
-                      ? 'bg-[#FBBF24]/20 text-[#FDE68A] border-[#FBBF24]/50'
-                      : 'bg-[#101A35]/40 text-[#AFC0D8]/60 border-[#385276]/40'
+                    'bg-[#101A35]/40 text-[#AFC0D8]/60 border-[#385276]/40'
                   }`}
                 >
-                  {heldCardLabel}
-                </span>
+                  Kartu: Kosong
+                </span>}
               </div>
             </div>
           )}
@@ -389,6 +409,26 @@ export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({
       {myPlayerObj && opponentIds.length > 0 && (
         <div className="hidden lg:block w-px bg-[#385276]/75 my-1 shrink-0" />
       )}
+
+      <AnimatePresence>
+        {cardDetail && (() => {
+          const owner = gameState.players[cardDetail.playerId];
+          const isFine = cardDetail.cardId === 'free_fine';
+          const detail = cardDetail.cardId === 'free_fine' ? { title: 'Bebas Biaya Denda', chance: 'Selalu berhasil · 1 kali pakai', description: 'Batalkan satu biaya denda atau sewa yang sedang diminta. Kartu akan habis setelah digunakan.' } : MONOPOLY_SKILL_DETAILS[cardDetail.cardId];
+          if (!owner || !detail) return null;
+          return <motion.div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCardDetail(null)}>
+            <motion.div role="dialog" aria-modal="true" aria-labelledby="monopoly-card-detail-title" className="w-full max-w-sm rounded-2xl border border-amber-300/40 bg-[#14243A] p-5 text-white shadow-2xl" initial={{ y: 12, scale: 0.96 }} animate={{ y: 0, scale: 1 }} exit={{ y: 8, scale: 0.96 }} onClick={(event) => event.stopPropagation()}>
+              <div className="text-[10px] font-black uppercase tracking-widest text-amber-200">Kartu {owner.nickname}</div>
+              {cardDetail.cardId !== 'free_fine' && <MonopolySkillArt skill={cardDetail.cardId} />}
+              <h2 id="monopoly-card-detail-title" className="mt-1 text-lg font-black">{detail.title}</h2>
+              <div className="mt-2 inline-flex rounded-full bg-amber-300/15 px-2.5 py-1 text-xs font-bold text-amber-100">{detail.chance}</div>
+              <p className="mt-3 text-sm leading-relaxed text-slate-200">{detail.description}</p>
+              {!isFine && <p className="mt-2 text-[11px] text-slate-400">Skill aktif otomatis saat syarat terpenuhi. Tiap kartu sekali pemicu.</p>}
+              <button type="button" onClick={() => setCardDetail(null)} className="mt-4 w-full rounded-xl bg-amber-400 py-2 text-sm font-black text-slate-950">Tutup</button>
+            </motion.div>
+          </motion.div>;
+        })()}
+      </AnimatePresence>
 
       <div className="flex-1 min-w-0 flex flex-col gap-0.5 sm:gap-1">
         <div className="flex items-center justify-between px-1">

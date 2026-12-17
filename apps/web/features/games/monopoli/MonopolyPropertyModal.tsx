@@ -553,6 +553,16 @@ export const MonopolyTileInspectorModal: React.FC<MonopolyTileInspectorProps> = 
                   : 'Aturan Bangun: Bidak Anda harus berada tepat di petak ini untuk membangun.'}
               </div>
             )}
+            {canBuildHere && isOwner && isOwnableWithBuild && prop && prop.houses < 4 && gameState.availableHouses <= 0 && (
+              <div className="px-3 py-2 rounded-xl bg-slate-900/80 border border-rose-400/30 text-[11px] font-semibold text-rose-200">
+                Semua 32 rumah sedang dipakai di papan. Jual bangunan dari properti lain untuk mengembalikan rumah ke stok.
+              </div>
+            )}
+            {canBuildHere && isOwner && isOwnableWithBuild && prop && prop.houses === 4 && gameState.availableHotels <= 0 && (
+              <div className="px-3 py-2 rounded-xl bg-slate-900/80 border border-rose-400/30 text-[11px] font-semibold text-rose-200">
+                Semua hotel sedang dipakai di papan. Jual hotel dari properti lain untuk mengembalikan hotel ke stok.
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2">
               {isOwnableWithBuild && (
                 <>

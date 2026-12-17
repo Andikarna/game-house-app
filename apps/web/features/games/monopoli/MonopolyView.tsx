@@ -15,7 +15,7 @@ import { MonopolyBackdrop } from './MonopolyBackdrop';
 import { Monopoly3DBuildingPreview } from './Monopoly3DBuildingPreview';
 import { MonopolyBoard25D } from './MonopolyBoard25D';
 import { MonopolyDice } from './MonopolyDice';
-import { MonopolyTurnHUD } from './MonopolyTurnHUD';
+import { MonopolyTurnHUD, MonopolySkillArt } from './MonopolyTurnHUD';
 import { MonopolyTileInspectorModal, MonopolyPortfolioModal } from './MonopolyPropertyModal';
 import { MonopolyResultModal } from './MonopolyResultModal';
 import { MonopolyEventPopup } from './MonopolyEventPopup';
@@ -192,6 +192,8 @@ export const MonopolyView: React.FC = () => {
   const showCenterCardSwap = Boolean(
     isMyTurn && monoState.phase === 'card_swap_decision' && monoState.pendingHeldCard && !effectiveAnimBusy
   );
+  const showCenterSkillCardDecision = Boolean(isMyTurn && monoState.phase === 'skill_card_decision' && monoState.pendingSkillCard && !effectiveAnimBusy);
+  const showCenterSkillTarget = Boolean(isMyTurn && monoState.phase === 'skill_target_decision' && monoState.pendingSkillChoice && !effectiveAnimBusy);
   const showCenterFineDecision = Boolean(
     isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !effectiveAnimBusy
   );
@@ -224,6 +226,8 @@ export const MonopolyView: React.FC = () => {
       monoState.availableHotels > 0
   );
   const hasBlockingDecisionCard =
+    showCenterSkillCardDecision ||
+    showCenterSkillTarget ||
     showCenterBuy ||
     showCenterBuild ||
     showCenterTakeover ||
@@ -283,6 +287,21 @@ export const MonopolyView: React.FC = () => {
             onRoll={() => sendAction({ action: 'roll-dice' })}
             label={myPlayer?.inJail && monoState.phase === 'roll' ? 'LEMPAR (CARI KEMBAR)' : undefined}
           />
+
+          {isMyTurn && monoState.gameMode === 'monopoli-card-exclusive' && ((myPlayer?.skillCards?.length || 0) > 0 || monoState.phase === 'skill_target_decision') && (
+            <section className="w-full rounded-xl border border-amber-400/40 bg-[#13243a]/95 p-2.5 shadow-lg">
+              <div className="mb-2 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-200">
+                <span>🃏 Skill Otomatis</span><span>{myPlayer.skillCards.length}/2</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {myPlayer.skillCards.map((skill, idx) => {
+                  const labels: Record<string, string> = { free_toll: 'Bebas Denda / Akuisisi', instant_hotel: 'Hotel Instan', black_hole: 'Black Hole', magnet: 'Magnet Pemain', wall: 'Tembok', relocate_player: 'Pindahkan Lawan' };
+                  return <span key={`${skill}-${idx}`} className="flex items-center gap-1 rounded-lg border border-amber-300/30 bg-amber-500/15 px-2 py-1.5 text-[10px] font-bold text-amber-100"><MonopolySkillArt skill={skill} compact />{labels[skill] || skill}</span>;
+                })}
+              </div>
+              <p className="mt-1.5 text-[9px] text-slate-400">Peluang aktif 60%/80% diuji otomatis saat syarat terpenuhi. Jika skill meminta tujuan, klik petak langsung di map.</p>
+            </section>
+          )}
 
           {/* Jail Bail / Free Cards */}
           {isMyTurn && monoState.phase === 'roll' && myPlayer?.inJail && !effectiveAnimBusy && (
@@ -627,6 +646,22 @@ export const MonopolyView: React.FC = () => {
           </motion.div>
         )}
 
+        {showCenterSkillCardDecision && monoState.pendingSkillCard && myPlayer && (
+          <motion.section initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-[350px] rounded-2xl border-2 border-amber-300/70 bg-[#17243D]/95 p-3 shadow-2xl">
+            <div className="mb-2 text-center text-xs font-black uppercase tracking-wider text-amber-100">🃏 Skill Baru dari START</div>
+            <div className="mb-3 rounded-xl border border-amber-200/30 bg-amber-400/10 p-2 text-center">
+              <MonopolySkillArt skill={monoState.pendingSkillCard} />
+              <div className="text-sm font-black text-white">{monoState.pendingSkillCard.replaceAll('_', ' ')}</div>
+            </div>
+            <p className="mb-2 text-center text-[10px] text-slate-300">Slot penuh. Pilih kartu yang ingin diganti atau lewati kartu baru.</p>
+            <div className="grid grid-cols-1 gap-1.5">
+              {myPlayer.skillCards.map((skill, index) => <button key={`${skill}-${index}`} type="button" onClick={() => sendAction({ action: 'replace-skill-card', replaceIndex: index })} className="flex items-center gap-2 rounded-xl border border-amber-200/30 bg-amber-400/10 p-2 text-left text-[11px] font-bold text-amber-50"><MonopolySkillArt skill={skill} compact /><span>Ganti {skill.replaceAll('_', ' ')} dengan {monoState.pendingSkillCard?.replaceAll('_', ' ')}</span></button>)}
+              <button type="button" onClick={() => sendAction({ action: 'skip-skill-card' })} className={`rounded-xl px-3 py-2 text-[11px] font-black ${MONOPOLY_THEME.actions.secondary}`}>Lewati kartu skill baru</button>
+            </div>
+          </motion.section>
+        )}
+        {showCenterSkillTarget && monoState.pendingSkillChoice && <div className="w-full max-w-[330px] rounded-xl border border-amber-300/50 bg-[#17243D]/95 p-2 text-center text-[11px] font-bold text-amber-100">✨ Skill aktif! Klik petak tujuan langsung di map.</div>}
+
         {/* Decision 5: Replace Held Card or Keep Old */}
         {showCenterCardSwap && monoState.pendingHeldCard && myPlayer && (
           <motion.div
@@ -734,7 +769,7 @@ export const MonopolyView: React.FC = () => {
               </span>
             </div>
             <p className="text-[10px] text-[#AFC0D8] leading-snug">
-              Tunai ({formatRupiah(myPlayer?.cash || 0)}) kurang. Buka <strong className="text-[#6EE7B7]">Aset</strong> untuk jual rumah/properti ke Bank. Jika memilih Bangkrut, semua bangunan dihapus jadi lahan kosong!
+              Tunai ({formatRupiah(myPlayer?.cash || 0)}) kurang. Buka <strong className="text-[#6EE7B7]">Aset</strong> untuk menjual atau menggadaikan properti. Bangkrut hanya terjadi jika seluruh aset dan kartu bebas biaya tidak cukup melunasi utang.
             </p>
             {myPlayer?.heldCard === 'free_fine' && (
               <button
@@ -767,10 +802,11 @@ export const MonopolyView: React.FC = () => {
               </button>
               <button
                 type="button"
+                title="Aset akan dilikuidasi lebih dulu. Pemain hanya bangkrut jika hasilnya tetap tidak cukup untuk membayar utang."
                 onClick={() => sendAction({ action: 'declare-bankruptcy' })}
                 className={`py-1.5 px-2 rounded-xl text-[10px] font-black cursor-pointer ${MONOPOLY_THEME.actions.danger}`}
               >
-                🏳️ Bangkrut
+                🏳️ Likuidasi / Bangkrut
               </button>
             </div>
           </div>
@@ -828,7 +864,7 @@ export const MonopolyView: React.FC = () => {
             </h3>
             <span className="text-[10px] text-[#AFC0D8] font-mono">
               Room: <strong className="text-[#FBBF24] font-black">{room?.code}</strong> •{' '}
-              {monoState.gameMode === 'monopoli-cepat' ? 'Mode Cepat ⚡' : 'Klasik'} • Putaran #{monoState.turnNumber}
+              {monoState.gameMode === 'monopoli-cepat' ? 'Mode Cepat ⚡' : monoState.gameMode === 'monopoli-card-exclusive' ? 'Card Exclusive 🃏' : 'Klasik'} • Putaran #{monoState.turnNumber}
             </span>
           </div>
         </div>
@@ -896,6 +932,8 @@ export const MonopolyView: React.FC = () => {
           myPlayerId={playerId}
           selectedTileIndex={selectedTileIndex}
           onSelectTile={(idx) => setSelectedTileIndex(idx)}
+          skillTargetMode={monoState.phase === 'skill_target_decision' ? monoState.pendingSkillChoice?.skill as 'black_hole' | 'wall' | 'relocate_player' : null}
+          onSkillTargetSelect={(idx) => { if (isMyTurn && monoState.phase === 'skill_target_decision') sendAction({ action: 'select-skill-target', targetTile: idx }); }}
           onClickDeck={(deck) => {
             if (!effectiveAnimBusy && isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck === deck) {
               sendAction({ action: 'draw-card' });

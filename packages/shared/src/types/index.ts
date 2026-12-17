@@ -1,6 +1,6 @@
 export type GameId = 'panjat-pinang' | 'ludo' | 'snake-ladder' | 'uno' | 'monopoli' | 'impostor-desa' | 'obstacle-race' | 'card-battle' | 'mini-battle-arena' | 'hidden-team';
 
-export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'uno-tag-team' | 'monopoli-klasik' | 'monopoli-cepat' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
+export type GameMode = 'classic-race' | 'survival-climb' | 'skill-battle' | 'classic' | 'quick' | 'snake-classic' | 'snake-quick' | 'snake-hard' | 'uno-classic' | 'uno-stack' | 'uno-chaos' | 'uno-tag-team' | 'monopoli-klasik' | 'monopoli-cepat' | 'monopoli-card-exclusive' | 'impostor-classic' | 'hidden-team-standard' | 'hidden-team-4r' | 'hidden-team-5r' | 'hidden-team-6r';
 
 export type RoomStatus = 'lobby' | 'countdown' | 'in-game' | 'finished';
 
@@ -743,6 +743,7 @@ export interface MonopolyPlayerState {
   jailTurns: number;
   jailFreeCards: number;
   heldCard: MonopolyHeldCardType | null;
+  skillCards: MonopolySkillId[];
   isBankrupt: boolean;
   bankruptOrder?: number;
   consecutiveDoubles: number;
@@ -752,8 +753,14 @@ export interface MonopolyPlayerState {
   isBot?: boolean;
 }
 
+export type MonopolySkillId = 'free_toll' | 'instant_hotel' | 'black_hole' | 'magnet' | 'wall' | 'relocate_player';
+export interface MonopolySkillStructure { id: string; ownerId: string; type: 'black_hole' | 'wall'; tileIndex: number; destinationTileIndex?: number; }
+export interface MonopolySkillEffectEvent { skill: MonopolySkillId; tileIndex: number; targetTileIndex?: number; triggeredAt: number; }
+
 export type MonopolyTurnPhase =
   | 'roll'
+  | 'skill_card_decision'
+  | 'skill_target_decision'
   | 'draw_card_decision'
   | 'card_swap_decision'
   | 'fine_decision'
@@ -837,6 +844,9 @@ export interface MonopolyGameState {
   builtTilesThisTurn?: number[];
   pendingCardDeck?: 'chance' | 'community' | null;
   pendingHeldCard?: MonopolyHeldCardType | null;
+  pendingSkillCard?: MonopolySkillId | null;
+  pendingSkillChoice?: { playerId: string; skill: MonopolySkillId; sourceTile: number } | null;
+  pendingSkillLanding?: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean } } | null;
   pendingFine?: {
     amount: number;
     reason: string;
@@ -855,6 +865,8 @@ export interface MonopolyGameState {
   players: Record<string, MonopolyPlayerState>;
   playerOrder: string[];
   properties: Record<number, MonopolyPropertyState>;
+  skillStructures: MonopolySkillStructure[];
+  lastSkillEffect?: MonopolySkillEffectEvent | null;
   auction: MonopolyAuctionState | null;
   pendingTrade: MonopolyTradeOffer | null;
   debt: MonopolyDebtState | null;
@@ -867,6 +879,9 @@ export interface MonopolyGameState {
 }
 
 export type MonopolyInput =
+  | { action: 'replace-skill-card'; replaceIndex: number }
+  | { action: 'skip-skill-card' }
+  | { action: 'select-skill-target'; targetTile: number }
   | { action: 'roll-dice' }
   | { action: 'draw-card' }
   | { action: 'replace-held-card'; replace: boolean }

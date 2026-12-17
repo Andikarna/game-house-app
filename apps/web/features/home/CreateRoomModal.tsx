@@ -471,6 +471,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               [
                 { id: 'monopoli-klasik', title: 'Klasik (Rp 1,5 Jt)' },
                 { id: 'monopoli-cepat', title: 'Mode Cepat ⚡' },
+                { id: 'monopoli-card-exclusive', title: 'Card Exclusive 🃏' },
               ].map((m) => (
                 <button
                   key={m.id}

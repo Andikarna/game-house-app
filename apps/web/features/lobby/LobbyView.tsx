@@ -392,6 +392,7 @@ export const LobbyView: React.FC = () => {
       desc: 'Mulai dengan 1 properti acak & dana Jackpot Parkir Bebas!',
       icon: '⚡',
     },
+    { id: 'monopoli-card-exclusive', title: 'Card Exclusive 🃏', desc: 'Dapatkan skill saat melewati START. Maksimal 2 kartu skill, tiap kartu hanya sekali pakai.', icon: '🃏' },
   ];
 
   const currentModes =
