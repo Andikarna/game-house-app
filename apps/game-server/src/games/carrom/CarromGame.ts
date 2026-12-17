@@ -171,7 +171,10 @@ export class CarromGame implements GameModule {
       d.x += d.vx * dt; d.y += d.vy * dt;
       d.vx *= Math.pow(0.985, dt * 60); d.vy *= Math.pow(0.985, dt * 60);
       if (Math.hypot(d.vx,d.vy) < 0.003) { d.vx = 0; d.vy = 0; }
-      const pocket = [[0.07,0.07],[0.93,0.07],[0.07,0.93],[0.93,0.93]].some(([x,y]) => Math.hypot(d.x-x,d.y-y) < 0.058 && Math.hypot(d.vx,d.vy) < 1.8);
+      // Keep the physics pockets aligned with the visible pocket centers on the board.
+      // Capture coins on entry regardless of speed so fast shots do not bounce off the rail.
+      const pocket = [[0.09,0.09],[0.91,0.09],[0.09,0.91],[0.91,0.91]]
+        .some(([x,y]) => Math.hypot(d.x-x,d.y-y) < 0.07);
       if (pocket) { d.pocketed = true; d.vx = 0; d.vy = 0; if (d.id) this.pocketedThisShot.push(d.id); continue; }
       if (d.x < 0.09 + d.radius) { d.x = 0.09 + d.radius; d.vx = Math.abs(d.vx) * 0.82; }
       if (d.x > 0.91 - d.radius) { d.x = 0.91 - d.radius; d.vx = -Math.abs(d.vx) * 0.82; }
