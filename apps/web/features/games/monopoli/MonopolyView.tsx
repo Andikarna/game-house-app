@@ -299,7 +299,7 @@ export const MonopolyView: React.FC = () => {
                   return <span key={`${skill}-${idx}`} className="flex items-center gap-1 rounded-lg border border-amber-300/30 bg-amber-500/15 px-2 py-1.5 text-[10px] font-bold text-amber-100"><MonopolySkillArt skill={skill} compact />{labels[skill] || skill}</span>;
                 })}
               </div>
-              <p className="mt-1.5 text-[9px] text-slate-400">Peluang aktif 60%/80% diuji otomatis saat syarat terpenuhi. Jika skill meminta tujuan, klik petak langsung di map.</p>
+              <p className="mt-1.5 text-[9px] text-slate-400">Skill aktif otomatis dan selalu menjalankan efek saat syaratnya terpenuhi. Jika skill meminta tujuan, klik petak langsung di map.</p>
             </section>
           )}
 

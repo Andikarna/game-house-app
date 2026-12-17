@@ -32,12 +32,12 @@ interface CashFloatBadge {
 }
 
 const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
-  free_toll: { title: 'Bebas Denda & Akuisisi', chance: '60% · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
-  instant_hotel: { title: 'Hotel Instan', chance: '60% · saat ke lahan sendiri', description: 'Langsung bangun hotel di lahanmu.' },
-  black_hole: { title: 'Black Hole', chance: '80% · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
-  magnet: { title: 'Magnet Pemain', chance: '80% · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
-  wall: { title: 'Tembok', chance: '80% · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghilangkan tembok.' },
-  relocate_player: { title: 'Pindahkan Lawan', chance: '60% · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
+  free_toll: { title: 'Bebas Denda & Akuisisi', chance: 'Otomatis · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
+  instant_hotel: { title: 'Hotel Instan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Langsung bangun hotel di lahanmu saat uang dan stok hotel mencukupi.' },
+  black_hole: { title: 'Black Hole', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
+  magnet: { title: 'Magnet Pemain', chance: 'Otomatis · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
+  wall: { title: 'Tembok', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghilangkan tembok.' },
+  relocate_player: { title: 'Pindahkan Lawan', chance: 'Otomatis · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
 };
 
 const SKILL_ART: Record<MonopolySkillId, { icon: string; color: string }> = {

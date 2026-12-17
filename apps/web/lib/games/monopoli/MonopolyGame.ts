@@ -780,9 +780,9 @@ export class MonopolyGame implements GameModule {
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
     const ownerOnTile = Array.from(this.players.values()).find((other) => other.playerId !== player.playerId && !other.isBankrupt && other.position === tileIndex);
-    const chances: Record<MonopolySkillId, number> = { free_toll: 60, instant_hotel: 60, black_hole: 80, magnet: 80, wall: 80, relocate_player: 60 };
+    const isOwnableTile = tile?.type === 'property' || tile?.type === 'railroad' || tile?.type === 'utility';
     const matching = player.skillCards.filter((skill) => {
-      if (skill === 'free_toll') return tile?.type === 'property' && Boolean(prop?.ownerId && prop.ownerId !== player.playerId);
+      if (skill === 'free_toll') return isOwnableTile && Boolean(prop?.ownerId && prop.ownerId !== player.playerId);
       if (skill === 'relocate_player') return Boolean(ownerOnTile);
       if (skill === 'instant_hotel') return tile?.type === 'property' && prop?.ownerId === player.playerId && prop.houses < 5;
       return tile?.type === 'property' && prop?.ownerId === player.playerId;
@@ -791,20 +791,17 @@ export class MonopolyGame implements GameModule {
       const cardIndex = player.skillCards.indexOf(skill);
       if (cardIndex < 0) continue;
       const stillEligible = skill === 'free_toll'
-        ? Boolean(prop?.ownerId && prop.ownerId !== player.playerId)
+        ? Boolean(isOwnableTile && prop?.ownerId && prop.ownerId !== player.playerId)
         : skill === 'relocate_player'
         ? Array.from(this.players.values()).some((other) => other.playerId !== player.playerId && !other.isBankrupt && other.position === tileIndex)
         : skill === 'instant_hotel'
         ? Boolean(prop?.ownerId === player.playerId && prop.houses < 5)
         : Boolean(prop?.ownerId === player.playerId);
       if (!stillEligible) continue;
-      player.skillCards.splice(cardIndex, 1); // One activation attempt per card when its condition is met.
-      const activated = Math.random() * 100 < chances[skill];
-      if (!activated) {
-        this.lastMoveNotice = `🎲 Skill ${skill.replaceAll('_', ' ')} ${player.nickname} gagal aktif (${chances[skill]}%).`;
-        this.addLog(this.lastMoveNotice, 'card');
-        continue;
-      }
+      // A skill card that meets its trigger condition always resolves; never consume
+      // a card on a random roll that produces no gameplay effect.
+      if (skill === 'instant_hotel' && (this.availableHotels <= 0 || player.cash < (tile?.houseCost || 0))) continue;
+      player.skillCards.splice(cardIndex, 1);
       if (skill === 'free_toll' && prop) {
         prop.ownerId = player.playerId; // Rent and acquisition are both free on this eligible opponent property.
         this.lastSkillEffect = { skill, tileIndex, triggeredAt: Date.now() };
