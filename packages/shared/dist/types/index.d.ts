@@ -606,7 +606,7 @@ export interface MonopolySkillEffectEvent {
     targetTileIndex?: number;
     triggeredAt: number;
 }
-export type MonopolyTurnPhase = 'roll' | 'skill_card_decision' | 'skill_target_decision' | 'draw_card_decision' | 'card_swap_decision' | 'fine_decision' | 'buy_decision' | 'build_decision' | 'takeover_decision' | 'debt_resolution' | 'turn_end' | 'finished';
+export type MonopolyTurnPhase = 'roll' | 'skill_use_decision' | 'skill_card_decision' | 'skill_target_decision' | 'draw_card_decision' | 'card_swap_decision' | 'fine_decision' | 'buy_decision' | 'build_decision' | 'takeover_decision' | 'debt_resolution' | 'turn_end' | 'finished';
 export interface MonopolyAuctionState {
     tileIndex: number;
     highestBid: number;
@@ -690,6 +690,7 @@ export interface MonopolyGameState {
             railroadMultiplier?: number;
             utilityTenX?: boolean;
         };
+        skipFreeToll?: boolean;
     } | null;
     pendingSkillRentQueue?: {
         playerId: string;
@@ -727,6 +728,9 @@ export interface MonopolyGameState {
     rankings: PlayerGameResult[];
 }
 export type MonopolyInput = {
+    action: 'use-skill';
+    use: boolean;
+} | {
     action: 'replace-skill-card';
     replaceIndex: number;
 } | {

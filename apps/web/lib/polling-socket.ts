@@ -410,6 +410,7 @@ class PollingSocket {
           payload?.action === 'catch-uno' ||
           payload?.action === 'pass-turn';
         const isMonopolyAction =
+          payload?.action === 'use-skill' ||
           payload?.action === 'pay-jail-bail' ||
           payload?.action === 'use-jail-card' ||
           payload?.action === 'buy-property' ||

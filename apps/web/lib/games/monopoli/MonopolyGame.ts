@@ -74,7 +74,7 @@ export class MonopolyGame implements GameModule {
   private pendingHeldCard: MonopolyHeldCardType | null = null;
   private pendingSkillCard: MonopolySkillId | null = null;
   private pendingSkillChoice: { playerId: string; skill: MonopolySkillId; sourceTile: number } | null = null;
-  private pendingSkillLanding: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean } } | null = null;
+  private pendingSkillLanding: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean }; skipFreeToll?: boolean } | null = null;
   private pendingSkillRentQueue: { playerId: string; tileIndex: number }[] = [];
   private pendingSkillRentActorId: string | null = null;
   private pendingFine: {
@@ -432,6 +432,9 @@ export class MonopolyGame implements GameModule {
     const isTurnOwner = currentId === playerId;
 
     switch (input.action) {
+      case 'use-skill':
+        if (isTurnOwner && this.phase === 'skill_use_decision' && typeof input.use === 'boolean') this.handleOptionalSkill(player, input.use);
+        break;
       case 'replace-skill-card':
         if (isTurnOwner && this.phase === 'skill_card_decision') this.handleSkillCardDecision(player, input.replaceIndex);
         break;
@@ -770,11 +773,11 @@ export class MonopolyGame implements GameModule {
         id: `${Date.now()}-${Math.random()}`,
         ownerId: player.playerId,
         type: 'black_hole',
-        tileIndex: choice.sourceTile,
-        destinationTileIndex: resolvedTarget,
+        tileIndex: resolvedTarget,
+        destinationTileIndex: choice.sourceTile,
       });
-      this.lastSkillEffect = { skill: choice.skill, tileIndex: choice.sourceTile, targetTileIndex: resolvedTarget, triggeredAt: Date.now() };
-      this.lastMoveNotice = `🌀 Black Hole aktif dari ${MONOPOLY_BOARD_TILES[choice.sourceTile].name} ke ${MONOPOLY_BOARD_TILES[resolvedTarget].name}.`;
+      this.lastSkillEffect = { skill: choice.skill, tileIndex: resolvedTarget, targetTileIndex: choice.sourceTile, triggeredAt: Date.now() };
+      this.lastMoveNotice = `🌀 Black Hole aktif dari ${MONOPOLY_BOARD_TILES[resolvedTarget].name} ke ${MONOPOLY_BOARD_TILES[choice.sourceTile].name}.`;
     } else if (choice.skill === 'wall') {
       this.skillStructures.push({
         id: `${Date.now()}-${Math.random()}`,
@@ -809,22 +812,40 @@ export class MonopolyGame implements GameModule {
     this.resumePendingSkillLanding(player, true);
   }
 
-  private resumePendingSkillLanding(player: MonopolyPlayerState, skipWalkAnimDelay: boolean = false): void {
+  private handleOptionalSkill(player: MonopolyPlayerState, use: boolean): void {
+    const choice = this.pendingSkillChoice;
+    if (!choice || choice.playerId !== player.playerId || choice.skill !== 'free_toll') return;
+    const index = player.skillCards.indexOf('free_toll');
+    const prop = this.properties[choice.sourceTile];
+    this.pendingSkillChoice = null;
+    if (use && index >= 0 && prop?.ownerId && prop.ownerId !== player.playerId) {
+      player.skillCards.splice(index, 1);
+      prop.ownerId = player.playerId;
+      this.lastSkillEffect = { skill: 'free_toll', tileIndex: choice.sourceTile, triggeredAt: Date.now() };
+      this.lastMoveNotice = `🛡️ ${player.nickname} memakai Bebas Biaya & Ambil Alih di ${MONOPOLY_BOARD_TILES[choice.sourceTile].name}.`;
+    } else {
+      this.lastMoveNotice = `🃏 ${player.nickname} menyimpan skill Bebas Biaya & Ambil Alih.`;
+    }
+    this.addLog(this.lastMoveNotice, 'card');
+    this.resumePendingSkillLanding(player, true, true);
+  }
+
+  private resumePendingSkillLanding(player: MonopolyPlayerState, skipWalkAnimDelay: boolean = false, skipFreeToll: boolean = false): void {
     const landing = this.pendingSkillLanding;
     if (!landing) return;
     this.pendingSkillLanding = null;
     this.phase = 'roll';
-    this.resolveLandingTile(player, landing.tileIndex, landing.diceSum, skipWalkAnimDelay ? 0 : landing.extraAnimMs, landing.options);
+    this.resolveLandingTile(player, landing.tileIndex, landing.diceSum, skipWalkAnimDelay ? 0 : landing.extraAnimMs, landing.options, skipFreeToll || Boolean(landing.skipFreeToll));
   }
 
-  private triggerExclusiveSkills(player: MonopolyPlayerState, tileIndex: number, extraAnimMs: number = 0): boolean {
+  private triggerExclusiveSkills(player: MonopolyPlayerState, tileIndex: number, extraAnimMs: number = 0, skipFreeToll: boolean = false): boolean {
     if (this.settings.gameMode !== 'monopoli-card-exclusive') return false;
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
     const ownerOnTile = Array.from(this.players.values()).find((other) => other.playerId !== player.playerId && !other.isBankrupt && other.position === tileIndex);
     const isOwnableTile = tile?.type === 'property' || tile?.type === 'railroad' || tile?.type === 'utility';
     const matching = player.skillCards.filter((skill) => {
-      if (skill === 'free_toll') return isOwnableTile && Boolean(prop?.ownerId && prop.ownerId !== player.playerId);
+      if (skill === 'free_toll') return !skipFreeToll && isOwnableTile && Boolean(prop?.ownerId && prop.ownerId !== player.playerId);
       if (skill === 'relocate_player') return Boolean(ownerOnTile);
       if (skill === 'instant_hotel') return tile?.type === 'property' && prop?.ownerId === player.playerId && prop.houses < 5;
       return tile?.type === 'property' && prop?.ownerId === player.playerId;
@@ -840,15 +861,18 @@ export class MonopolyGame implements GameModule {
         ? Boolean(prop?.ownerId === player.playerId && prop.houses < 5)
         : Boolean(prop?.ownerId === player.playerId);
       if (!stillEligible) continue;
-      // A skill card that meets its trigger condition always resolves; never consume
-      // a card on a random roll that produces no gameplay effect.
+      if (skill === 'free_toll') {
+        this.pendingSkillChoice = { playerId: player.playerId, skill, sourceTile: tileIndex };
+        this.phase = 'skill_use_decision';
+        this.lastMoveNotice = `🛡️ ${player.nickname} dapat memakai Bebas Biaya & Ambil Alih atau menyimpannya.`;
+        this.resetTurnTimer(extraAnimMs);
+        this.scheduleBotOrTimer(Math.max(1.4, extraAnimMs / 1000 + 0.7));
+        this.broadcastState();
+        return true;
+      }
       if (skill === 'instant_hotel' && (this.availableHotels <= 0 || player.cash < (tile?.houseCost || 0))) continue;
       player.skillCards.splice(cardIndex, 1);
-      if (skill === 'free_toll' && prop) {
-        prop.ownerId = player.playerId; // Rent and acquisition are both free on this eligible opponent property.
-        this.lastSkillEffect = { skill, tileIndex, triggeredAt: Date.now() };
-        this.lastMoveNotice = `🛡️ Skill Bebas Denda & Akuisisi aktif! ${player.nickname} mengambil alih ${tile.name} tanpa biaya.`;
-      } else if (skill === 'instant_hotel' && prop && tile) {
+      if (skill === 'instant_hotel' && prop && tile) {
         if (this.availableHotels > 0 && player.cash >= (tile.houseCost || 0)) {
           player.cash -= tile.houseCost || 0;
           prop.houses = 5;
@@ -1135,7 +1159,8 @@ export class MonopolyGame implements GameModule {
     tileIndex: number,
     diceSum: number,
     extraAnimMs: number,
-    options?: { railroadMultiplier?: number; utilityTenX?: boolean }
+    options?: { railroadMultiplier?: number; utilityTenX?: boolean },
+    skipFreeToll: boolean = false
   ): void {
     if (this.pendingSkillCard) {
       this.pendingSkillLanding = { tileIndex, diceSum, extraAnimMs, options };
@@ -1146,8 +1171,8 @@ export class MonopolyGame implements GameModule {
       this.broadcastState();
       return;
     }
-    this.pendingSkillLanding = { tileIndex, diceSum, extraAnimMs, options };
-    if (this.triggerExclusiveSkills(player, tileIndex, extraAnimMs)) return;
+    this.pendingSkillLanding = { tileIndex, diceSum, extraAnimMs, options, skipFreeToll };
+    if (this.triggerExclusiveSkills(player, tileIndex, extraAnimMs, skipFreeToll)) return;
     this.pendingSkillLanding = null;
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     if (!tile) {
@@ -2554,6 +2579,10 @@ export class MonopolyGame implements GameModule {
 
   private executeBotTurnStep(bot: MonopolyPlayerState): void {
     if (this.finished || bot.isBankrupt) return;
+    if (this.phase === 'skill_use_decision') {
+      this.handleOptionalSkill(bot, true);
+      return;
+    }
 
     if (this.phase === 'roll') {
       if (bot.inJail) {
@@ -2765,6 +2794,10 @@ export class MonopolyGame implements GameModule {
   }
 
   private handleCurrentTurnTimeout(player: MonopolyPlayerState): void {
+    if (this.phase === 'skill_use_decision') {
+      this.handleOptionalSkill(player, false);
+      return;
+    }
     if (this.phase === 'skill_card_decision') { this.handleSkillCardDecision(player, null); return; }
     if (this.phase === 'skill_target_decision') {
       const target = this.pickBotSkillTargetTile(

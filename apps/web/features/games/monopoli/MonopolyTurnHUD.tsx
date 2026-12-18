@@ -32,12 +32,12 @@ interface CashFloatBadge {
 }
 
 export const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
-  free_toll: { title: 'Bebas Denda & Akuisisi', chance: 'Otomatis · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
-  instant_hotel: { title: 'Hotel Instan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Langsung bangun hotel 3D di lahanmu saat uang dan stok hotel mencukupi.' },
-  black_hole: { title: 'Black Hole', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
-  magnet: { title: 'Magnet Pemain', chance: 'Otomatis · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
-  wall: { title: 'Tembok Penahan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghentikan langkah dan menghilangkan tembok.' },
-  relocate_player: { title: 'Pindahkan Lawan', chance: 'Otomatis · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
+  free_toll: { title: 'Bebas Biaya & Ambil Alih', chance: 'Pilihan · saat ke lahan lawan', description: 'Pilih untuk memakai skill agar bebas sewa dan mengambil alih lahan tanpa biaya.' },
+  instant_hotel: { title: 'Hotel Instan', chance: 'Saat ke lahan sendiri', description: 'Langsung bangun hotel 3D di lahanmu saat uang dan stok hotel mencukupi.' },
+  black_hole: { title: 'Black Hole', chance: 'Saat ke lahan sendiri', description: 'Pilih kota pintu masuk. Pemain yang masuk berpindah ke kota pemilik skill dan portal hilang.' },
+  magnet: { title: 'Magnet Pemain', chance: 'Saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
+  wall: { title: 'Tembok Penahan', chance: 'Saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghentikan langkah dan menghilangkan tembok.' },
+  relocate_player: { title: 'Pindahkan Lawan', chance: 'Saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
 };
 
 const SKILL_ART: Record<MonopolySkillId, { icon: string; color: string; accent: string; dark: string }> = {
