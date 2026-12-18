@@ -567,8 +567,19 @@ export async function POST(
       if (isMonopoly && (room.players.length < 4 || room.players.length > 6)) {
         return NextResponse.json({ success: false, error: 'Monopoli Nusantara membutuhkan 4 hingga 6 pemain untuk memulai.' }, { status: 400 });
       }
-      if (isCarrom && (room.players.length !== room.settings.maxPlayers || ![4,5,6].includes(room.settings.maxPlayers) || (room.settings.maxPlayers === 4 ? room.settings.gameMode !== 'carrom-doubles' : room.settings.maxPlayers === 5 ? room.settings.gameMode !== 'carrom-ffa-5' : room.settings.gameMode !== 'carrom-ffa-6'))) {
-        return NextResponse.json({ success: false, error: 'Mode Carrom ini membutuhkan jumlah pemain yang sesuai (4 Doubles, 5 FFA, atau 6 FFA).' }, { status: 400 });
+      if (isCarrom) {
+        const isDoubles = room.settings.gameMode === 'carrom-doubles';
+        const modeMatchesCapacity = room.settings.maxPlayers === 4
+          ? isDoubles
+          : room.settings.maxPlayers === 5
+          ? room.settings.gameMode === 'carrom-ffa-5'
+          : room.settings.maxPlayers === 6 && room.settings.gameMode === 'carrom-ffa-6';
+        const minPlayers = isDoubles ? 4 : 2;
+        if (!modeMatchesCapacity || room.players.length < minPlayers || room.players.length > room.settings.maxPlayers) {
+          return NextResponse.json({ success: false, error: isDoubles
+            ? `Carrom Doubles membutuhkan 4 pemain (${room.players.length}/4).`
+            : `Carrom FFA membutuhkan minimal 2 pemain dan maksimal ${room.settings.maxPlayers} (${room.players.length}/${room.settings.maxPlayers}).` }, { status: 400 });
+        }
       }
 
       const initialGameState = createInitialGameState(room);

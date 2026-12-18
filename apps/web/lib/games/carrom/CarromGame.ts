@@ -2,7 +2,7 @@ import { GameId, GameMode, RoomSettings, Player, GameResultData } from '@gamehou
 import { GameModule } from '../../core/GameModule';
 
 export class CarromGame implements GameModule {
-  readonly id: GameId = 'carrom'; readonly name = 'Carrom Board'; readonly minPlayers = 4; readonly maxPlayers = 6;
+  readonly id: GameId = 'carrom'; readonly name = 'Carrom Board'; readonly minPlayers = 2; readonly maxPlayers = 6;
   readonly availableModes: GameMode[] = ['carrom-doubles', 'carrom-ffa-5', 'carrom-ffa-6'];
   private state: any = {};
   initialize(roomId: string, players: Player[], settings: RoomSettings): void {

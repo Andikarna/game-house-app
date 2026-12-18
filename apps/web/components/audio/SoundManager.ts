@@ -1094,6 +1094,65 @@ class SoundManager {
     } catch {}
   }
 
+  public playCarromCollision(strength: number = 0.5) {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const impact = Math.max(0, Math.min(1, strength));
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 + impact * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.055);
+      gain.gain.setValueAtTime((0.035 + impact * 0.085) * this.volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(this.sfxGain || this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    } catch {}
+  }
+
+  public playCarromPocket() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(68, now + 0.16);
+      gain.gain.setValueAtTime(0.18 * this.volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.sfxGain || this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+
+      if (this.noiseBuffer) {
+        const noise = this.ctx.createBufferSource();
+        const filter = this.ctx.createBiquadFilter();
+        const noiseGain = this.ctx.createGain();
+        noise.buffer = this.noiseBuffer;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+        noiseGain.gain.setValueAtTime(0.045 * this.volume, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(this.sfxGain || this.ctx.destination);
+        noise.start(now);
+        noise.stop(now + 0.13);
+      }
+    } catch {}
+  }
+
   public playCriticalRoll() {
     if (this.isMuted) return;
     this.initContext();

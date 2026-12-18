@@ -680,9 +680,17 @@ export class Room {
         return { canStart: false, reason: 'Monopoli Nusantara mendukung maksimal 6 pemain.' };
       }
     } else if (this.settings.gameId === 'carrom') {
-      const modeMatchesSeats = this.settings.maxPlayers === 4 ? this.settings.gameMode === 'carrom-doubles' : this.settings.maxPlayers === 5 ? this.settings.gameMode === 'carrom-ffa-5' : this.settings.maxPlayers === 6 && this.settings.gameMode === 'carrom-ffa-6';
-      if ((this.settings.maxPlayers !== 4 && this.settings.maxPlayers !== 5 && this.settings.maxPlayers !== 6) || !modeMatchesSeats || this.players.size !== this.settings.maxPlayers) {
-        return { canStart: false, reason: `Carrom membutuhkan tepat ${this.settings.maxPlayers} pemain untuk mode ini.` };
+      const isDoubles = this.settings.gameMode === 'carrom-doubles';
+      const modeMatchesCapacity = this.settings.maxPlayers === 4
+        ? isDoubles
+        : this.settings.maxPlayers === 5
+        ? this.settings.gameMode === 'carrom-ffa-5'
+        : this.settings.maxPlayers === 6 && this.settings.gameMode === 'carrom-ffa-6';
+      const minPlayers = isDoubles ? 4 : 2;
+      if (!modeMatchesCapacity || this.players.size < minPlayers || this.players.size > this.settings.maxPlayers) {
+        return { canStart: false, reason: isDoubles
+          ? `Carrom Doubles membutuhkan 4 pemain (${this.players.size}/4).`
+          : `Carrom FFA membutuhkan minimal 2 pemain dan maksimal ${this.settings.maxPlayers} (${this.players.size}/${this.settings.maxPlayers}).` };
       }
     } else if (this.players.size < 2) {
       return { canStart: false, reason: 'At least 2 players are required to start.' };

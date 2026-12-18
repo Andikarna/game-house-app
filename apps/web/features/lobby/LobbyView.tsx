@@ -86,10 +86,11 @@ export const LobbyView: React.FC = () => {
   const isGameDisabled = isImpostorDesa || isHiddenTeam;
   const isSixPlayerBoard =
     room.settings.gameId === 'ludo' || room.settings.gameId === 'snake-ladder';
+  const isCarromDoubles = isCarrom && room.settings.gameMode === 'carrom-doubles';
   const minPlayersRequired = isHiddenTeam
     ? 6
     : isCarrom
-    ? room.settings.maxPlayers
+    ? isCarromDoubles ? 4 : 2
     : isImpostorDesa || isUno || isMonopoly
     ? 4
     : isSixPlayerBoard || isPanjatPinang
@@ -113,7 +114,6 @@ export const LobbyView: React.FC = () => {
     !isGameDisabled &&
     room.players.length >= minPlayersRequired &&
     room.players.length <= maxPlayersAllowed &&
-    (!isCarrom || room.players.length === room.settings.maxPlayers) &&
     !isOddUnoTagTeam &&
     allReady;
 
@@ -421,8 +421,8 @@ export const LobbyView: React.FC = () => {
 
   const carromModes: { id: GameMode; title: string; desc: string; icon: string }[] = [
     { id: 'carrom-doubles', title: 'Classic Doubles · 4 pemain', desc: 'Dua tim, pasangan duduk berseberangan. Selesaikan 9 bidak tim dan cover Queen.', icon: '⚫' },
-    { id: 'carrom-ffa-5', title: 'FFA GameHouse · 5 pemain', desc: 'Aturan khusus GameHouse: 4 bidak per pemain, satu Queen bersama.', icon: '🟤' },
-    { id: 'carrom-ffa-6', title: 'FFA GameHouse · 6 pemain', desc: 'Aturan khusus GameHouse: 4 bidak per pemain, satu Queen bersama.', icon: '🟤' },
+    { id: 'carrom-ffa-5', title: 'FFA GameHouse · maks. 5 pemain', desc: 'Mulai dengan minimal 2 pemain. 4 bidak per pemain, satu Queen bersama.', icon: '🟤' },
+    { id: 'carrom-ffa-6', title: 'FFA GameHouse · maks. 6 pemain', desc: 'Mulai dengan minimal 2 pemain. 4 bidak per pemain, satu Queen bersama.', icon: '🟤' },
   ];
 
   const currentModes =
@@ -993,7 +993,7 @@ export const LobbyView: React.FC = () => {
                   : isMonopoly
                   ? 'Min. 4 pemain (4–6 pemain)'
                   : isCarrom
-                  ? `Butuh ${room.settings.maxPlayers} pemain sesuai mode Carrom`
+                  ? isCarromDoubles ? 'Min. 4 pemain untuk Doubles' : `Min. 2 pemain · maks. ${room.settings.maxPlayers} untuk FFA`
                   : 'Min. 2 pemain untuk mulai'}
               </span>
             </div>
@@ -1191,9 +1191,9 @@ export const LobbyView: React.FC = () => {
                       </Button>
                     )}
                   </div>
-                ) : isCarrom && room.players.length < room.settings.maxPlayers ? (
+                ) : isCarrom && room.players.length < minPlayersRequired ? (
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-[#A85D1D] font-extrabold">Carrom membutuhkan {room.settings.maxPlayers} pemain untuk mode ini ({room.players.length}/{room.settings.maxPlayers}).</span>
+                    <span className="text-[#A85D1D] font-extrabold">Carrom membutuhkan minimal {minPlayersRequired} pemain ({room.players.length}/{room.settings.maxPlayers} kursi).</span>
                     {isHost && <Button tone="playful" variant="orange" size="sm" onClick={handleFillBots} icon={<Sparkles className="w-3.5 h-3.5" />}>Isi Bot AI Sekarang</Button>}
                   </div>
                 ) : isMonopoly && room.players.length < 4 ? (
@@ -1313,8 +1313,8 @@ export const LobbyView: React.FC = () => {
       <div className="sm:hidden fixed bottom-0 inset-x-0 bg-white/95 border-t-2 border-[#D5E3FA] p-3 pb-safe z-30 flex items-center justify-between gap-3 shadow-[0_-8px_24px_rgba(38,50,74,0.10)]">
         <div className="flex-1 min-w-0">
           <span className="text-xs font-extrabold text-[#26324A] block truncate">
-            {isCarrom && room.players.length < room.settings.maxPlayers
-              ? `Carrom membutuhkan ${room.settings.maxPlayers} pemain (${room.players.length}/${room.settings.maxPlayers})`
+            {isCarrom && room.players.length < minPlayersRequired
+              ? `Carrom butuh minimal ${minPlayersRequired} pemain (${room.players.length}/${room.settings.maxPlayers} kursi)`
               : isMonopoly && room.players.length < 4
               ? `Monopoli butuh 4–6 (${room.players.length}/${room.settings.maxPlayers})`
               : isUno && room.players.length < 4

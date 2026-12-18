@@ -11,7 +11,7 @@ const R = 0.018;
 export class CarromGame implements GameModule {
   readonly id: GameId = 'carrom';
   readonly name = 'Carrom Board';
-  readonly minPlayers = 4;
+  readonly minPlayers = 2;
   readonly maxPlayers = 6;
   readonly availableModes: GameMode[] = ['carrom-doubles', 'carrom-ffa-5', 'carrom-ffa-6'];
   private roomId = '';
@@ -31,6 +31,10 @@ export class CarromGame implements GameModule {
   private botTimer = 0;
   private message = 'Drag striker, pull back, then release to flick.';
   private fixedAccumulator = 0;
+  private collisionSequence = 0;
+  private collisionEvents: Array<{ seq: number; x: number; y: number; strength: number }> = [];
+  private pocketSequence = 0;
+  private pocketEvents: Array<{ seq: number; x: number; y: number }> = [];
   private finished = false;
   private startedAt = Date.now();
 
@@ -38,8 +42,8 @@ export class CarromGame implements GameModule {
     this.roomId = roomId; this.settings = settings; this.finished = false;
     const ffa = settings.gameMode !== 'carrom-doubles';
     this.seats = players.slice(0, 6).map((p, i) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar, isBot: Boolean(p.isBot), color: ffa ? COLORS[i] : (i % 2 === 0 ? COLORS[0] : COLORS[1]), team: ffa ? i : i % 2, score: 0, remaining: ffa ? 4 : i < 2 ? 9 : 0 }));
-    this.turn = 0; this.startedAt = Date.now(); this.acceptedShotIds.clear(); this.queenPending = null; this.queenPocketed = false; this.queenCovered = false; this.fouls = 0; this.fixedAccumulator = 0;
-    this.message = ffa ? 'GameHouse FFA rules: pocket a color to score; queen is worth 3.' : 'Doubles: partners sit opposite; cover the queen with your color.';
+    this.turn = 0; this.startedAt = Date.now(); this.acceptedShotIds.clear(); this.queenPending = null; this.queenPocketed = false; this.queenCovered = false; this.fouls = 0; this.fixedAccumulator = 0; this.collisionSequence = 0; this.collisionEvents = []; this.pocketSequence = 0; this.pocketEvents = [];
+    this.message = ffa ? 'FFA: mulai dengan minimal 2 pemain. Bersihkan bidak warnamu, lalu masukkan Queen untuk menang.' : 'Doubles: habiskan semua 9 bidak tim, lalu masukkan Queen untuk menang.';
     this.coins = [];
     const owners = ffa ? this.seats : this.seats.filter((_,i)=>i<2);
     let coinIndex = 0;
@@ -106,6 +110,10 @@ export class CarromGame implements GameModule {
     this.queenPocketed = Boolean(state.queen?.pocketed);
     this.queenCovered = Boolean(state.queen?.covered);
     this.queenPending = state.queen?.pendingCoverBy || null;
+    this.collisionSequence = Number(state.collisionSequence) || 0;
+    this.collisionEvents = Array.isArray(state.collisionEvents) ? state.collisionEvents.slice(-16) : [];
+    this.pocketSequence = Number(state.pocketSequence) || 0;
+    this.pocketEvents = Array.isArray(state.pocketEvents) ? state.pocketEvents.slice(-16) : [];
     this.fouls = Number(state.fouls)||0;
     this.message = state.message || this.message;
     this.shotId = state.lastShotId || '';
@@ -121,7 +129,7 @@ export class CarromGame implements GameModule {
       const owners = new Set(teamSeats.map(other => other.id));
       return { ...seat, remaining: this.coins.filter(c => !c.pocketed && owners.has(c.ownerId)).length, score: teamSeats.reduce((sum, other) => sum + other.score, 0) };
     });
-    return { gameId: this.id, roomId: this.roomId, mode: this.settings.gameMode, status: this.finished ? 'finished' : 'playing', board: { width: 1, height: 1 }, players, currentTurnPlayerId: this.seats[this.turn]?.id || null, currentTurnIndex: this.turn, striker: { ...this.striker }, coins: this.coins.map(c => ({ ...c })), moving: this.active, queen: { pocketed: this.queenPocketed, covered: this.queenCovered, pendingCoverBy: this.queenPending }, fouls: this.fouls, message: this.message, lastShotId:this.shotId, turnStartedAt: this.startedAt, stateVersion: Date.now() };
+    return { gameId: this.id, roomId: this.roomId, mode: this.settings.gameMode, status: this.finished ? 'finished' : 'playing', board: { width: 1, height: 1 }, players, currentTurnPlayerId: this.seats[this.turn]?.id || null, currentTurnIndex: this.turn, striker: { ...this.striker }, coins: this.coins.map(c => ({ ...c })), moving: this.active, queen: { pocketed: this.queenPocketed, covered: this.queenCovered, pendingCoverBy: this.queenPending }, collisionSequence: this.collisionSequence, collisionEvents: this.collisionEvents, pocketSequence: this.pocketSequence, pocketEvents: this.pocketEvents, fouls: this.fouls, message: this.message, lastShotId:this.shotId, turnStartedAt: this.startedAt, stateVersion: Date.now() };
   }
   getResults(): GameResultData {
     const rankings = this.seats.map(s => ({ playerId:s.id, nickname:s.nickname, avatar:s.avatar, score:this.settings.gameMode==='carrom-doubles'?this.seats.filter(member=>member.team===s.team).reduce((sum,member)=>sum+member.score,0):s.score, rank:0, finalHeight:0, fallCount:this.fouls, skillsUsedCount:0, teamId:this.settings.gameMode==='carrom-doubles'?(s.team===0?'A' as const:'B' as const):undefined })).sort((a,b)=>b.score-a.score).map((p,i)=>({...p,rank:i+1}));
@@ -174,7 +182,14 @@ export class CarromGame implements GameModule {
       // Capture coins on entry regardless of speed so fast shots do not bounce off the rail.
       const pocket = [[0.09,0.09],[0.91,0.09],[0.09,0.91],[0.91,0.91]]
         .some(([x,y]) => Math.hypot(d.x-x,d.y-y) < 0.07);
-      if (pocket) { d.pocketed = true; d.vx = 0; d.vy = 0; if (d.id) this.pocketedThisShot.push(d.id); continue; }
+      if (pocket) {
+        d.pocketed = true; d.vx = 0; d.vy = 0;
+        if (d.id) this.pocketedThisShot.push(d.id);
+        this.pocketSequence++;
+        this.pocketEvents.push({ seq: this.pocketSequence, x: d.x, y: d.y });
+        if (this.pocketEvents.length > 16) this.pocketEvents.shift();
+        continue;
+      }
       if (d.x < 0.09 + d.radius) { d.x = 0.09 + d.radius; d.vx = Math.abs(d.vx) * 0.82; }
       if (d.x > 0.91 - d.radius) { d.x = 0.91 - d.radius; d.vx = -Math.abs(d.vx) * 0.82; }
       if (d.y < 0.09 + d.radius) { d.y = 0.09 + d.radius; d.vy = Math.abs(d.vy) * 0.82; }
@@ -187,7 +202,16 @@ export class CarromGame implements GameModule {
       const nx=dx/dist,ny=dy/dist,overlap=min-dist;
       a.x-=nx*overlap/2; a.y-=ny*overlap/2; b.x+=nx*overlap/2; b.y+=ny*overlap/2;
       const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
-      if(rel<0){const impulse=-(1+0.88)*rel/2; a.vx-=impulse*nx; a.vy-=impulse*ny; b.vx+=impulse*nx; b.vy+=impulse*ny;}
+      if(rel<0){
+        const impact = Math.abs(rel);
+        const impulse=-(1+0.88)*rel/2;
+        a.vx-=impulse*nx; a.vy-=impulse*ny; b.vx+=impulse*nx; b.vy+=impulse*ny;
+        if (impact > 0.035) {
+          this.collisionSequence++;
+          this.collisionEvents.push({ seq: this.collisionSequence, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, strength: Math.min(1, impact / 1.5) });
+          if (this.collisionEvents.length > 16) this.collisionEvents.shift();
+        }
+      }
     }
   }
   private resolveShot(): void {
