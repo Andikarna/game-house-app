@@ -547,6 +547,93 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     assert.strictEqual(game.getState().properties[9].houses, 1);
   });
 
+  it('should handle BOT skill_card_decision and skill_target_decision (wall, black_hole, relocate_player) automatically in Card Exclusive mode', () => {
+    const bot1 = makePlayer('bot1', 1, true);
+    const human2 = makePlayer('p2', 2, false);
+    const bot3 = makePlayer('bot3', 3, true);
+    const bot4 = makePlayer('bot4', 4, true);
+    const game = new MonopolyGame();
+    game.initialize(
+      'r-bot-skills',
+      [bot1, human2, bot3, bot4],
+      { ...baseSettings, gameMode: 'monopoli-card-exclusive', maxPlayers: 4 },
+      mockIo
+    );
+
+    // 1. BOT in skill_target_decision for 'wall' -> places wall ahead of opponent and resumes turn cleanly
+    const st1 = game.getState();
+    st1.players['bot1'].position = 6;
+    st1.players['bot1'].hasPassedStart = true;
+    st1.players['p2'].position = 11; // opponent at tile 11 -> bot should target ahead of p2 (e.g. 14/15/13/etc.)
+    st1.properties[6].ownerId = 'bot1';
+    st1.phase = 'skill_target_decision';
+    st1.pendingSkillChoice = { playerId: 'bot1', skill: 'wall', sourceTile: 6 };
+    st1.pendingSkillLanding = { tileIndex: 6, diceSum: 6, extraAnimMs: 0 };
+    game.restoreState(st1);
+    (game as any).moveAnimUntil = 0;
+    (game as any).botTimer = 0.1;
+
+    game.update(0.5);
+    const afterWall = game.getState();
+    assert.notStrictEqual(afterWall.phase, 'skill_target_decision');
+    assert.strictEqual(afterWall.skillStructures?.length, 1);
+    assert.strictEqual(afterWall.skillStructures?.[0].type, 'wall');
+    assert.ok(afterWall.skillStructures![0].tileIndex > 11 && afterWall.skillStructures![0].tileIndex <= 17);
+
+    // 2. BOT in skill_target_decision for 'black_hole' -> targets bot's highest-rent owned property (tile 39)
+    const st2 = game.getState();
+    st2.players['bot1'].position = 6;
+    st2.properties[39].ownerId = 'bot1';
+    st2.properties[39].houses = 4;
+    st2.phase = 'skill_target_decision';
+    st2.pendingSkillChoice = { playerId: 'bot1', skill: 'black_hole', sourceTile: 6 };
+    st2.pendingSkillLanding = { tileIndex: 6, diceSum: 6, extraAnimMs: 0 };
+    game.restoreState(st2);
+    (game as any).moveAnimUntil = 0;
+    (game as any).botTimer = 0.1;
+
+    game.update(0.5);
+    const afterBH = game.getState();
+    assert.notStrictEqual(afterBH.phase, 'skill_target_decision');
+    const bhStruct = afterBH.skillStructures?.find((s) => s.type === 'black_hole');
+    assert.ok(bhStruct, 'Black Hole structure must be created by BOT');
+    assert.strictEqual(bhStruct!.destinationTileIndex, 39);
+
+    // 3. BOT in skill_target_decision for 'relocate_player' -> moves opponent on tile 6 onto bot's hotel/property (tile 39)
+    const st3 = game.getState();
+    st3.players['bot1'].position = 6;
+    st3.players['p2'].position = 6;
+    st3.properties[39].ownerId = 'bot1';
+    st3.properties[39].houses = 5;
+    st3.phase = 'skill_target_decision';
+    st3.pendingSkillChoice = { playerId: 'bot1', skill: 'relocate_player', sourceTile: 6 };
+    st3.pendingSkillLanding = { tileIndex: 6, diceSum: 6, extraAnimMs: 0 };
+    game.restoreState(st3);
+    (game as any).moveAnimUntil = 0;
+    (game as any).botTimer = 0.1;
+
+    game.update(0.5);
+    const afterRelocate = game.getState();
+    assert.notStrictEqual(afterRelocate.phase, 'skill_target_decision');
+    assert.strictEqual(afterRelocate.players['p2'].position, 39);
+
+    // 4. BOT in skill_card_decision -> automatically swaps stronger incoming skill card ('instant_hotel') or skips cleanly
+    const st4 = game.getState();
+    st4.players['bot1'].skillCards = ['relocate_player', 'wall'];
+    st4.players['bot1'].position = 1;
+    st4.phase = 'skill_card_decision';
+    st4.pendingSkillCard = 'instant_hotel';
+    st4.pendingSkillLanding = { tileIndex: 1, diceSum: 5, extraAnimMs: 0 };
+    game.restoreState(st4);
+    (game as any).moveAnimUntil = 0;
+    (game as any).botTimer = 0.1;
+
+    game.update(0.5);
+    const afterCard = game.getState();
+    assert.notStrictEqual(afterCard.phase, 'skill_card_decision');
+    assert.ok(afterCard.players['bot1'].skillCards.includes('instant_hotel'));
+  });
+
   it('should complete a full 6-bot automated Monopoly simulation until winner is crowned', () => {
     const bots = [1, 2, 3, 4, 5, 6].map((i) => makePlayer(`bot${i}`, i, true));
     const game = new MonopolyGame();
@@ -596,6 +683,32 @@ describe('Monopoli Nusantara (4-6 Players) Game Engine', () => {
     }
 
     assert.strictEqual(game.isFinished(), true, `Fast simulation did not finish within ${maxTicks} ticks`);
+    const results = game.getResults();
+    assert.ok(results.winner, 'Winner must exist');
+    assert.strictEqual(results.rankings.length, 4);
+  });
+
+  it('should complete a full 4-bot Card Exclusive Monopoly simulation without stalling on skills', () => {
+    const bots = [1, 2, 3, 4].map((i) => makePlayer(`bot${i}`, i, true));
+    const game = new MonopolyGame();
+    game.initialize('r-sim-exc', bots, { ...baseSettings, gameMode: 'monopoli-card-exclusive', maxPlayers: 4 }, mockIo);
+    game.start();
+
+    let ticks = 0;
+    const maxTicks = 50000;
+    while (!game.isFinished() && ticks < maxTicks) {
+      const st = game.getState();
+      if (st.moveAnimUntil) {
+        (game as any).moveAnimUntil = 0;
+      }
+      if (st.auction) {
+        (game as any).auction.expiresAt = 0;
+      }
+      game.update(1.5);
+      ticks++;
+    }
+
+    assert.strictEqual(game.isFinished(), true, `Card Exclusive simulation did not finish within ${maxTicks} ticks`);
     const results = game.getResults();
     assert.ok(results.winner, 'Winner must exist');
     assert.strictEqual(results.rankings.length, 4);

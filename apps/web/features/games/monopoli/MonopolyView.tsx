@@ -15,7 +15,7 @@ import { MonopolyBackdrop } from './MonopolyBackdrop';
 import { Monopoly3DBuildingPreview } from './Monopoly3DBuildingPreview';
 import { MonopolyBoard25D } from './MonopolyBoard25D';
 import { MonopolyDice } from './MonopolyDice';
-import { MonopolyTurnHUD, MonopolySkillArt } from './MonopolyTurnHUD';
+import { MonopolyTurnHUD, MonopolySkillArt, MONOPOLY_SKILL_DETAILS } from './MonopolyTurnHUD';
 import { MonopolyTileInspectorModal, MonopolyPortfolioModal } from './MonopolyPropertyModal';
 import { MonopolyResultModal } from './MonopolyResultModal';
 import { MonopolyEventPopup } from './MonopolyEventPopup';
@@ -295,8 +295,17 @@ export const MonopolyView: React.FC = () => {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {myPlayer.skillCards.map((skill, idx) => {
-                  const labels: Record<string, string> = { free_toll: 'Bebas Denda / Akuisisi', instant_hotel: 'Hotel Instan', black_hole: 'Black Hole', magnet: 'Magnet Pemain', wall: 'Tembok', relocate_player: 'Pindahkan Lawan' };
-                  return <span key={`${skill}-${idx}`} className="flex items-center gap-1 rounded-lg border border-amber-300/30 bg-amber-500/15 px-2 py-1.5 text-[10px] font-bold text-amber-100"><MonopolySkillArt skill={skill} compact />{labels[skill] || skill}</span>;
+                  const meta = MONOPOLY_SKILL_DETAILS[skill];
+                  return (
+                    <motion.span
+                      key={`${skill}-${idx}`}
+                      whileHover={{ scale: 1.04, y: -1 }}
+                      className="flex items-center gap-1.5 rounded-lg border border-amber-300/40 bg-gradient-to-br from-amber-500/20 to-[#183B72]/60 px-2 py-1 text-[10px] font-bold text-amber-100 shadow-sm"
+                    >
+                      <MonopolySkillArt skill={skill} compact />
+                      {meta?.title || skill}
+                    </motion.span>
+                  );
                 })}
               </div>
               <p className="mt-1.5 text-[9px] text-slate-400">Peluang aktif 60%/80% diuji otomatis saat syarat terpenuhi. Jika skill meminta tujuan, klik petak langsung di map.</p>
@@ -647,20 +656,49 @@ export const MonopolyView: React.FC = () => {
         )}
 
         {showCenterSkillCardDecision && monoState.pendingSkillCard && myPlayer && (
-          <motion.section initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} className="w-full max-w-[350px] rounded-2xl border-2 border-amber-300/70 bg-[#17243D]/95 p-3 shadow-2xl">
-            <div className="mb-2 text-center text-xs font-black uppercase tracking-wider text-amber-100">🃏 Skill Baru dari START</div>
-            <div className="mb-3 rounded-xl border border-amber-200/30 bg-amber-400/10 p-2 text-center">
+          <motion.section
+            initial={{ opacity: 0, scale: 0.86, rotateY: -22 }}
+            animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+            style={{ perspective: 900 }}
+            className="w-full max-w-[350px] rounded-2xl border-2 border-amber-300/75 bg-gradient-to-b from-[#1C2F4F]/95 to-[#111E36]/95 p-3 shadow-[0_24px_60px_rgba(16,26,53,0.85)]"
+          >
+            <div className="mb-2 text-center text-xs font-black uppercase tracking-wider text-amber-200">🃏 Skill Baru dari START</div>
+            <div className="mb-3 rounded-xl border border-amber-200/35 bg-amber-400/10 p-2 text-center">
               <MonopolySkillArt skill={monoState.pendingSkillCard} />
-              <div className="text-sm font-black text-white">{monoState.pendingSkillCard.replaceAll('_', ' ')}</div>
+              <div className="mt-1.5 text-sm font-black text-white">{MONOPOLY_SKILL_DETAILS[monoState.pendingSkillCard]?.title || monoState.pendingSkillCard}</div>
+              <p className="mt-0.5 text-[10px] text-amber-100/85">{MONOPOLY_SKILL_DETAILS[monoState.pendingSkillCard]?.description}</p>
             </div>
-            <p className="mb-2 text-center text-[10px] text-slate-300">Slot penuh. Pilih kartu yang ingin diganti atau lewati kartu baru.</p>
+            <p className="mb-2 text-center text-[10px] text-slate-300">Slot penuh (maks. 2). Pilih kartu untuk diganti atau lewati:</p>
             <div className="grid grid-cols-1 gap-1.5">
-              {myPlayer.skillCards.map((skill, index) => <button key={`${skill}-${index}`} type="button" onClick={() => sendAction({ action: 'replace-skill-card', replaceIndex: index })} className="flex items-center gap-2 rounded-xl border border-amber-200/30 bg-amber-400/10 p-2 text-left text-[11px] font-bold text-amber-50"><MonopolySkillArt skill={skill} compact /><span>Ganti {skill.replaceAll('_', ' ')} dengan {monoState.pendingSkillCard?.replaceAll('_', ' ')}</span></button>)}
-              <button type="button" onClick={() => sendAction({ action: 'skip-skill-card' })} className={`rounded-xl px-3 py-2 text-[11px] font-black ${MONOPOLY_THEME.actions.secondary}`}>Lewati kartu skill baru</button>
+              {myPlayer.skillCards.map((skill, index) => (
+                <button
+                  key={`${skill}-${index}`}
+                  type="button"
+                  onClick={() => sendAction({ action: 'replace-skill-card', replaceIndex: index })}
+                  className="flex items-center gap-2 rounded-xl border border-amber-200/35 bg-amber-400/10 hover:bg-amber-400/20 p-2 text-left text-[11px] font-bold text-amber-50 transition-colors cursor-pointer"
+                >
+                  <MonopolySkillArt skill={skill} compact />
+                  <span>Ganti <strong>{MONOPOLY_SKILL_DETAILS[skill]?.title || skill}</strong> → <strong>{MONOPOLY_SKILL_DETAILS[monoState.pendingSkillCard!]?.title}</strong></span>
+                </button>
+              ))}
+              <button type="button" onClick={() => sendAction({ action: 'skip-skill-card' })} className={`rounded-xl px-3 py-2 text-[11px] font-black cursor-pointer ${MONOPOLY_THEME.actions.secondary}`}>Lewati kartu skill baru</button>
             </div>
           </motion.section>
         )}
-        {showCenterSkillTarget && monoState.pendingSkillChoice && <div className="w-full max-w-[330px] rounded-xl border border-amber-300/50 bg-[#17243D]/95 p-2 text-center text-[11px] font-bold text-amber-100">✨ Skill aktif! Klik petak tujuan langsung di map.</div>}
+        {showCenterSkillTarget && monoState.pendingSkillChoice && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="w-full max-w-[330px] rounded-xl border-2 border-amber-300/70 bg-[#17243D]/95 p-2.5 text-center shadow-2xl space-y-1.5"
+          >
+            <MonopolySkillArt skill={monoState.pendingSkillChoice.skill} />
+            <div className="text-xs font-black text-amber-200">
+              {MONOPOLY_SKILL_DETAILS[monoState.pendingSkillChoice.skill]?.title} Aktif!
+            </div>
+            <div className="text-[11px] font-bold text-slate-200">Klik langsung petak tujuan di papan permainan.</div>
+          </motion.div>
+        )}
 
         {/* Decision 5: Replace Held Card or Keep Old */}
         {showCenterCardSwap && monoState.pendingHeldCard && myPlayer && (
@@ -932,8 +970,8 @@ export const MonopolyView: React.FC = () => {
           myPlayerId={playerId}
           selectedTileIndex={selectedTileIndex}
           onSelectTile={(idx) => setSelectedTileIndex(idx)}
-          skillTargetMode={monoState.phase === 'skill_target_decision' ? monoState.pendingSkillChoice?.skill as 'black_hole' | 'wall' | 'relocate_player' : null}
-          onSkillTargetSelect={(idx) => { if (isMyTurn && monoState.phase === 'skill_target_decision') sendAction({ action: 'select-skill-target', targetTile: idx }); }}
+          skillTargetMode={isMyTurn && !effectiveAnimBusy && monoState.phase === 'skill_target_decision' ? (monoState.pendingSkillChoice?.skill as 'black_hole' | 'wall' | 'relocate_player') : null}
+          onSkillTargetSelect={(idx) => { if (!effectiveAnimBusy && isMyTurn && monoState.phase === 'skill_target_decision') sendAction({ action: 'select-skill-target', targetTile: idx }); }}
           onClickDeck={(deck) => {
             if (!effectiveAnimBusy && isMyTurn && monoState.phase === 'draw_card_decision' && monoState.pendingCardDeck === deck) {
               sendAction({ action: 'draw-card' });
