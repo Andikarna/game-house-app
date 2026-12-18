@@ -4,7 +4,7 @@ import { GameModule } from '../../core/GameModule';
 type Coin = { id: string; ownerId: string | 'queen'; x: number; y: number; vx: number; vy: number; radius: number; pocketed: boolean };
 type Seat = { id: string; nickname: string; avatar: Player['avatar']; isBot: boolean; color: string; team: number; score: number; remaining: number };
 type ShotInput = { action: 'shoot'; shotId: string; x: number; angle: number; power: number };
-const COLORS = ['#161719', '#d9c8a5', '#4b90cb', '#49a779', '#e7b64d', '#8c6bc4'];
+const COLORS = ['#161719', '#f5f5f2', '#4b90cb', '#49a779', '#e7b64d', '#8c6bc4'];
 const STEP = 1 / 120;
 const R = 0.018;
 
@@ -28,7 +28,6 @@ export class CarromGame implements GameModule {
   private queenPocketed = false;
   private queenCovered = false;
   private fouls = 0;
-  private duePieces = new Map<number, number>();
   private botTimer = 0;
   private message = 'Drag striker, pull back, then release to flick.';
   private fixedAccumulator = 0;
@@ -39,7 +38,7 @@ export class CarromGame implements GameModule {
     this.roomId = roomId; this.settings = settings; this.finished = false;
     const ffa = settings.gameMode !== 'carrom-doubles';
     this.seats = players.slice(0, 6).map((p, i) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar, isBot: Boolean(p.isBot), color: ffa ? COLORS[i] : (i % 2 === 0 ? COLORS[0] : COLORS[1]), team: ffa ? i : i % 2, score: 0, remaining: ffa ? 4 : i < 2 ? 9 : 0 }));
-    this.turn = 0; this.startedAt = Date.now(); this.acceptedShotIds.clear(); this.queenPending = null; this.queenPocketed = false; this.queenCovered = false; this.fouls = 0; this.fixedAccumulator = 0; this.duePieces.clear();
+    this.turn = 0; this.startedAt = Date.now(); this.acceptedShotIds.clear(); this.queenPending = null; this.queenPocketed = false; this.queenCovered = false; this.fouls = 0; this.fixedAccumulator = 0;
     this.message = ffa ? 'GameHouse FFA rules: pocket a color to score; queen is worth 3.' : 'Doubles: partners sit opposite; cover the queen with your color.';
     this.coins = [];
     const owners = ffa ? this.seats : this.seats.filter((_,i)=>i<2);
@@ -194,46 +193,61 @@ export class CarromGame implements GameModule {
   private resolveShot(): void {
     const shooter = this.seats[this.turn];
     const strikerFoul = this.striker.pocketed;
-    const pendingBeforeShot = this.queenPending;
-    const pendingSeat = this.seats.find(s=>s.id===pendingBeforeShot);
-    const canCover = !!pendingSeat && (this.settings.gameMode === 'carrom-doubles' ? pendingSeat.team === shooter.team : pendingSeat.id === shooter.id);
-    const ownPockets = this.coins.filter(c => this.pocketedThisShot.includes(c.id) && c.ownerId !== 'queen' && (this.settings.gameMode === 'carrom-doubles' ? this.seats.find(s=>s.id===c.ownerId)?.team===shooter.team : c.ownerId===shooter.id));
+    const isDoubles = this.settings.gameMode === 'carrom-doubles';
+    const maxScore = isDoubles ? 9 : 4;
+    const shooterSeats = this.seats.filter(seat => isDoubles ? seat.team === shooter.team : seat.id === shooter.id);
+    const shooterIds = new Set(shooterSeats.map(seat => seat.id));
+    const ownPockets = this.coins.filter(c => this.pocketedThisShot.includes(c.id) && c.ownerId !== 'queen' && shooterIds.has(c.ownerId));
     const queen = this.coins.find(c=>c.id==='queen')!;
+    const opponentPockets = this.coins.filter(c => this.pocketedThisShot.includes(c.id) && c.ownerId !== 'queen' && !shooterIds.has(c.ownerId));
+
     if (strikerFoul) {
       this.fouls++;
-      const ownTeamIds=new Set(this.seats.filter(s=>this.settings.gameMode==='carrom-doubles'?s.team===shooter.team:s.id===shooter.id).map(s=>s.id));
-      const due=ownPockets[0]||this.coins.find(c=>c.pocketed&&ownTeamIds.has(c.ownerId));
-      if(due){due.pocketed=false;due.x=0.5;due.y=0.64;due.vx=0;due.vy=0;const owner=this.seats.find(s=>s.id===due.ownerId);if(owner)owner.remaining++;}
-      for (const c of ownPockets.slice(due?1:0)) { c.pocketed=false; c.x=0.5; c.y=0.68; c.vx=0; c.vy=0; const owner=this.seats.find(s=>s.id===c.ownerId); if(owner) owner.remaining++; }
-      if (canCover || this.pocketedThisShot.includes('queen')) { queen.pocketed=false; queen.x=0.5; queen.y=0.5; this.queenPending=null; this.queenPocketed=false; this.queenCovered=false; }
-    }
-    const opponentPockets=this.coins.filter(c=>this.pocketedThisShot.includes(c.id)&&c.ownerId!=='queen'&&!ownPockets.includes(c));
-    if (strikerFoul) {
-      opponentPockets.forEach((c,i)=>{c.pocketed=false;c.x=0.5+(i%2?0.045:-0.045);c.y=0.5;c.vx=0;c.vy=0;});
+      const foulCoins = [...ownPockets, ...opponentPockets];
+      for (let index = 0; index < foulCoins.length; index++) {
+        const coin = foulCoins[index];
+        coin.pocketed = false;
+        coin.x = 0.5 + (index % 2 ? 0.045 : -0.045);
+        coin.y = 0.64 + Math.floor(index / 2) * 0.04;
+        coin.vx = 0;
+        coin.vy = 0;
+      }
+      if (this.pocketedThisShot.includes('queen')) {
+        queen.pocketed = false; queen.x = 0.5; queen.y = 0.5; queen.vx = 0; queen.vy = 0;
+      }
+      this.queenPending = null;
+      this.queenPocketed = false;
+      this.queenCovered = false;
     } else {
-      opponentPockets.forEach(c=>{const owner=this.seats.find(s=>s.id===c.ownerId);if(owner)owner.remaining--;});
+      for (const coin of [...ownPockets, ...opponentPockets]) {
+        const owner = this.seats.find(seat => seat.id === coin.ownerId);
+        if (owner) owner.remaining = Math.max(0, owner.remaining - 1);
+      }
     }
-    if (queen.pocketed && this.pocketedThisShot.includes('queen') && !this.queenPocketed) { this.queenPocketed=true; this.queenPending=shooter.id; }
-    const pendingOwner = this.seats.find(s=>s.id===this.queenPending);
-    const eligibleForQueen = !!pendingOwner && (this.settings.gameMode === 'carrom-doubles' ? pendingOwner.team === shooter.team : pendingOwner.id === shooter.id);
-    if (eligibleForQueen && ownPockets.length) { this.queenCovered=true; this.queenPending=null; shooter.score+=3; }
-    else if (pendingBeforeShot && canCover && !ownPockets.length && queen.pocketed) { queen.pocketed=false; queen.x=0.5; queen.y=0.5; queen.vx=0; queen.vy=0; this.queenPending=null; this.queenPocketed=false; }
-    let coinsForScore=[...ownPockets];
-    if (!strikerFoul) {
-      const dueKey=this.settings.gameMode==='carrom-doubles'?shooter.team:shooter.team;
-      let due=(this.duePieces.get(dueKey)||0)+opponentPockets.length;
-      while(due>0&&coinsForScore.length){const c=coinsForScore.shift()!;c.pocketed=false;c.x=0.5;c.y=0.64;c.vx=0;c.vy=0;due--;}
-      while(due>0){const prior=this.coins.find(c=>c.pocketed&&c.ownerId!=='queen'&&!this.pocketedThisShot.includes(c.id)&&this.seats.find(s=>s.id===c.ownerId)?.team===shooter.team);if(!prior)break;prior.pocketed=false;prior.x=0.5;prior.y=0.68;prior.vx=0;prior.vy=0;const owner=this.seats.find(s=>s.id===prior.ownerId);if(owner){owner.remaining++;owner.score=Math.max(0,owner.score-1);}due--;}
-      this.duePieces.set(dueKey,due);
-      for (const c of coinsForScore) { shooter.score++; const owner=this.seats.find(s=>s.id===c.ownerId); if(owner) owner.remaining--; }
+
+    const remainingOwn = this.coins.filter(coin => !coin.pocketed && shooterIds.has(coin.ownerId)).length;
+    const queenCapturedNow = !strikerFoul && this.pocketedThisShot.includes('queen');
+    const won = queenCapturedNow && remainingOwn === 0;
+    if (queenCapturedNow && !won) {
+      // The queen only counts after the shooter/team has cleared all its own pieces.
+      queen.pocketed = false; queen.x = 0.5; queen.y = 0.5; queen.vx = 0; queen.vy = 0;
     }
-    const scored=!strikerFoul && (coinsForScore.length>0 || (this.queenCovered && queen.pocketed));
+
+    const scoreLimit = Math.max(0, maxScore - shooterSeats.reduce((sum, seat) => sum + seat.score, 0));
+    const scoreGain = ownPockets.length + opponentPockets.length + (won ? 3 : 0);
+    shooter.score += Math.min(scoreGain, scoreLimit);
+    this.queenPending = null;
+    this.queenPocketed = won;
+    this.queenCovered = won;
+    const scored = !strikerFoul && ownPockets.length + opponentPockets.length > 0;
     if (!scored || strikerFoul) this.turn=(this.turn+1)%this.seats.length;
     this.placeStriker(); this.active=false;
-    if (this.settings.gameMode==='carrom-doubles') {
-      const team=this.seats.filter(s=>s.team===shooter.team).reduce((n,s)=>n+s.remaining,0);
-      if(team===0 && this.queenCovered) this.finished=true;
-    } else if(this.seats.some(s=>s.remaining===0 && this.queenCovered)) this.finished=true;
-    this.message=this.finished?`${shooter.nickname} wins!`:strikerFoul?'Foul: striker pocketed. Turn passed.':scored?'Pocketed! Shoot again.':'No own piece pocketed. Next turn.';
+    this.finished = won;
+    const scoreMessage = opponentPockets.length ? ` +${opponentPockets.length} poin dari bidak lawan.` : '';
+    this.message = this.finished
+      ? (isDoubles ? `Tim ${shooter.team === 0 ? 'A' : 'B'} menang!` : `${shooter.nickname} menang!`)
+      : strikerFoul ? 'Foul: striker masuk lubang. Giliran berpindah.'
+      : scored ? `Bidak masuk.${scoreMessage} Giliran tetap.`
+      : 'Tidak ada bidak masuk. Giliran berpindah.';
   }
 }
