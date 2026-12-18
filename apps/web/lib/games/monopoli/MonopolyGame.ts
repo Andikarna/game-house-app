@@ -75,6 +75,8 @@ export class MonopolyGame implements GameModule {
   private pendingSkillCard: MonopolySkillId | null = null;
   private pendingSkillChoice: { playerId: string; skill: MonopolySkillId; sourceTile: number } | null = null;
   private pendingSkillLanding: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean } } | null = null;
+  private pendingSkillRentQueue: { playerId: string; tileIndex: number }[] = [];
+  private pendingSkillRentActorId: string | null = null;
   private pendingFine: {
     amount: number;
     reason: string;
@@ -305,6 +307,8 @@ export class MonopolyGame implements GameModule {
     this.pendingSkillCard = saved.pendingSkillCard ?? null;
     this.pendingSkillChoice = saved.pendingSkillChoice ?? null;
     this.pendingSkillLanding = saved.pendingSkillLanding ?? null;
+    this.pendingSkillRentQueue = Array.isArray(saved.pendingSkillRentQueue) ? saved.pendingSkillRentQueue.map((entry: any) => ({ ...entry })) : [];
+    this.pendingSkillRentActorId = saved.pendingSkillRentActorId ?? null;
     this.pendingFine = saved.pendingFine ? { ...saved.pendingFine } : null;
     this.pendingJailEscapeMove =
       saved.pendingJailEscapeMove ??
@@ -457,10 +461,10 @@ export class MonopolyGame implements GameModule {
 
       case 'resolve-fine-card':
         if (
-          isTurnOwner &&
+          (isTurnOwner || (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId)) &&
           (this.phase === 'fine_decision' ||
             (this.phase === 'roll' && player.inJail && player.heldCard === 'free_fine') ||
-            (this.phase === 'debt_resolution' && this.debt?.creditorId === 'bank' && player.heldCard === 'free_fine'))
+            (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId && player.heldCard === 'free_fine'))
         ) {
           this.handleResolveFineCard(player, Boolean(input.useCard));
         }
@@ -531,7 +535,7 @@ export class MonopolyGame implements GameModule {
 
       case 'sell-house':
         if (
-          isTurnOwner &&
+          (isTurnOwner || (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId)) &&
           (this.phase === 'build_decision' || this.phase === 'turn_end' || this.phase === 'roll' || this.phase === 'debt_resolution')
         ) {
           this.handleSellHouse(player, Number(input.tileIndex));
@@ -540,7 +544,7 @@ export class MonopolyGame implements GameModule {
 
       case 'sell-property':
         if (
-          isTurnOwner &&
+          (isTurnOwner || (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId)) &&
           (this.phase === 'build_decision' || this.phase === 'turn_end' || this.phase === 'roll' || this.phase === 'debt_resolution')
         ) {
           this.handleSellProperty(player, Number(input.tileIndex));
@@ -549,7 +553,7 @@ export class MonopolyGame implements GameModule {
 
       case 'mortgage-property':
         if (
-          isTurnOwner &&
+          (isTurnOwner || (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId)) &&
           (this.phase === 'build_decision' || this.phase === 'turn_end' || this.phase === 'roll' || this.phase === 'debt_resolution')
         ) {
           this.handleMortgageProperty(player, Number(input.tileIndex));
@@ -569,13 +573,13 @@ export class MonopolyGame implements GameModule {
         break;
 
       case 'pay-debt':
-        if (isTurnOwner && this.phase === 'debt_resolution') {
+        if (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId) {
           this.handlePayDebt(player);
         }
         break;
 
       case 'declare-bankruptcy':
-        if (isTurnOwner && this.phase === 'debt_resolution') {
+        if (this.phase === 'debt_resolution' && this.debt?.debtorId === playerId) {
           this.handleDeclareBankruptcy(player);
         }
         break;
@@ -788,6 +792,8 @@ export class MonopolyGame implements GameModule {
         Array.from(this.players.values()).find((other) => other.playerId !== player.playerId && !other.isBankrupt);
       if (target) {
         target.position = resolvedTarget;
+        this.pendingSkillRentQueue = [{ playerId: target.playerId, tileIndex: resolvedTarget }];
+        this.pendingSkillRentActorId = player.playerId;
         this.lastSkillEffect = {
           skill: choice.skill,
           tileIndex: choice.sourceTile,
@@ -799,6 +805,7 @@ export class MonopolyGame implements GameModule {
     }
     this.pendingSkillChoice = null;
     this.addLog(this.lastMoveNotice, 'card');
+    if (this.pendingSkillRentQueue.length && this.processPendingSkillRents()) return;
     this.resumePendingSkillLanding(player, true);
   }
 
@@ -860,9 +867,14 @@ export class MonopolyGame implements GameModule {
         this.broadcastState();
         return true;
       } else if (skill === 'magnet') {
-        Array.from(this.players.values()).forEach((other) => { const dist = Math.min((other.position - player.position + 40) % 40, (player.position - other.position + 40) % 40); if (!other.isBankrupt && other.playerId !== player.playerId && dist <= 3) other.position = player.position; });
+        this.pendingSkillRentQueue = Array.from(this.players.values()).filter((other) => {
+          const dist = Math.min((other.position - player.position + 40) % 40, (player.position - other.position + 40) % 40);
+          return !other.isBankrupt && other.playerId !== player.playerId && dist <= 3;
+        }).map((other) => { other.position = player.position; return { playerId: other.playerId, tileIndex: player.position }; });
+        this.pendingSkillRentActorId = player.playerId;
         this.lastSkillEffect = { skill, tileIndex, triggeredAt: Date.now() };
         this.lastMoveNotice = `🧲 Skill Magnet aktif! Pemain dalam jarak 3 petak tertarik ke ${player.nickname}.`;
+        if (this.pendingSkillRentQueue.length && this.processPendingSkillRents()) return true;
       } else if (skill === 'wall') {
         this.pendingSkillChoice = { playerId: player.playerId, skill, sourceTile: tileIndex };
         this.phase = 'skill_target_decision';
@@ -886,6 +898,43 @@ export class MonopolyGame implements GameModule {
     }
     if (matching.length) { this.recalculateAllNetWorths(); this.broadcastState(); }
     return false;
+  }
+
+  private processPendingSkillRents(): boolean {
+    while (this.pendingSkillRentQueue.length) {
+      const entry = this.pendingSkillRentQueue.shift()!;
+      const debtor = this.players.get(entry.playerId);
+      const tile = MONOPOLY_BOARD_TILES[entry.tileIndex];
+      const prop = this.properties[entry.tileIndex];
+      if (!debtor || debtor.isBankrupt || !tile || !prop?.ownerId || prop.ownerId === debtor.playerId || prop.isMortgaged) continue;
+      const owner = this.players.get(prop.ownerId);
+      if (!owner || owner.isBankrupt) continue;
+      const rent = this.calculateRent(tile, prop, owner, 0);
+      if (rent <= 0) continue;
+      const reason = `Sewa ${tile.name} akibat skill`;
+      this.lastMoveNotice = `💰 ${debtor.nickname} membayar sewa ${tile.name} sebesar ${formatRupiah(rent)} kepada ${owner.nickname} akibat skill.`;
+      this.addLog(this.lastMoveNotice, 'rent');
+      if (debtor.cash >= rent) {
+        debtor.cash -= rent;
+        owner.cash += rent;
+        this.recalculatePlayerNetWorth(debtor);
+        this.recalculatePlayerNetWorth(owner);
+        continue;
+      }
+      this.debt = { debtorId: debtor.playerId, creditorId: owner.playerId, amount: rent, reason, doublesPendingAfterPay: false, rentTileIndex: entry.tileIndex, forcedSkillRent: true };
+      this.phase = 'debt_resolution';
+      this.lastMoveNotice = `⚠️ ${debtor.nickname} kekurangan dana! Butuh ${formatRupiah(rent)} untuk ${reason}.`;
+      this.recalculatePlayerNetWorth(debtor);
+      this.resetTurnTimer(0);
+      this.scheduleBotOrTimer(1.0);
+      this.broadcastState();
+      return true;
+    }
+    const actorId = this.pendingSkillRentActorId;
+    this.pendingSkillRentActorId = null;
+    const actor = actorId ? this.players.get(actorId) : undefined;
+    if (actor) this.resumePendingSkillLanding(actor, true);
+    return true;
   }
 
   private movePlayerBySteps(
@@ -959,7 +1008,7 @@ export class MonopolyGame implements GameModule {
     collectGoIfPassed: boolean,
     reasonSummary: string,
     cardDrawn: MonopolyCardDef | null = null
-  ): { passedGo: boolean; walkLen: number } {
+  ): { passedGo: boolean; walkLen: number; finalTile: number } {
     const fromTile = player.position;
     const walkPath: number[] = [];
     let passedGo = false;
@@ -1017,7 +1066,7 @@ export class MonopolyGame implements GameModule {
       summary: reasonSummary,
     };
 
-    return { passedGo, walkLen: walkPath.length };
+    return { passedGo, walkLen: walkPath.length, finalTile: targetTile };
   }
 
   private sendPlayerToJail(player: MonopolyPlayerState, dice: [number, number], msg: string, cardDrawn: MonopolyCardDef | null = null): void {
@@ -1497,6 +1546,7 @@ export class MonopolyGame implements GameModule {
     if (this.phase === 'debt_resolution' && this.debt) {
       if (!useCard || player.heldCard !== 'free_fine') return;
       const { amount, reason, doublesPendingAfterPay, rentTileIndex } = this.debt;
+      const forcedSkillRent = Boolean(this.debt.forcedSkillRent);
       player.heldCard = null;
       this.debt = null;
       this.addLog(`🛡️ ${player.nickname} memakai Kartu Bebas Biaya (1×) — tagihan ${formatRupiah(amount)} (${reason}) bebas bayar!`, 'card');
@@ -1511,8 +1561,12 @@ export class MonopolyGame implements GameModule {
         return;
       }
 
-      this.pendingExtraRoll = doublesPendingAfterPay;
       this.lastMoveNotice = `🛡️ ${player.nickname} bebas dari ${reason} menggunakan Kartu Bebas Biaya!`;
+      if (forcedSkillRent) {
+        this.processPendingSkillRents();
+        return;
+      }
+      this.pendingExtraRoll = doublesPendingAfterPay;
       if (rentTileIndex !== undefined && rentTileIndex !== null && player.position === rentTileIndex) {
         const rentTile = MONOPOLY_BOARD_TILES[rentTileIndex];
         const rentProp = this.properties[rentTileIndex];
@@ -1643,7 +1697,7 @@ export class MonopolyGame implements GameModule {
 
       case 'move_to': {
         const target = card.targetTile ?? 0;
-        const { walkLen } = this.movePlayerDirectlyTo(
+        const { walkLen, finalTile } = this.movePlayerDirectlyTo(
           player,
           target,
           true,
@@ -1651,7 +1705,7 @@ export class MonopolyGame implements GameModule {
           card
         );
         const totalAnim = Math.max(extraAnimMs, 1050) + walkLen * 230;
-        this.resolveLandingTile(player, target, this.dice ? this.dice[0] + this.dice[1] : 7, totalAnim);
+        this.resolveLandingTile(player, finalTile, this.dice ? this.dice[0] + this.dice[1] : 7, totalAnim);
         return;
       }
 
@@ -2217,6 +2271,7 @@ export class MonopolyGame implements GameModule {
     if (player.cash < this.debt.amount) return;
 
     const { amount, creditorId, reason, doublesPendingAfterPay, rentTileIndex } = this.debt;
+    const forcedSkillRent = Boolean(this.debt.forcedSkillRent);
     player.cash -= amount;
     if (creditorId === 'bank') {
       if (this.settings.gameMode === 'monopoli-cepat' && reason.toLowerCase().includes('pajak')) {
@@ -2231,6 +2286,10 @@ export class MonopolyGame implements GameModule {
 
     this.debt = null;
     this.addLog(`✅ ${player.nickname} berhasil melunasi hutang ${formatRupiah(amount)} (${reason})!`, 'rent');
+    if (forcedSkillRent) {
+      this.processPendingSkillRents();
+      return;
+    }
 
     // If this was the mandatory 3rd-turn jail fine, release and walk now!
     if (this.pendingJailEscapeMove !== null) {
@@ -2243,7 +2302,6 @@ export class MonopolyGame implements GameModule {
       return;
     }
 
-    this.pendingExtraRoll = doublesPendingAfterPay;
     if (rentTileIndex !== undefined && rentTileIndex !== null && player.position === rentTileIndex) {
       const rentTile = MONOPOLY_BOARD_TILES[rentTileIndex];
       const rentProp = this.properties[rentTileIndex];
@@ -2300,6 +2358,7 @@ export class MonopolyGame implements GameModule {
   }
 
   private declareBankruptcy(player: MonopolyPlayerState, creditorId: string | 'bank'): void {
+    const forcedSkillRent = Boolean(this.debt?.forcedSkillRent);
     // Rule #5: Remove all buildings owned by bankrupt player & reset all their tiles back to blank unowned land
     Object.values(this.properties).forEach((prop) => {
       if (prop.ownerId === player.playerId) {
@@ -2343,10 +2402,10 @@ export class MonopolyGame implements GameModule {
     this.pendingHeldCard = null;
     this.pendingSkillCard = null;
     this.pendingSkillChoice = null;
-    this.pendingSkillLanding = null;
+    if (!forcedSkillRent) this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
-    this.pendingExtraRoll = false;
+    if (!forcedSkillRent) this.pendingExtraRoll = false;
     if (this.pendingTrade && (this.pendingTrade.fromPlayerId === player.playerId || this.pendingTrade.toPlayerId === player.playerId)) {
       this.pendingTrade = null;
     }
@@ -2358,6 +2417,13 @@ export class MonopolyGame implements GameModule {
     this.addLog(msg, 'bankrupt');
 
     this.recalculateAllNetWorths();
+
+    if (forcedSkillRent) {
+      const activePlayers = this.getActivePlayers();
+      if (activePlayers.length <= 1) this.finishMatch(activePlayers[0] || null);
+      else this.processPendingSkillRents();
+      return;
+    }
 
     const active = this.getActivePlayers();
     if (active.length <= 1) {
@@ -2898,6 +2964,8 @@ export class MonopolyGame implements GameModule {
       pendingSkillCard: this.pendingSkillCard,
       pendingSkillChoice: this.pendingSkillChoice ? { ...this.pendingSkillChoice } : null,
       pendingSkillLanding: this.pendingSkillLanding ? { ...this.pendingSkillLanding, options: this.pendingSkillLanding.options ? { ...this.pendingSkillLanding.options } : undefined } : null,
+      pendingSkillRentQueue: this.pendingSkillRentQueue.map((entry) => ({ ...entry })),
+      pendingSkillRentActorId: this.pendingSkillRentActorId,
       pendingFine: this.pendingFine
         ? {
             amount: this.pendingFine.amount,
