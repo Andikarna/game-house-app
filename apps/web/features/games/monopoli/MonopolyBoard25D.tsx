@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   MonopolyGameState,
   MonopolyMoveEvent,
+  MonopolySkillEffectEvent,
   MONOPOLY_BOARD_TILES,
   MONOPOLY_GROUP_META,
   EMOTE_LIST,
@@ -115,6 +116,24 @@ interface MoneyThrowAnim {
   totalDuration: number;
   impactSpawned: boolean;
   bills: MoneyThrowBill[];
+}
+
+interface SkillGlidePawn {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  toTile: number;
+  label: string;
+}
+
+interface ActiveSkillAnim {
+  effect: MonopolySkillEffectEvent;
+  startTimeMs: number;
+  durationMs: number;
+  holdUntilMs: number;
+  glides: Record<string, SkillGlidePawn>;
+  committedGlides: boolean;
 }
 
 const BOARD_SIZE = 1000;
@@ -236,6 +255,13 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
   const particlesRef = useRef<ParticleFX[]>([]);
   const bannersRef = useRef<FloatingBannerFX[]>([]);
   const moneyThrowsRef = useRef<MoneyThrowAnim[]>([]);
+  const seenSkillKeyRef = useRef<string>(
+    gameState.lastSkillEffect
+      ? `${gameState.lastSkillEffect.triggeredAt}:${gameState.lastSkillEffect.skill}:${gameState.lastSkillEffect.tileIndex}`
+      : ''
+  );
+  const pendingSkillEffectRef = useRef<MonopolySkillEffectEvent | null>(null);
+  const activeSkillEffectRef = useRef<ActiveSkillAnim | null>(null);
   const wasBusyRef = useRef(false);
 
   // Offscreen static board cache for zero-stutter 60fps zoom & pan
@@ -256,6 +282,9 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       moveQueueRef.current = [];
       activeAnimRef.current = null;
       moneyThrowsRef.current = [];
+      pendingSkillEffectRef.current = null;
+      activeSkillEffectRef.current = null;
+      seenSkillKeyRef.current = '';
       wasBusyRef.current = false;
       pendingGoAdjustedPlayerRef.current = null;
       landZoomHoldUntilRef.current = 0;
@@ -277,12 +306,19 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
     });
   }, [gameState.players, gameState.lastMove]);
 
+  // Queue incoming skill effects cleanly WITHOUT snapping positions before the active pawn arrives
   useEffect(() => {
-    if (!gameState.lastSkillEffect) return;
-    Object.values(gameState.players).forEach((player) => {
-      if (!player.isBankrupt) visualPositionsRef.current[player.playerId] = player.position;
-    });
-  }, [gameState.lastSkillEffect?.triggeredAt]);
+    const eff = gameState.lastSkillEffect;
+    if (!eff) return;
+    const key = `${eff.triggeredAt}:${eff.skill}:${eff.tileIndex}`;
+    if (key === seenSkillKeyRef.current) return;
+    seenSkillKeyRef.current = key;
+    pendingSkillEffectRef.current = eff;
+    if (!wasBusyRef.current) {
+      wasBusyRef.current = true;
+      onAnimationBusyChangeRef.current?.(true);
+    }
+  }, [gameState.lastSkillEffect]);
 
   // Queue incoming moves with dice-reveal pause before camera zooms & pawn walks
   useEffect(() => {
@@ -490,8 +526,10 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           lastFocusPtRef.current = { x: px, y: py };
           landZoomHoldUntilRef.current = nowMs + 360;
         } else {
-          visualPositionsRef.current[move.playerId] = move.toTile;
-          const landPt = getMonopolyTileCenter(move.toTile);
+          const finalWalkTile = move.walkPath[move.walkPath.length - 1] ?? move.toTile;
+          const warpedByPortal = finalWalkTile !== move.toTile && Boolean(pendingSkillEffectRef.current);
+          visualPositionsRef.current[move.playerId] = warpedByPortal ? finalWalkTile : move.toTile;
+          const landPt = getMonopolyTileCenter(visualPositionsRef.current[move.playerId]);
           lastFocusPtRef.current = landPt;
           landZoomHoldUntilRef.current = nowMs + 360;
           spawnBurst(landPt.x, landPt.y, ['#ffffff', '#fde68a'], 8, 'circle', 0.65);
@@ -501,7 +539,103 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       }
 
       // Detect cash transfers, fines, taxes, and jail bails to trigger physical Character Money Throw animations
-      if (!activeAnimRef.current && moveQueueRef.current.length === 0 && lastQueuedSeqRef.current === (state.lastMove?.seq || 0)) {
+      // AND start queued skill card 3D VFX ONLY AFTER the active pawn has landed on its destination tile!
+      const pawnHasLanded =
+        !activeAnimRef.current &&
+        moveQueueRef.current.length === 0 &&
+        lastQueuedSeqRef.current === (state.lastMove?.seq || 0);
+
+      if (pawnHasLanded && pendingSkillEffectRef.current) {
+        const eff = pendingSkillEffectRef.current;
+        pendingSkillEffectRef.current = null;
+        const glides: Record<string, SkillGlidePawn> = {};
+        Object.values(state.players).forEach((pl) => {
+          if (pl.isBankrupt) return;
+          const prevVis = visualPositionsRef.current[pl.playerId];
+          if (prevVis !== undefined && prevVis !== pl.position) {
+            const fromPt = getMonopolyTileCenter(prevVis);
+            const toPt = getMonopolyTileCenter(pl.position);
+            glides[pl.playerId] = {
+              fromX: fromPt.x,
+              fromY: fromPt.y,
+              toX: toPt.x,
+              toY: toPt.y,
+              toTile: pl.position,
+              label: eff.skill === 'magnet' ? '🧲 Tarik' : eff.skill === 'black_hole' ? '🌀 Warp' : '✨ Pindah',
+            };
+          }
+        });
+
+        const focusPt = getMonopolyTileCenter(eff.targetTileIndex ?? eff.tileIndex);
+        const srcPt = getMonopolyTileCenter(eff.tileIndex);
+        lastFocusPtRef.current = focusPt;
+        landZoomHoldUntilRef.current = Math.max(landZoomHoldUntilRef.current, nowMs + 1500);
+
+        const skillPalette: Record<string, string[]> = {
+          free_toll: ['#6EE7B7', '#10B981', '#FDE68A'],
+          instant_hotel: ['#FEF08A', '#FBBF24', '#FB923C'],
+          black_hole: ['#E9D5FF', '#A855F7', '#22D3EE'],
+          magnet: ['#BAE6FD', '#38BDF8', '#FFFFFF'],
+          wall: ['#FED7AA', '#FB923C', '#EF4444'],
+          relocate_player: ['#FBCFE8', '#EC4899', '#A855F7'],
+        };
+        const pal = skillPalette[eff.skill] || ['#FDE68A', '#FBBF24', '#FFFFFF'];
+        spawnBurst(srcPt.x, srcPt.y, pal, 20, 'star', 1.25);
+        if (eff.targetTileIndex !== undefined && eff.targetTileIndex !== eff.tileIndex) {
+          spawnBurst(focusPt.x, focusPt.y, pal, 20, 'star', 1.25);
+        }
+        if (eff.skill === 'instant_hotel') {
+          soundManager.playBuildHouse();
+        } else if (eff.skill === 'free_toll') {
+          soundManager.playCashGain();
+        } else {
+          soundManager.playSkill(eff.skill);
+        }
+
+        activeSkillEffectRef.current = {
+          effect: eff,
+          startTimeMs: nowMs,
+          durationMs: 3200,
+          holdUntilMs: nowMs + 1150,
+          glides,
+          committedGlides: Object.keys(glides).length === 0,
+        };
+      }
+
+      if (activeSkillEffectRef.current) {
+        const skillAnim = activeSkillEffectRef.current;
+        const skillElapsed = nowMs - skillAnim.startTimeMs;
+        if (skillElapsed >= skillAnim.durationMs) {
+          activeSkillEffectRef.current = null;
+        } else {
+          const glideDuration = 620;
+          const entries = Object.entries(skillAnim.glides);
+          if (entries.length > 0 && skillElapsed < glideDuration) {
+            const rawT = skillElapsed / glideDuration;
+            const easeT = 1 - Math.pow(1 - rawT, 3);
+            entries.forEach(([pId, g]) => {
+              const gx = g.fromX + (g.toX - g.fromX) * easeT;
+              const gy = g.fromY + (g.toY - g.fromY) * easeT;
+              overridePawnPos[pId] = {
+                x: gx,
+                y: gy,
+                z: Math.sin(rawT * Math.PI) * 34,
+                facing: g.toX >= g.fromX ? 1 : -1,
+                walkCycle: rawT * 6,
+                isWalking: true,
+                stepBadge: g.label,
+              };
+            });
+          } else if (!skillAnim.committedGlides) {
+            skillAnim.committedGlides = true;
+            entries.forEach(([pId, g]) => {
+              visualPositionsRef.current[pId] = g.toTile;
+            });
+          }
+        }
+      }
+
+      if (pawnHasLanded) {
         const cashDeltas: Array<{ playerId: string; delta: number }> = [];
         Object.values(state.players).forEach((p) => {
           const prevCash = settledCashRef.current[p.playerId];
@@ -691,18 +825,29 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
         setIsCameraZoomed(zoomedNow);
       }
 
+      const isSkillBurstBusy = Boolean(
+        pendingSkillEffectRef.current ||
+          (activeSkillEffectRef.current && nowMs < activeSkillEffectRef.current.holdUntilMs)
+      );
       const isBusyNow =
-        Boolean(activeAnimRef.current) || moveQueueRef.current.length > 0 || moneyThrowsRef.current.length > 0;
+        Boolean(activeAnimRef.current) ||
+        moveQueueRef.current.length > 0 ||
+        moneyThrowsRef.current.length > 0 ||
+        isSkillBurstBusy;
       if (isBusyNow !== wasBusyRef.current) {
         wasBusyRef.current = isBusyNow;
         onAnimationBusyChangeRef.current?.(isBusyNow);
       }
 
       // Rebuild offscreen static board cache ONLY when board state / sprites change
+      const deferInstantHotel = pendingSkillEffectRef.current?.skill === 'instant_hotel' ? pendingSkillEffectRef.current.tileIndex : -1;
       const propSig = Object.entries(state.properties)
-        .map(([idx, pr]) => `${idx}:${pr.ownerId || ''}:${pr.houses}:${pr.isMortgaged ? 1 : 0}`)
+        .map(([idx, pr]) => {
+          const effectiveHouses = Number(idx) === deferInstantHotel && pr.houses === 5 ? 4 : pr.houses;
+          return `${idx}:${pr.ownerId || ''}:${effectiveHouses}:${pr.isMortgaged ? 1 : 0}`;
+        })
         .join(';');
-      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}|${JSON.stringify(state.skillStructures || [])}`;
+      const cacheKey = `${propSig}|${state.availableHouses}|${state.availableHotels}|${state.freeParkingPot}|${state.gameMode}|${deferInstantHotel}`;
 
       if (!boardCacheCanvasRef.current) {
         const off = document.createElement('canvas');
@@ -717,7 +862,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           cctx.save();
           cctx.setTransform(CACHE_SCALE, 0, 0, CACHE_SCALE, 0, 0);
           cctx.clearRect(0, 0, BOARD_SIZE, BOARD_SIZE);
-          drawMonopolyBoardSurface2D(cctx, state);
+          drawMonopolyBoardSurface2D(cctx, state, deferInstantHotel);
           cctx.restore();
         }
       }
@@ -734,7 +879,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.x, -cam.y);
 
-      // 1. ULTRA-FAST BLIT OF CACHED 2D BOARD + LIGHTWEIGHT DYNAMIC TILE PULSE
+      // 1. ULTRA-FAST BLIT OF CACHED 2D BOARD + LIGHTWEIGHT DYNAMIC TILE PULSE + LIVE 60FPS 3D STRUCTURES
       ctx.drawImage(boardCacheCanvasRef.current, 0, 0, BOARD_SIZE, BOARD_SIZE);
       const myVisualTile = visualPositionsRef.current[myPlayerId];
       const isBoardMoving = Boolean(
@@ -743,7 +888,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           (state.lastMove && state.lastMove.seq > lastQueuedSeqRef.current)
       );
       drawDynamicTileHighlights(ctx, state, selectedTileRef.current, timeSec, myPlayerId, isBoardMoving, myVisualTile);
-      drawSkillEffectPulse(ctx, state, timeSec);
+      drawLiveSkillStructures3D(ctx, state, timeSec);
 
       // 2. DRAW CHARACTER PAWNS
       const activePlayers = state.playerOrder
@@ -955,6 +1100,11 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           ctx.restore();
         });
       });
+
+      // 3B. ARRIVAL-GATED 3D SKILL ACTIVATION SHOWCASE (FLOATING 3D HOLOGRAPHIC CARD + SHOCKWAVES + BEAMS)
+      if (activeSkillEffectRef.current) {
+        drawSkillShowcase3D(ctx, activeSkillEffectRef.current, timeSec, nowMs);
+      }
 
       // 4. PARTICLES & FLOATING RUPIAH BANNERS
       particlesRef.current = particlesRef.current.filter((pt) => {
@@ -1183,7 +1333,8 @@ function drawDynamicTileHighlights(
 
 function drawMonopolyBoardSurface2D(
   ctx: CanvasRenderingContext2D,
-  state: MonopolyGameState
+  state: MonopolyGameState,
+  deferInstantHotelTile: number = -1
 ) {
   // 1. Center Emerald Felt Tabletop (Vibrant Emerald + Luminous Highlight)
   const centerGrad = ctx.createRadialGradient(500, 480, 45, 500, 500, 540);
@@ -1246,7 +1397,11 @@ function drawMonopolyBoardSurface2D(
   for (let i = 0; i < 40; i++) {
     const tile = MONOPOLY_BOARD_TILES[i];
     const r = getMonopolyTileRect(i);
-    const prop = state.properties[i];
+    const rawProp = state.properties[i];
+    const prop =
+      rawProp && i === deferInstantHotelTile && rawProp.houses === 5
+        ? { ...rawProp, houses: 4 }
+        : rawProp;
     const owner = prop?.ownerId ? state.players[prop.ownerId] : null;
     const ownerPalette = owner ? getBoardPlayerPalette(owner.color) : null;
 
@@ -1282,55 +1437,231 @@ function drawMonopolyBoardSurface2D(
     } else {
       drawSideTile(ctx, tile, r, prop, owner, ownerPalette, 0);
     }
-    const skillObject = state.skillStructures?.find((item) => item.tileIndex === i);
-    if (skillObject) {
-      drawSkillStructure3D(ctx, r, skillObject.type, performance.now() / 1000);
-    }
     ctx.restore();
   }
 }
 
-function drawSkillEffectPulse(ctx: CanvasRenderingContext2D, state: MonopolyGameState, timeSec: number): void {
-  const effect = state.lastSkillEffect;
-  const colors: Record<string, string> = { free_toll: '#34D399', instant_hotel: '#FBBF24', black_hole: '#C084FC', magnet: '#38BDF8', wall: '#FB923C', relocate_player: '#F472B6' };
+function drawLiveSkillStructures3D(ctx: CanvasRenderingContext2D, state: MonopolyGameState, timeSec: number): void {
+  if (!state.skillStructures || state.skillStructures.length === 0) return;
   ctx.save();
-  state.skillStructures?.forEach((structure) => {
+  state.skillStructures.forEach((structure) => {
     const rect = getMonopolyTileRect(structure.tileIndex);
-    const cx = rect.x + rect.w / 2; const cy = rect.y + rect.h / 2;
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
     const color = structure.type === 'wall' ? '#FB923C' : '#C084FC';
-    const pulse = 21 + Math.sin(timeSec * 5) * 4;
-    ctx.globalAlpha = 0.72 + Math.sin(timeSec * 7) * 0.2;
-    ctx.shadowColor = color; ctx.shadowBlur = 24;
-    ctx.strokeStyle = color; ctx.lineWidth = structure.type === 'wall' ? 2.5 : 3;
-    ctx.beginPath(); ctx.ellipse(cx, cy + 3, pulse, pulse * .53, 0, 0, Math.PI * 2); ctx.stroke();
+    const pulse = 22 + Math.sin(timeSec * 5) * 4;
+
+    ctx.save();
+    ctx.globalAlpha = 0.72 + Math.sin(timeSec * 6.5) * 0.2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 22;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = structure.type === 'wall' ? 2.5 : 3;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 4, pulse, pulse * 0.52, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
     if (structure.type === 'wall') {
       for (let spark = 0; spark < 4; spark++) {
-        const angle = timeSec * 2.5 + spark * Math.PI / 2;
-        ctx.fillStyle = '#FED7AA'; ctx.beginPath(); ctx.arc(cx + Math.cos(angle) * (pulse + 5), cy + Math.sin(angle) * (pulse * .5 + 4), 2, 0, Math.PI * 2); ctx.fill();
+        const angle = timeSec * 2.8 + (spark * Math.PI) / 2;
+        ctx.fillStyle = '#FED7AA';
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(angle) * (pulse + 5), cy + Math.sin(angle) * (pulse * 0.5 + 4), 2.1, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else {
-      ctx.strokeStyle = '#E9D5FF'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(cx, cy + 3, pulse - 6, pulse * .34, -timeSec * .25, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#67E8F9';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 3, pulse - 6, pulse * 0.34, -timeSec * 0.4, 0, Math.PI * 2);
+      ctx.stroke();
     }
+    ctx.restore();
+
+    drawSkillStructure3D(ctx, rect, structure.type, timeSec);
   });
   ctx.restore();
-  if (!effect) return;
-  const elapsed = Date.now() - effect.triggeredAt;
-  if (elapsed < 0 || elapsed > 3200) return;
-  const color = colors[effect.skill] || '#FBBF24';
-  const source = getMonopolyTileRect(effect.tileIndex);
-  const target = effect.targetTileIndex !== undefined ? getMonopolyTileRect(effect.targetTileIndex) : null;
-  ctx.save(); ctx.globalAlpha = Math.max(0.2, 1 - elapsed / 3200);
-  if (target) {
-    ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
-    ctx.beginPath(); ctx.moveTo(source.x + source.w / 2, source.y + source.h / 2); ctx.lineTo(target.x + target.w / 2, target.y + target.h / 2); ctx.stroke(); ctx.setLineDash([]);
+}
+
+function drawSkillShowcase3D(
+  ctx: CanvasRenderingContext2D,
+  active: ActiveSkillAnim,
+  timeSec: number,
+  nowMs: number
+): void {
+  const { effect } = active;
+  const elapsed = nowMs - active.startTimeMs;
+  if (elapsed < 0 || elapsed > active.durationMs) return;
+
+  const progress = elapsed / active.durationMs;
+  const fadeAlpha =
+    progress < 0.12 ? progress / 0.12 : progress > 0.8 ? Math.max(0, (1 - progress) / 0.2) : 1;
+
+  const skillMeta: Record<string, { color: string; accent: string; dark: string; title: string }> = {
+    free_toll: { color: '#10B981', accent: '#6EE7B7', dark: '#064E3B', title: 'BEBAS DENDA!' },
+    instant_hotel: { color: '#F59E0B', accent: '#FDE68A', dark: '#78350F', title: 'HOTEL INSTAN!' },
+    black_hole: { color: '#8B5CF6', accent: '#67E8F9', dark: '#2E1065', title: 'BLACK HOLE!' },
+    magnet: { color: '#0EA5E9', accent: '#BAE6FD', dark: '#1E3A8A', title: 'MAGNET TARIK!' },
+    wall: { color: '#F97316', accent: '#FED7AA', dark: '#7C2D12', title: 'TEMBOK AKTIF!' },
+    relocate_player: { color: '#EC4899', accent: '#FBCFE8', dark: '#831843', title: 'PINDAH LAWAN!' },
+  };
+  const meta = skillMeta[effect.skill] || { color: '#FBBF24', accent: '#FEF08A', dark: '#78350F', title: 'SKILL AKTIF!' };
+
+  const srcRect = getMonopolyTileRect(effect.tileIndex);
+  const srcCx = srcRect.x + srcRect.w / 2;
+  const srcCy = srcRect.y + srcRect.h / 2;
+  const targetRect =
+    effect.targetTileIndex !== undefined && effect.targetTileIndex !== effect.tileIndex
+      ? getMonopolyTileRect(effect.targetTileIndex)
+      : null;
+
+  ctx.save();
+  ctx.globalAlpha = fadeAlpha;
+
+  // 1. Curved Plasma Arc + Orbiting Orb between source & destination tile
+  if (targetRect) {
+    const dstCx = targetRect.x + targetRect.w / 2;
+    const dstCy = targetRect.y + targetRect.h / 2;
+    const midX = (srcCx + dstCx) / 2;
+    const midY = (srcCy + dstCy) / 2 - 78;
+
+    ctx.save();
+    ctx.shadowColor = meta.color;
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = meta.accent;
+    ctx.lineWidth = 4.5;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -elapsed * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(srcCx, srcCy);
+    ctx.quadraticCurveTo(midX, midY, dstCx, dstCy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const orbT = Math.min(1, (elapsed % 900) / 900);
+    const ox = (1 - orbT) * (1 - orbT) * srcCx + 2 * (1 - orbT) * orbT * midX + orbT * orbT * dstCx;
+    const oy = (1 - orbT) * (1 - orbT) * srcCy + 2 * (1 - orbT) * orbT * midY + orbT * orbT * dstCy;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
-  [source, ...(target && effect.targetTileIndex !== effect.tileIndex ? [target] : [])].forEach((rect, idx) => {
-    const pulse = 15 + ((timeSec * 22 + idx * 9) % 18);
-    ctx.shadowColor = color; ctx.shadowBlur = 20; ctx.strokeStyle = color; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(rect.x + rect.w / 2, rect.y + rect.h / 2, pulse, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
-    draw3DSkillEmblem(ctx, rect.x + rect.w / 2, rect.y + rect.h / 2, effect.skill, 1.12, timeSec);
+
+  // 2. Vertical 3D Light Pillar & Expanding Tilted Shockwave Rings
+  const anchorRect = targetRect || srcRect;
+  const acx = anchorRect.x + anchorRect.w / 2;
+  const acy = anchorRect.y + anchorRect.h / 2;
+
+  [srcRect, ...(targetRect ? [targetRect] : [])].forEach((r, idx) => {
+    const rcx = r.x + r.w / 2;
+    const rcy = r.y + r.h / 2;
+    const waveT = ((elapsed + idx * 240) % 1000) / 1000;
+    const radiusX = 14 + waveT * 40;
+    const radiusY = radiusX * 0.52;
+
+    ctx.save();
+    ctx.globalAlpha = fadeAlpha * (1 - waveT) * 0.85;
+    ctx.shadowColor = meta.color;
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = meta.accent;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(rcx, rcy + 4, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Vertical holographic light beam
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(rcx, rcy - 92, rcx, rcy + 8);
+    beamGrad.addColorStop(0, hexToRgba(meta.accent, 0));
+    beamGrad.addColorStop(0.55, hexToRgba(meta.color, 0.28 * fadeAlpha));
+    beamGrad.addColorStop(1, hexToRgba(meta.accent, 0.55 * fadeAlpha));
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(rcx - 24, rcy + 4);
+    ctx.lineTo(rcx - 12, rcy - 92);
+    ctx.lineTo(rcx + 12, rcy - 92);
+    ctx.lineTo(rcx + 24, rcy + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   });
+
+  // 3. 3D Floating Extruded Holographic Skill Card above the active tile
+  const popProgress = Math.min(1, elapsed / 280);
+  const popScale =
+    popProgress < 0.7
+      ? 0.35 + (popProgress / 0.7) * 0.82
+      : 1.17 - ((popProgress - 0.7) / 0.3) * 0.17;
+  const floatY = Math.sin(timeSec * 5.2) * 4.5;
+  const tiltY = Math.sin(timeSec * 3.4) * 0.16; // gentle 3D yaw oscillation
+  const cardX = Math.max(96, Math.min(BOARD_SIZE - 96, acx));
+  const cardY = Math.max(78, Math.min(BOARD_SIZE - 70, acy - 68 + floatY));
+
+  ctx.save();
+  ctx.translate(cardX, cardY);
+  ctx.scale(popScale * Math.cos(tiltY), popScale);
+  ctx.rotate(Math.sin(timeSec * 2.8) * 0.04);
+
+  const cw = 114;
+  const ch = 74;
+  const hw = cw / 2;
+  const hh = ch / 2;
+
+  // 3D Extruded Backplate Edge (gives real physical 3D card thickness)
+  ctx.fillStyle = '#090F20';
+  ctx.shadowColor = meta.color;
+  ctx.shadowBlur = 24;
+  roundRect(ctx, -hw + 4, -hh + 5, cw, ch, 13);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Glossy Metallic Card Face
+  const cardGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+  cardGrad.addColorStop(0, meta.accent);
+  cardGrad.addColorStop(0.45, meta.color);
+  cardGrad.addColorStop(1, meta.dark);
+  ctx.fillStyle = cardGrad;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2.2;
+  roundRect(ctx, -hw, -hh, cw, ch, 13);
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated Diagonal Holographic Light Sweep
+  const sheenPhase = ((elapsed % 1300) / 1300) * (cw + 70) - hw - 35;
+  ctx.save();
+  roundRect(ctx, -hw, -hh, cw, ch, 13);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(sheenPhase, -hh);
+  ctx.lineTo(sheenPhase + 22, -hh);
+  ctx.lineTo(sheenPhase - 6, hh);
+  ctx.lineTo(sheenPhase - 28, hh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // 3D Vector Emblem centered on card
+  draw3DSkillEmblem(ctx, 0, -6, effect.skill, 0.92, timeSec);
+
+  // Crisp Indonesian Title Pill at Card Bottom
+  ctx.fillStyle = 'rgba(11, 18, 36, 0.92)';
+  ctx.strokeStyle = meta.accent;
+  ctx.lineWidth = 1.4;
+  roundRect(ctx, -hw + 6, hh - 21, cw - 12, 18, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '900 9.5px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(meta.title, 0, hh - 12);
+
+  ctx.restore();
   ctx.restore();
 }
 

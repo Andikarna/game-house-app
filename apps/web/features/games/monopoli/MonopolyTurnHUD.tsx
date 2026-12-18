@@ -31,30 +31,132 @@ interface CashFloatBadge {
   delta: number;
 }
 
-const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
+export const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
   free_toll: { title: 'Bebas Denda & Akuisisi', chance: 'Otomatis · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
-  instant_hotel: { title: 'Hotel Instan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Langsung bangun hotel di lahanmu saat uang dan stok hotel mencukupi.' },
+  instant_hotel: { title: 'Hotel Instan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Langsung bangun hotel 3D di lahanmu saat uang dan stok hotel mencukupi.' },
   black_hole: { title: 'Black Hole', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
   magnet: { title: 'Magnet Pemain', chance: 'Otomatis · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
-  wall: { title: 'Tembok', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghilangkan tembok.' },
+  wall: { title: 'Tembok Penahan', chance: 'Otomatis · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghentikan langkah dan menghilangkan tembok.' },
   relocate_player: { title: 'Pindahkan Lawan', chance: 'Otomatis · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },
 };
 
-const SKILL_ART: Record<MonopolySkillId, { icon: string; color: string }> = {
-  free_toll: { icon: '🛡️', color: '#14B8A6' }, instant_hotel: { icon: '🏨', color: '#F59E0B' },
-  black_hole: { icon: '🌀', color: '#8B5CF6' }, magnet: { icon: '🧲', color: '#0EA5E9' },
-  wall: { icon: '🧱', color: '#F97316' }, relocate_player: { icon: '✨', color: '#EC4899' },
+const SKILL_ART: Record<MonopolySkillId, { icon: string; color: string; accent: string; dark: string }> = {
+  free_toll: { icon: '🛡️', color: '#10B981', accent: '#6EE7B7', dark: '#064E3B' },
+  instant_hotel: { icon: '🏨', color: '#F59E0B', accent: '#FDE68A', dark: '#78350F' },
+  black_hole: { icon: '🌀', color: '#8B5CF6', accent: '#67E8F9', dark: '#2E1065' },
+  magnet: { icon: '🧲', color: '#0EA5E9', accent: '#BAE6FD', dark: '#1E3A8A' },
+  wall: { icon: '🧱', color: '#F97316', accent: '#FED7AA', dark: '#7C2D12' },
+  relocate_player: { icon: '✨', color: '#EC4899', accent: '#FBCFE8', dark: '#831843' },
 };
 
 export function MonopolySkillArt({ skill, compact = false }: { skill: MonopolySkillId; compact?: boolean }) {
   const art = SKILL_ART[skill];
-  return <svg role="img" aria-label={MONOPOLY_SKILL_DETAILS[skill].title} viewBox="0 0 180 104" className={compact ? 'h-7 w-10 shrink-0' : 'h-24 w-full'}>
-    <defs><linearGradient id={`skill-${skill}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor={art.color} /><stop offset="1" stopColor="#14243A" /></linearGradient></defs>
-    <rect x="1" y="1" width="178" height="102" rx="16" fill={`url(#skill-${skill})`} stroke="rgba(255,255,255,.65)" strokeWidth="2" />
-    <circle cx="25" cy="22" r="2" fill="#fff" opacity=".8" /><circle cx="153" cy="78" r="3" fill="#fff" opacity=".65" />
-    <path d="M14 76 Q90 35 166 76" fill="none" stroke="#fff" strokeOpacity=".25" strokeWidth="3" />
-    <text x="90" y="67" textAnchor="middle" fontSize="48">{art.icon}</text>
-  </svg>;
+  const uid = `skill3d-${skill}-${compact ? 'c' : 'f'}`;
+  return (
+    <motion.div
+      className={`relative overflow-hidden ${compact ? 'h-7 w-10 shrink-0 rounded-md' : 'h-28 w-full rounded-2xl'}`}
+      style={{ perspective: 600 }}
+      whileHover={compact ? { scale: 1.08, rotateY: 8 } : { scale: 1.03, rotateX: 4, rotateY: -5 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 20 }}
+    >
+      <svg role="img" aria-label={MONOPOLY_SKILL_DETAILS[skill].title} viewBox="0 0 180 104" className="h-full w-full drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]">
+        <defs>
+          <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={art.accent} stopOpacity="0.95" />
+            <stop offset="45%" stopColor={art.color} />
+            <stop offset="100%" stopColor={art.dark} />
+          </linearGradient>
+          <linearGradient id={`${uid}-sheen`} x1="0" y1="0" x2="1" y2="0.4">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
+            <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.06" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id={`${uid}-halo`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor={art.accent} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={art.color} stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {/* 3D Extruded Backplate Rim */}
+        <rect x="4" y="5" width="174" height="98" rx="16" fill="#0B1325" opacity="0.85" />
+        {/* Main Metallic Card Face */}
+        <rect x="2" y="2" width="174" height="98" rx="16" fill={`url(#${uid}-bg)`} stroke="rgba(255,255,255,0.78)" strokeWidth="2" />
+        <rect x="6" y="6" width="166" height="90" rx="12" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
+        {/* Top Diagonal Glossy Sheen */}
+        <path d="M16 2 H112 L52 98 H16 A14 14 0 0 1 2 84 V16 A14 14 0 0 1 16 2 Z" fill={`url(#${uid}-sheen)`} />
+        <circle cx="90" cy="52" r="38" fill={`url(#${uid}-halo)`} />
+
+        {/* Custom 3D Vector Artwork per Skill */}
+        {skill === 'free_toll' && (
+          <g transform="translate(90, 52)">
+            <path d="M0 -34 L28 -22 L23 12 L0 34 L-23 12 L-28 -22 Z" fill="#064E3B" opacity="0.5" transform="translate(3,4)" />
+            <path d="M0 -34 L28 -22 L23 12 L0 34 L-23 12 L-28 -22 Z" fill="#10B981" stroke="#ECFDF5" strokeWidth="2.5" />
+            <path d="M0 -27 L20 -18 L16 8 L0 26 L-16 8 L-20 -18 Z" fill="#34D399" opacity="0.55" />
+            <path d="M-11 0 L-3 9 L12 -9" fill="none" stroke="#FFFFFF" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
+        {skill === 'instant_hotel' && (
+          <g transform="translate(90, 54)">
+            <ellipse cx="0" cy="24" rx="34" ry="8" fill="#451A03" opacity="0.5" />
+            <polygon points="-24,18 -24,-10 0,-22 0,24" fill="#F59E0B" stroke="#FEF3C7" strokeWidth="1.5" />
+            <polygon points="0,-22 24,-10 24,18 0,24" fill="#B45309" stroke="#FEF3C7" strokeWidth="1.5" />
+            <polygon points="-26,-10 0,-28 26,-10 0,-2" fill="#FDE68A" stroke="#FFFBEB" strokeWidth="1.5" />
+            <rect x="-16" y="-4" width="6" height="7" rx="1" fill="#FFFBEB" />
+            <rect x="-16" y="7" width="6" height="7" rx="1" fill="#FFFBEB" />
+            <rect x="8" y="-2" width="6" height="7" rx="1" fill="#FDE68A" />
+            <polygon points="0,-38 3,-30 11,-29 5,-24 7,-16 0,-20 -7,-16 -5,-24 -11,-29 -3,-30" fill="#FFFFFF" />
+          </g>
+        )}
+        {skill === 'black_hole' && (
+          <g transform="translate(90, 52)">
+            <ellipse cx="0" cy="2" rx="44" ry="20" transform="rotate(-14)" fill="none" stroke="#67E8F9" strokeWidth="3" opacity="0.85" />
+            <ellipse cx="0" cy="2" rx="34" ry="15" transform="rotate(10)" fill="none" stroke="#E9D5FF" strokeWidth="2.5" opacity="0.9" />
+            <ellipse cx="0" cy="2" rx="22" ry="12" fill="#09051D" stroke="#C084FC" strokeWidth="2.5" />
+            <circle cx="-26" cy="-16" r="2.5" fill="#FFFFFF" />
+            <circle cx="30" cy="14" r="2" fill="#67E8F9" />
+          </g>
+        )}
+        {skill === 'magnet' && (
+          <g transform="translate(90, 52)">
+            <path d="M-20 -18 V6 A20 20 0 0 0 20 6 V-18" fill="none" stroke="#0F172A" strokeWidth="14" strokeLinecap="round" transform="translate(3,4)" opacity="0.45" />
+            <path d="M-20 -18 V6 A20 20 0 0 0 20 6 V-18" fill="none" stroke="#38BDF8" strokeWidth="13" strokeLinecap="round" />
+            <path d="M-20 -18 V6 A20 20 0 0 0 20 6 V-18" fill="none" stroke="#E0F2FE" strokeWidth="4" strokeLinecap="round" opacity="0.65" />
+            <rect x="-27" y="-22" width="14" height="9" rx="2" fill="#F8FAFC" />
+            <rect x="13" y="-22" width="14" height="9" rx="2" fill="#F8FAFC" />
+            <path d="M-34 -8 Q-40 -18 -31 -27 M34 -8 Q40 -18 31 -27" fill="none" stroke="#BAE6FD" strokeWidth="2.2" strokeLinecap="round" />
+          </g>
+        )}
+        {skill === 'wall' && (
+          <g transform="translate(90, 54)">
+            <polygon points="-30,-10 6,-22 6,14 -30,26" fill="#FB923C" stroke="#FFF7ED" strokeWidth="1.6" />
+            <polygon points="6,-22 30,-11 30,20 6,14" fill="#9A3412" stroke="#FFF7ED" strokeWidth="1.6" />
+            <polygon points="-30,-10 -6,-26 30,-11 6,-22" fill="#FED7AA" stroke="#FFF7ED" strokeWidth="1.5" />
+            <line x1="-22" y1="-2" x2="-2" y2="-9" stroke="#FFF7ED" strokeWidth="1.5" opacity="0.85" />
+            <line x1="-22" y1="10" x2="-2" y2="3" stroke="#FFF7ED" strokeWidth="1.5" opacity="0.85" />
+            <circle cx="-26" cy="-24" r="2.2" fill="#FEF08A" />
+            <circle cx="28" cy="-20" r="2" fill="#FED7AA" />
+          </g>
+        )}
+        {skill === 'relocate_player' && (
+          <g transform="translate(90, 52)">
+            <ellipse cx="0" cy="0" rx="34" ry="17" transform="rotate(-22)" fill="none" stroke="#FBCFE8" strokeWidth="4" />
+            <ellipse cx="0" cy="0" rx="18" ry="30" transform="rotate(24)" fill="none" stroke="#F472B6" strokeWidth="3" />
+            <circle cx="0" cy="0" r="8" fill="#FFFFFF" />
+            <circle cx="-26" cy="-16" r="3" fill="#FDE68A" />
+            <circle cx="26" cy="14" r="3" fill="#FBCFE8" />
+          </g>
+        )}
+      </svg>
+      {!compact && (
+        <motion.div
+          aria-hidden
+          initial={{ x: '-120%' }}
+          animate={{ x: '220%' }}
+          transition={{ repeat: Infinity, repeatDelay: 2.2, duration: 1.4, ease: 'easeInOut' }}
+          className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent -skew-x-12"
+        />
+      )}
+    </motion.div>
+  );
 }
 
 export const MonopolyTurnHUD: React.FC<MonopolyTurnHUDProps> = ({

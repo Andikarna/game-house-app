@@ -158,6 +158,9 @@ export class MonopolyGame implements GameModule {
     this.pendingJailEscapeMove = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
     this.turnNumber = 1;
@@ -600,6 +603,9 @@ export class MonopolyGame implements GameModule {
     this.lastCard = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
 
@@ -750,32 +756,61 @@ export class MonopolyGame implements GameModule {
   private handleSkillTargetSelection(player: MonopolyPlayerState, targetTile: number): void {
     const choice = this.pendingSkillChoice;
     if (!choice || choice.playerId !== player.playerId) return;
+    let resolvedTarget = Number.isFinite(targetTile) ? ((Math.floor(targetTile) % 40) + 40) % 40 : 0;
+    if ((choice.skill === 'black_hole' || choice.skill === 'relocate_player') && resolvedTarget === choice.sourceTile) {
+      resolvedTarget = (choice.sourceTile + 10) % 40;
+    }
+
     if (choice.skill === 'black_hole') {
-      this.skillStructures.push({ id: `${Date.now()}-${Math.random()}`, ownerId: player.playerId, type: 'black_hole', tileIndex: choice.sourceTile, destinationTileIndex: targetTile });
-      this.lastSkillEffect = { skill: choice.skill, tileIndex: choice.sourceTile, targetTileIndex: targetTile, triggeredAt: Date.now() };
-      this.lastMoveNotice = `🌀 Black Hole aktif dari ${MONOPOLY_BOARD_TILES[choice.sourceTile].name} ke ${MONOPOLY_BOARD_TILES[targetTile].name}.`;
+      this.skillStructures.push({
+        id: `${Date.now()}-${Math.random()}`,
+        ownerId: player.playerId,
+        type: 'black_hole',
+        tileIndex: choice.sourceTile,
+        destinationTileIndex: resolvedTarget,
+      });
+      this.lastSkillEffect = { skill: choice.skill, tileIndex: choice.sourceTile, targetTileIndex: resolvedTarget, triggeredAt: Date.now() };
+      this.lastMoveNotice = `🌀 Black Hole aktif dari ${MONOPOLY_BOARD_TILES[choice.sourceTile].name} ke ${MONOPOLY_BOARD_TILES[resolvedTarget].name}.`;
     } else if (choice.skill === 'wall') {
-      this.skillStructures.push({ id: `${Date.now()}-${Math.random()}`, ownerId: player.playerId, type: 'wall', tileIndex: targetTile });
-      this.lastSkillEffect = { skill: choice.skill, tileIndex: targetTile, triggeredAt: Date.now() };
-      this.lastMoveNotice = `🧱 Tembok aktif di ${MONOPOLY_BOARD_TILES[targetTile].name}.`;
+      this.skillStructures.push({
+        id: `${Date.now()}-${Math.random()}`,
+        ownerId: player.playerId,
+        type: 'wall',
+        tileIndex: resolvedTarget,
+      });
+      this.lastSkillEffect = { skill: choice.skill, tileIndex: resolvedTarget, triggeredAt: Date.now() };
+      this.lastMoveNotice = `🧱 Tembok aktif di ${MONOPOLY_BOARD_TILES[resolvedTarget].name}.`;
     } else if (choice.skill === 'relocate_player') {
-        const target = Array.from(this.players.values()).find((other) => other.playerId !== player.playerId && !other.isBankrupt && other.position === choice.sourceTile);
-      if (target) { target.position = targetTile; this.lastSkillEffect = { skill: choice.skill, tileIndex: choice.sourceTile, targetTileIndex: targetTile, triggeredAt: Date.now() }; this.lastMoveNotice = `✨ ${target.nickname} dipindahkan ke ${MONOPOLY_BOARD_TILES[targetTile].name}.`; }
+      const target =
+        Array.from(this.players.values()).find(
+          (other) => other.playerId !== player.playerId && !other.isBankrupt && other.position === choice.sourceTile
+        ) ||
+        Array.from(this.players.values()).find((other) => other.playerId !== player.playerId && !other.isBankrupt);
+      if (target) {
+        target.position = resolvedTarget;
+        this.lastSkillEffect = {
+          skill: choice.skill,
+          tileIndex: choice.sourceTile,
+          targetTileIndex: resolvedTarget,
+          triggeredAt: Date.now(),
+        };
+        this.lastMoveNotice = `✨ ${target.nickname} dipindahkan ke ${MONOPOLY_BOARD_TILES[resolvedTarget].name}.`;
+      }
     }
     this.pendingSkillChoice = null;
     this.addLog(this.lastMoveNotice, 'card');
-    this.resumePendingSkillLanding(player);
+    this.resumePendingSkillLanding(player, true);
   }
 
-  private resumePendingSkillLanding(player: MonopolyPlayerState): void {
+  private resumePendingSkillLanding(player: MonopolyPlayerState, skipWalkAnimDelay: boolean = false): void {
     const landing = this.pendingSkillLanding;
     if (!landing) return;
     this.pendingSkillLanding = null;
     this.phase = 'roll';
-    this.resolveLandingTile(player, landing.tileIndex, landing.diceSum, landing.extraAnimMs, landing.options);
+    this.resolveLandingTile(player, landing.tileIndex, landing.diceSum, skipWalkAnimDelay ? 0 : landing.extraAnimMs, landing.options);
   }
 
-  private triggerExclusiveSkills(player: MonopolyPlayerState, tileIndex: number): boolean {
+  private triggerExclusiveSkills(player: MonopolyPlayerState, tileIndex: number, extraAnimMs: number = 0): boolean {
     if (this.settings.gameMode !== 'monopoli-card-exclusive') return false;
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     const prop = this.properties[tileIndex];
@@ -818,8 +853,10 @@ export class MonopolyGame implements GameModule {
       } else if (skill === 'black_hole') {
         this.pendingSkillChoice = { playerId: player.playerId, skill, sourceTile: tileIndex };
         this.phase = 'skill_target_decision';
-        this.lastMoveNotice = '🌀 Black Hole aktif! Klik peta untuk memilih tujuan.';
+        this.lastMoveNotice = `🌀 Black Hole ${player.nickname} aktif! ${player.isBot ? 'BOT memilih petak tujuan...' : 'Klik peta untuk memilih tujuan.'}`;
         this.addLog(this.lastMoveNotice, 'card');
+        this.resetTurnTimer(extraAnimMs);
+        this.scheduleBotOrTimer(Math.max(1.4, extraAnimMs / 1000 + 0.7));
         this.broadcastState();
         return true;
       } else if (skill === 'magnet') {
@@ -829,15 +866,19 @@ export class MonopolyGame implements GameModule {
       } else if (skill === 'wall') {
         this.pendingSkillChoice = { playerId: player.playerId, skill, sourceTile: tileIndex };
         this.phase = 'skill_target_decision';
-        this.lastMoveNotice = '🧱 Tembok aktif! Klik peta untuk memilih lokasinya.';
+        this.lastMoveNotice = `🧱 Tembok ${player.nickname} aktif! ${player.isBot ? 'BOT memilih lokasi tembok...' : 'Klik peta untuk memilih lokasinya.'}`;
         this.addLog(this.lastMoveNotice, 'card');
+        this.resetTurnTimer(extraAnimMs);
+        this.scheduleBotOrTimer(Math.max(1.4, extraAnimMs / 1000 + 0.7));
         this.broadcastState();
         return true;
       } else if (skill === 'relocate_player') {
         this.pendingSkillChoice = { playerId: player.playerId, skill, sourceTile: tileIndex };
         this.phase = 'skill_target_decision';
-        this.lastMoveNotice = '✨ Skill pindahkan lawan aktif! Klik peta untuk memilih petak tujuan.';
+        this.lastMoveNotice = `✨ Skill pindahkan lawan ${player.nickname} aktif! ${player.isBot ? 'BOT memilih petak tujuan...' : 'Klik peta untuk memilih petak tujuan.'}`;
         this.addLog(this.lastMoveNotice, 'card');
+        this.resetTurnTimer(extraAnimMs);
+        this.scheduleBotOrTimer(Math.max(1.4, extraAnimMs / 1000 + 0.7));
         this.broadcastState();
         return true;
       }
@@ -861,7 +902,13 @@ export class MonopolyGame implements GameModule {
     for (let s = 1; s <= steps; s++) {
       const next = (fromTile + s) % 40;
       const wall = this.skillStructures.find((item) => item.type === 'wall' && item.tileIndex === next);
-      if (wall) { walkPath.push(next); this.skillStructures = this.skillStructures.filter((item) => item.id !== wall.id); break; }
+      if (wall) {
+        walkPath.push(next);
+        this.skillStructures = this.skillStructures.filter((item) => item.id !== wall.id);
+        this.lastSkillEffect = { skill: 'wall', tileIndex: next, triggeredAt: Date.now() };
+        this.addLog(`🧱 ${player.nickname} tertahan oleh Tembok di ${MONOPOLY_BOARD_TILES[next].name}!`, 'card');
+        break;
+      }
       walkPath.push(next);
       if (next === 0) {
         passedGo = true;
@@ -871,7 +918,14 @@ export class MonopolyGame implements GameModule {
     let toTile = walkPath[walkPath.length - 1] ?? fromTile;
     player.position = toTile;
     const portal = this.skillStructures.find((item) => item.type === 'black_hole' && item.tileIndex === toTile);
-    if (portal) { toTile = portal.destinationTileIndex ?? toTile; player.position = toTile; this.skillStructures = this.skillStructures.filter((item) => item.id !== portal.id); }
+    if (portal) {
+      const portalEntry = toTile;
+      toTile = portal.destinationTileIndex ?? toTile;
+      player.position = toTile;
+      this.skillStructures = this.skillStructures.filter((item) => item.id !== portal.id);
+      this.lastSkillEffect = { skill: 'black_hole', tileIndex: portalEntry, targetTileIndex: toTile, triggeredAt: Date.now() };
+      this.addLog(`🌀 ${player.nickname} tersedot Black Hole ke ${MONOPOLY_BOARD_TILES[toTile].name}!`, 'card');
+    }
 
     if (passedGo) {
       player.hasPassedStart = true;
@@ -917,7 +971,13 @@ export class MonopolyGame implements GameModule {
         cur = (cur + 1) % 40;
         walkPath.push(cur);
         const wall = this.skillStructures.find((item) => item.type === 'wall' && item.tileIndex === cur);
-        if (wall) { targetTile = cur; this.skillStructures = this.skillStructures.filter((item) => item.id !== wall.id); break; }
+        if (wall) {
+          targetTile = cur;
+          this.skillStructures = this.skillStructures.filter((item) => item.id !== wall.id);
+          this.lastSkillEffect = { skill: 'wall', tileIndex: cur, triggeredAt: Date.now() };
+          this.addLog(`🧱 ${player.nickname} tertahan oleh Tembok di ${MONOPOLY_BOARD_TILES[cur].name}!`, 'card');
+          break;
+        }
         if (cur === 0 && collectGoIfPassed) {
           passedGo = true;
         }
@@ -926,7 +986,13 @@ export class MonopolyGame implements GameModule {
     }
 
     const portal = this.skillStructures.find((item) => item.type === 'black_hole' && item.tileIndex === targetTile);
-    if (portal) { targetTile = portal.destinationTileIndex ?? targetTile; this.skillStructures = this.skillStructures.filter((item) => item.id !== portal.id); }
+    if (portal) {
+      const portalEntry = targetTile;
+      targetTile = portal.destinationTileIndex ?? targetTile;
+      this.skillStructures = this.skillStructures.filter((item) => item.id !== portal.id);
+      this.lastSkillEffect = { skill: 'black_hole', tileIndex: portalEntry, targetTileIndex: targetTile, triggeredAt: Date.now() };
+      this.addLog(`🌀 ${player.nickname} tersedot Black Hole ke ${MONOPOLY_BOARD_TILES[targetTile].name}!`, 'card');
+    }
     player.position = targetTile;
     if (passedGo) {
       player.hasPassedStart = true;
@@ -967,6 +1033,9 @@ export class MonopolyGame implements GameModule {
     this.pendingJailEscapeMove = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
 
@@ -1029,7 +1098,7 @@ export class MonopolyGame implements GameModule {
       return;
     }
     this.pendingSkillLanding = { tileIndex, diceSum, extraAnimMs, options };
-    if (this.triggerExclusiveSkills(player, tileIndex)) return;
+    if (this.triggerExclusiveSkills(player, tileIndex, extraAnimMs)) return;
     this.pendingSkillLanding = null;
     const tile = MONOPOLY_BOARD_TILES[tileIndex];
     if (!tile) {
@@ -2272,6 +2341,9 @@ export class MonopolyGame implements GameModule {
     this.pendingJailEscapeMove = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
     this.pendingExtraRoll = false;
@@ -2342,6 +2414,9 @@ export class MonopolyGame implements GameModule {
     this.pendingTileIndex = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
     this.takeoverCost = null;
@@ -2350,6 +2425,9 @@ export class MonopolyGame implements GameModule {
     this.pendingJailEscapeMove = null;
     this.pendingCardDeck = null;
     this.pendingHeldCard = null;
+    this.pendingSkillCard = null;
+    this.pendingSkillChoice = null;
+    this.pendingSkillLanding = null;
     this.pendingFine = null;
     this.builtTilesThisTurn = [];
     this.debt = null;
@@ -2427,6 +2505,22 @@ export class MonopolyGame implements GameModule {
         }
       }
       this.handleRollDice(bot);
+      return;
+    }
+
+    if (this.phase === 'skill_card_decision' && this.pendingSkillCard) {
+      const replaceIdx = this.pickBotSkillCardReplaceIndex(bot, this.pendingSkillCard);
+      this.handleSkillCardDecision(bot, replaceIdx);
+      return;
+    }
+
+    if (this.phase === 'skill_target_decision' && this.pendingSkillChoice) {
+      const targetTile = this.pickBotSkillTargetTile(
+        bot,
+        this.pendingSkillChoice.skill,
+        this.pendingSkillChoice.sourceTile
+      );
+      this.handleSkillTargetSelection(bot, targetTile);
       return;
     }
 
@@ -2537,13 +2631,89 @@ export class MonopolyGame implements GameModule {
     }
   }
 
+  private pickBotSkillCardReplaceIndex(bot: MonopolyPlayerState, incoming: MonopolySkillId): number | null {
+    const rank: Record<MonopolySkillId, number> = {
+      instant_hotel: 6,
+      free_toll: 5,
+      black_hole: 4,
+      magnet: 3,
+      wall: 2,
+      relocate_player: 1,
+    };
+    const cards = bot.skillCards || [];
+    if (cards.length < 2) return 0;
+
+    // Prefer swapping out a duplicate or lowest-priority card when incoming is stronger
+    const dupIdx = cards.findIndex((c) => c === incoming);
+    if (dupIdx !== -1) return null;
+
+    let worstIdx = 0;
+    if ((rank[cards[1]] || 0) < (rank[cards[0]] || 0)) {
+      worstIdx = 1;
+    }
+    return (rank[incoming] || 0) > (rank[cards[worstIdx]] || 0) ? worstIdx : null;
+  }
+
+  private pickBotSkillTargetTile(player: MonopolyPlayerState, skill: MonopolySkillId, sourceTile: number): number {
+    const activeOpponents = this.getActivePlayers()
+      .filter((p) => p.playerId !== player.playerId && !p.inJail)
+      .sort((a, b) => b.netWorth - a.netWorth);
+
+    // Highest-rent unmortgaged property owned by this player (excluding sourceTile)
+    const ownedHighRent = Object.values(this.properties)
+      .filter((p) => {
+        if (p.ownerId !== player.playerId || p.isMortgaged || p.tileIndex === sourceTile) return false;
+        const t = MONOPOLY_BOARD_TILES[p.tileIndex];
+        return Boolean(t && t.type === 'property');
+      })
+      .sort((a, b) => {
+        const ta = MONOPOLY_BOARD_TILES[a.tileIndex];
+        const tb = MONOPOLY_BOARD_TILES[b.tileIndex];
+        const ra = (ta?.rent?.[Math.min(5, a.houses)] || ta?.price || 0) + a.houses * 100_000;
+        const rb = (tb?.rent?.[Math.min(5, b.houses)] || tb?.price || 0) + b.houses * 100_000;
+        return rb - ra;
+      });
+
+    if (skill === 'wall') {
+      // Place wall right ahead of the richest active opponent, avoiding existing structures & START
+      for (const opp of activeOpponents) {
+        for (const offset of [3, 4, 2, 5, 6, 1]) {
+          const candidate = (opp.position + offset) % 40;
+          if (candidate === 0 || candidate === 10) continue;
+          const occupied = this.skillStructures.some((s) => s.tileIndex === candidate);
+          if (!occupied) return candidate;
+        }
+      }
+      if (ownedHighRent[0]) return ownedHighRent[0].tileIndex;
+      return (sourceTile + 4) % 40;
+    }
+
+    if (skill === 'black_hole' || skill === 'relocate_player') {
+      if (ownedHighRent[0]) return ownedHighRent[0].tileIndex;
+      // Fallback: Pajak Mewah (38) or far opposite side of the board (never sourceTile)
+      const fallback = sourceTile === 38 ? 4 : 38;
+      return fallback !== sourceTile ? fallback : (sourceTile + 18) % 40;
+    }
+
+    return (sourceTile + 4) % 40;
+  }
+
   private handleCurrentTurnTimeout(player: MonopolyPlayerState): void {
     if (this.phase === 'skill_card_decision') { this.handleSkillCardDecision(player, null); return; }
-    if (this.phase === 'skill_target_decision') { this.handleSkillTargetSelection(player, 0); return; }
+    if (this.phase === 'skill_target_decision') {
+      const target = this.pickBotSkillTargetTile(
+        player,
+        this.pendingSkillChoice?.skill || 'wall',
+        this.pendingSkillChoice?.sourceTile ?? player.position
+      );
+      this.handleSkillTargetSelection(player, target);
+      return;
+    }
     if (this.phase === 'roll') {
       this.handleRollDice(player);
       return;
     }
+
     if (this.phase === 'draw_card_decision') {
       this.handleDrawCard(player);
       return;
