@@ -32,9 +32,9 @@ interface CashFloatBadge {
 }
 
 export const MONOPOLY_SKILL_DETAILS: Record<MonopolySkillId, { title: string; chance: string; description: string }> = {
-  free_toll: { title: 'Bebas Denda & Akuisisi', chance: '60% · saat ke lahan lawan', description: 'Bebas sewa dan ambil alih lahan tanpa biaya.' },
+  free_toll: { title: 'Bebas Biaya & Ambil Alih', chance: '60% · pilihan saat ke lahan lawan', description: 'Pilih untuk memakai skill agar bebas sewa dan mengambil alih lahan tanpa biaya.' },
   instant_hotel: { title: 'Hotel Instan', chance: '60% · saat ke lahan sendiri', description: 'Langsung bangun hotel 3D di lahanmu.' },
-  black_hole: { title: 'Black Hole', chance: '80% · saat ke lahan sendiri', description: 'Pilih tujuan di map. Pemain yang masuk portal berpindah; portal hilang.' },
+  black_hole: { title: 'Black Hole', chance: '80% · saat ke lahan sendiri', description: 'Pilih kota pintu masuk. Pemain yang masuk berpindah ke kota pemilik skill dan portal hilang.' },
   magnet: { title: 'Magnet Pemain', chance: '80% · saat ke lahan sendiri', description: 'Tarik pemain dalam jarak 3 petak ke posisimu.' },
   wall: { title: 'Tembok Penahan', chance: '80% · saat ke lahan sendiri', description: 'Pilih petak di map. Tabrakan pertama menghentikan langkah dan menghilangkan tembok.' },
   relocate_player: { title: 'Pindahkan Lawan', chance: '60% · saat bertemu lawan', description: 'Pilih petak di map untuk memindahkan lawan.' },

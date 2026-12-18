@@ -194,6 +194,7 @@ export const MonopolyView: React.FC = () => {
   );
   const showCenterSkillCardDecision = Boolean(isMyTurn && monoState.phase === 'skill_card_decision' && monoState.pendingSkillCard && !effectiveAnimBusy);
   const showCenterSkillTarget = Boolean(isMyTurn && monoState.phase === 'skill_target_decision' && monoState.pendingSkillChoice && !effectiveAnimBusy);
+  const showOptionalSkill = Boolean(isMyTurn && monoState.phase === 'skill_use_decision' && !effectiveAnimBusy);
   const showCenterFineDecision = Boolean(
     isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !effectiveAnimBusy
   );
@@ -229,6 +230,7 @@ export const MonopolyView: React.FC = () => {
   const hasBlockingDecisionCard =
     showCenterSkillCardDecision ||
     showCenterSkillTarget ||
+    showOptionalSkill ||
     showCenterBuy ||
     showCenterBuild ||
     showCenterTakeover ||
@@ -687,6 +689,17 @@ export const MonopolyView: React.FC = () => {
             </div>
           </motion.section>
         )}
+        {showOptionalSkill && (
+          <div className="w-full max-w-[330px] rounded-xl border-2 border-emerald-300/70 bg-[#17243D]/95 p-3 text-center space-y-2">
+            <MonopolySkillArt skill="free_toll" />
+            <div className="text-xs font-black text-emerald-200">Bebas Biaya & Ambil Alih</div>
+            <p className="text-[11px] text-slate-200">Pakai skill dengan peluang 60%, atau simpan dan lanjutkan pembayaran sewa.</p>
+            <div className="flex gap-2 justify-center">
+              <button type="button" className={`py-2 px-3 rounded-xl text-xs font-black ${MONOPOLY_THEME.actions.primary}`} onClick={() => sendAction({ action: 'use-skill', use: true })}>Pakai skill</button>
+              <button type="button" className={`py-2 px-3 rounded-xl text-xs font-black ${MONOPOLY_THEME.actions.secondary}`} onClick={() => sendAction({ action: 'use-skill', use: false })}>Simpan</button>
+            </div>
+          </div>
+        )}
         {showCenterSkillTarget && monoState.pendingSkillChoice && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 6 }}
@@ -697,7 +710,9 @@ export const MonopolyView: React.FC = () => {
             <div className="text-xs font-black text-amber-200">
               {MONOPOLY_SKILL_DETAILS[monoState.pendingSkillChoice.skill]?.title} Aktif!
             </div>
-            <div className="text-[11px] font-bold text-slate-200">Klik langsung petak tujuan di papan permainan.</div>
+            <div className="text-[11px] font-bold text-slate-200">
+              {monoState.pendingSkillChoice.skill === 'black_hole' ? 'Pilih kota pintu masuk. Pintu keluar berada di kota milikmu.' : 'Klik langsung petak tujuan di papan permainan.'}
+            </div>
           </motion.div>
         )}
 

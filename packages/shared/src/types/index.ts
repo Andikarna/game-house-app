@@ -759,6 +759,7 @@ export interface MonopolySkillEffectEvent { skill: MonopolySkillId; tileIndex: n
 
 export type MonopolyTurnPhase =
   | 'roll'
+  | 'skill_use_decision'
   | 'skill_card_decision'
   | 'skill_target_decision'
   | 'draw_card_decision'
@@ -847,7 +848,7 @@ export interface MonopolyGameState {
   pendingHeldCard?: MonopolyHeldCardType | null;
   pendingSkillCard?: MonopolySkillId | null;
   pendingSkillChoice?: { playerId: string; skill: MonopolySkillId; sourceTile: number } | null;
-  pendingSkillLanding?: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean } } | null;
+  pendingSkillLanding?: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean }; skipFreeToll?: boolean } | null;
   pendingSkillRentQueue?: { playerId: string; tileIndex: number }[];
   pendingSkillRentActorId?: string | null;
   pendingFine?: {
@@ -882,6 +883,7 @@ export interface MonopolyGameState {
 }
 
 export type MonopolyInput =
+  | { action: 'use-skill'; use: boolean }
   | { action: 'replace-skill-card'; replaceIndex: number }
   | { action: 'skip-skill-card' }
   | { action: 'select-skill-target'; targetTile: number }

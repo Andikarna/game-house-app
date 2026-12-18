@@ -1235,7 +1235,7 @@ export const MonopolyBoard25D: React.FC<MonopolyBoard25DProps> = ({
           />
 
           {skillTargetMode && <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 pointer-events-none rounded-full border border-amber-200/70 bg-[#14243A]/95 px-3 py-1.5 text-center text-[10px] font-black text-amber-100 shadow-xl animate-pulse">
-            {skillTargetMode === 'black_hole' ? '🌀 Klik peta untuk tujuan Black Hole' : skillTargetMode === 'wall' ? '🧱 Klik peta untuk lokasi Tembok' : '✨ Klik peta untuk memindahkan lawan ke petak ini'}
+            {skillTargetMode === 'black_hole' ? '🌀 Pilih kota pintu masuk Black Hole' : skillTargetMode === 'wall' ? '🧱 Klik peta untuk lokasi Tembok' : '✨ Klik peta untuk memindahkan lawan ke petak ini'}
           </div>}
 
           {/* Center Board Felt Stage Overlay (Dice + Center Decision Prompts — fades out smoothly during zoom-in!) */}
@@ -1479,7 +1479,46 @@ function drawLiveSkillStructures3D(ctx: CanvasRenderingContext2D, state: Monopol
     ctx.restore();
 
     drawSkillStructure3D(ctx, rect, structure.type, timeSec);
+    if (structure.type === 'black_hole' && structure.destinationTileIndex !== undefined) {
+      const exit = getMonopolyTileRect(structure.destinationTileIndex);
+      drawBlackHoleExit3D(ctx, exit.x + exit.w / 2, exit.y + exit.h / 2, timeSec);
+    }
   });
+  ctx.restore();
+}
+
+function drawBlackHoleExit3D(ctx: CanvasRenderingContext2D, x: number, y: number, timeSec: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  const glow = ctx.createRadialGradient(0, -4, 2, 0, 0, 23);
+  glow.addColorStop(0, '#083344');
+  glow.addColorStop(0.5, '#0891B2');
+  glow.addColorStop(0.8, '#67E8F9');
+  glow.addColorStop(1, 'rgba(103,232,249,0)');
+  ctx.shadowColor = '#22D3EE';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 23, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (let ring = 0; ring < 3; ring++) {
+    const t = (timeSec * 0.8 + ring / 3) % 1;
+    ctx.globalAlpha = 1 - t * 0.8;
+    ctx.strokeStyle = ring % 2 ? '#E0F2FE' : '#67E8F9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 3 - t * 20, 19 * (1 - t * 0.45), 8 * (1 - t * 0.45), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const t = (timeSec * 0.65 + i / 6) % 1;
+    const angle = timeSec * 2 + i * Math.PI / 3;
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = '#CFFAFE';
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * 13 * (1 - t), 2 - t * 25, 2 * (1 - t) + 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
