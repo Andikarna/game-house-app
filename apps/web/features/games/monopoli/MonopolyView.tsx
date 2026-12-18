@@ -197,7 +197,8 @@ export const MonopolyView: React.FC = () => {
   const showCenterFineDecision = Boolean(
     isMyTurn && monoState.phase === 'fine_decision' && monoState.pendingFine && !effectiveAnimBusy
   );
-  const showCenterDebt = Boolean(isMyTurn && monoState.phase === 'debt_resolution' && monoState.debt && !effectiveAnimBusy);
+  const isMyDebt = monoState.phase === 'debt_resolution' && monoState.debt?.debtorId === playerId;
+  const showCenterDebt = Boolean(isMyDebt && !effectiveAnimBusy);
   const showCenterTurnEnd = Boolean(isMyTurn && monoState.phase === 'turn_end' && !effectiveAnimBusy);
   const turnEndTile =
     showCenterTurnEnd && myPlayer?.hasPassedStart && !myPlayer.inJail
@@ -1016,7 +1017,7 @@ export const MonopolyView: React.FC = () => {
         onClose={() => setIsPortfolioOpen(false)}
         gameState={monoState}
         myPlayerId={playerId}
-        isMyTurn={isMyTurn}
+        isMyTurn={isMyTurn || isMyDebt}
         onAction={sendAction}
       />
 

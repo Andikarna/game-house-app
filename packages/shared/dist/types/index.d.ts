@@ -636,6 +636,7 @@ export interface MonopolyDebtState {
     reason: string;
     doublesPendingAfterPay: boolean;
     rentTileIndex?: number | null;
+    forcedSkillRent?: boolean;
 }
 export interface MonopolyMoveEvent {
     seq: number;
@@ -690,6 +691,11 @@ export interface MonopolyGameState {
             utilityTenX?: boolean;
         };
     } | null;
+    pendingSkillRentQueue?: {
+        playerId: string;
+        tileIndex: number;
+    }[];
+    pendingSkillRentActorId?: string | null;
     pendingFine?: {
         amount: number;
         reason: string;

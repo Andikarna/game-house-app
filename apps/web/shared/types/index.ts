@@ -802,6 +802,7 @@ export interface MonopolyDebtState {
   reason: string;
   doublesPendingAfterPay: boolean;
   rentTileIndex?: number | null;
+  forcedSkillRent?: boolean;
 }
 
 export interface MonopolyMoveEvent {
@@ -847,6 +848,8 @@ export interface MonopolyGameState {
   pendingSkillCard?: MonopolySkillId | null;
   pendingSkillChoice?: { playerId: string; skill: MonopolySkillId; sourceTile: number } | null;
   pendingSkillLanding?: { tileIndex: number; diceSum: number; extraAnimMs: number; options?: { railroadMultiplier?: number; utilityTenX?: boolean } } | null;
+  pendingSkillRentQueue?: { playerId: string; tileIndex: number }[];
+  pendingSkillRentActorId?: string | null;
   pendingFine?: {
     amount: number;
     reason: string;
